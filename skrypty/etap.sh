@@ -20,20 +20,20 @@ case $K in
     LANG_K4=$L SHARD=$SH NSHARD=$NSH TAG=$TAG OUT=$W/raw N=${N:-400} C=${C:-10} CIAG=20 CZAS=$CZAS WATKI=${WATKI:-4} \
       ZIARNO=$((2711 + 97 * RUNDA)) NA_AUTORA=${NA_AUTORA:-3} POMIN=$ROOT/dane/pominiete_k4.txt \
       python3 $ROOT/skrypty/pobierz_k4.py > $W/pobierz.log 2>&1 || true
-    tail -3 $W/pobierz.log >> $LOG
+    tail -5 $W/pobierz.log | tee -a $LOG
     K4DOCS=$W/docs PODZIAL=10 python3 $ROOT/skrypty/prep_k4.py $W/raw/docs >> $LOG 2>&1 || true
     rm -rf $W/raw
     K4DOCS=$W/docs OUT=$W/linie TD=$ROOT/modele/int8 TRENING=100000 TEST=100000 MAXLINII=$MAXL \
       python3 $ROOT/skrypty/k4_linie.py > $W/linie.log 2>&1 || true
-    tail -1 $W/linie.log >> $LOG
+    tail -2 $W/linie.log | tee -a $LOG
     ;;
   nowe-pl|nowe-en)
     L=${K#nowe-}
     OUT=$W SHARD=$SH NSHARD=$NSH N=${N:-260} CZAS=$CZAS RUNDA=$RUNDA JEZYK=$L TEST_FRAC=0.1 OD=${OD:-2012-01-01} \
       POMIN=$ROOT/dane/pominiete_k5.txt python3 $ROOT/skrypty/k5_pobierz.py > $W/pobierz.log 2>&1 || true
-    tail -3 $W/pobierz.log >> $LOG
+    tail -5 $W/pobierz.log | tee -a $LOG
     ZRODLA=$W/docs OUT=$W/linie MAXLINII=$((MAXL * 2)) python3 $ROOT/skrypty/linie.py > $W/linie.log 2>&1 || true
-    tail -1 $W/linie.log >> $LOG
+    tail -2 $W/linie.log | tee -a $LOG
     ;;
   *) echo "nieznana kategoria $K"; exit 1 ;;
 esac

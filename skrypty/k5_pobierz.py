@@ -60,7 +60,7 @@ def harvest(kind, want):
         fm = re.findall(r"<metadataPrefix>([^<]+)</metadataPrefix>", r.text); log(kind, "formaty:", fm)
         prefix = "oai_openaire" if "oai_openaire" in fm else ("oai_dc" if "oai_dc" in fm else (fm[0] if fm else None))
     if not prefix: return out
-    while len(out) < want and time.time() < T_END - 1800 and pages < 400:
+    while len(out) < want and time.time() < T_END - min(1800, 24 * float(os.environ.get("CZAS", "90"))) and pages < 400:
         p = {"verb": "ListRecords", "resumptionToken": tok} if tok else dict({"verb": "ListRecords", "metadataPrefix": prefix}, **({"from": FROM} if FROM else {}))
         r = get(base, params=p); pages += 1
         if r is None: break

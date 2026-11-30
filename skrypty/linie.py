@@ -15,16 +15,37 @@ MAXDOK = int(os.environ.get("MAXDOK", "100000")); MAXL = int(os.environ.get("MAX
 LIG = {"ﬁ": "fi", "ﬂ": "fl", "ﬀ": "ff", "ﬃ": "ffi", "ﬄ": "ffl", "­": "", "‑": "-"}
 
 
+_DIA = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"
+def clean_gt(t):
+    """1.39: wzorzec linii z warstwy PDF — oderwane ogonki („wskazuj ą”, „cz ę ś ci”: osobne glify w PDF) sklejane;
+    linia ze spacjowaniem liter („A k a d e m i i”) pomijana (None) — uczyła model wstawiać spacje"""
+    for _ in range(4):
+        t2 = re.sub(rf"(?<=\w)((?: [{_DIA}](?!\w))+) ?(?=\w)", lambda m: m.group(1).replace(" ", ""), t)
+        if t2 == t: break
+        t = t2
+    t = re.sub(rf"(?<=\w) ([{_DIA}])(?=[\s.,;:!?)]|$)", r"\1", t)
+    t = re.sub(rf"(^|[\s(„\"]) ?([{_DIA}]) (?=\w)", r"\1\2", t)
+    if re.search(r"(?:(?<!\S)[^\W\d_](?!\S)\s+){3,}", t): return None
+    return t
+
+
 def lines_of(pdf, page):
     x = subprocess.run(["pdftotext", "-f", str(page), "-l", str(page), "-cropbox", "-bbox-layout", pdf, "-"], capture_output=True, text=True).stdout
     pg = re.search(r'<page width="([\d.]+)" height="([\d.]+)"', x)
     if not pg: return None, []
     W, H = float(pg.group(1)), float(pg.group(2)); out = []
     for m in re.finditer(r"<line xMin=\"([\d.]+)\" yMin=\"([\d.]+)\" xMax=\"([\d.]+)\" yMax=\"([\d.]+)\">(.*?)</line>", x, re.S):
-        ws = re.findall(r"<word [^>]*>(.*?)</word>", m.group(5), re.S)
-        t = " ".join(html.unescape(w) for w in ws)
+        ws = re.findall(r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)" yMax="[\d.]+">(.*?)</word>', m.group(5), re.S)
+        # 1.39: odstęp między „wyrazami” węższy niż 12% wysokości wiersza to nie spacja, tylko osobny glif w PDF
+        # („oś rodki”, „ró wnoprawne” — polska litera jako osobny znak); na obrazie skanu spacji nie ma
+        lh = float(m.group(4)) - float(m.group(2)); t = ""
+        for i, (x0, x1, w) in enumerate(ws):
+            if i and float(x0) - float(ws[i - 1][1]) >= 0.12 * lh: t += " "
+            t += html.unescape(w)
         for a, b in LIG.items(): t = t.replace(a, b)
-        out.append((float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), t.strip()))
+        t = clean_gt(t.strip())
+        if t is None: continue
+        out.append((float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), t))
     return (W, H), out
 
 
