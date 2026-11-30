@@ -57,7 +57,7 @@ def fonty():
     pats = [f"{d}/**/*.ttf"] if d else ["/usr/share/fonts/truetype/**/*.ttf", "/usr/share/fonts/opentype/**/*.otf"]
     fs = [f for p in pats for f in glob.glob(p, recursive=True)]
     ok = [f for f in fs if re.search(r"(DejaVu|Liberation|Noto(Sans|Serif)-|FreeS|Lato|OpenSans|Carlito|Caladea|Gentium|Ubuntu)", f)
-          and not re.search(r"(Mono|CJK|Emoji|Symbol|Math|Extra)", f)]
+          and not re.search(r"(Mono|CJK|Emoji|Symbol|Math|Extra|Light|Thin|Hairline)", f)]
     return ok or fs
 
 
