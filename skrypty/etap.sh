@@ -1,0 +1,57 @@
+#!/bin/bash
+# Jeden shard bazy: pobranie dokumentów → przygotowanie → linie treningowe → archiwa zaszyfrowane.
+# Użycie: etap.sh <kategoria> <shard> <liczba_shardów>
+#   kategoria: stare-pl | stare-en  (Wikiźródła: skany książek + korekta)
+#              nowe-pl  | nowe-en   (Biblioteka Nauki: PDF z warstwą tekstu → skan zniszczony + wzorzec)
+# Zmienne: CZAS (min pobierania), RUNDA (numer rundy — rozdziela identyfikatory i losowanie), N (cel na shard),
+#          MAXLINII (linii na stronę), KLUCZ (hasło szyfrowania; bez niego archiwa NIE są tworzone).
+# Wynik: wyniki/linie_<kat>_r<RUNDA>_<shard>.tar.enc (linie trening+test), wyniki/test_<kat>_r<RUNDA>_<shard>.tar.enc
+#        (dokumenty kontrolne do oceny całej aplikacji), wyniki/log_*.txt (jawny dziennik bez treści).
+set -u
+K=$1; SH=$2; NSH=$3
+RUNDA=${RUNDA:-1}; CZAS=${CZAS:-300}; MAXL=${MAXLINII:-15}
+ROOT=$(cd "$(dirname "$0")/.." && pwd); W=$ROOT/praca/$K-$SH; OUTD=$ROOT/wyniki
+mkdir -p $W $OUTD
+LOG=$OUTD/log_${K}_r${RUNDA}_${SH}.txt
+TAG="r${RUNDA}s${SH}"
+case $K in
+  stare-pl|stare-en)
+    L=${K#stare-}
+    LANG_K4=$L SHARD=$SH NSHARD=$NSH TAG=$TAG OUT=$W/raw N=${N:-400} C=${C:-10} CIAG=20 CZAS=$CZAS WATKI=${WATKI:-4} \
+      ZIARNO=$((2711 + 97 * RUNDA)) NA_AUTORA=${NA_AUTORA:-3} POMIN=$ROOT/dane/pominiete_k4.txt \
+      python3 $ROOT/skrypty/pobierz_k4.py > $W/pobierz.log 2>&1 || true
+    tail -3 $W/pobierz.log >> $LOG
+    K4DOCS=$W/docs PODZIAL=10 python3 $ROOT/skrypty/prep_k4.py $W/raw/docs >> $LOG 2>&1 || true
+    rm -rf $W/raw
+    K4DOCS=$W/docs OUT=$W/linie TD=$ROOT/modele/int8 TRENING=100000 TEST=100000 MAXLINII=$MAXL \
+      python3 $ROOT/skrypty/k4_linie.py > $W/linie.log 2>&1 || true
+    tail -1 $W/linie.log >> $LOG
+    ;;
+  nowe-pl|nowe-en)
+    L=${K#nowe-}
+    OUT=$W SHARD=$SH NSHARD=$NSH N=${N:-260} CZAS=$CZAS RUNDA=$RUNDA JEZYK=$L TEST_FRAC=0.1 OD=${OD:-2012-01-01} \
+      POMIN=$ROOT/dane/pominiete_k5.txt python3 $ROOT/skrypty/k5_pobierz.py > $W/pobierz.log 2>&1 || true
+    tail -3 $W/pobierz.log >> $LOG
+    ZRODLA=$W/docs OUT=$W/linie MAXLINII=$((MAXL * 2)) python3 $ROOT/skrypty/linie.py > $W/linie.log 2>&1 || true
+    tail -1 $W/linie.log >> $LOG
+    ;;
+  *) echo "nieznana kategoria $K"; exit 1 ;;
+esac
+ND=$(ls $W/docs 2>/dev/null | wc -l); NTR=$(ls $W/linie/trening 2>/dev/null | grep -c jpg); NTE=$(ls $W/linie/test 2>/dev/null | grep -c jpg)
+echo "kategoria $K shard $SH: dokumentów $ND, linii trening $NTR, test $NTE" | tee -a $LOG
+[ -z "${KLUCZ:-}" ] && { echo "brak KLUCZ — archiwa pominięte"; exit 0; }
+enc() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out "$1"; }
+# linie: trening + test
+(cd $W && tar cf - linie) | enc $OUTD/linie_${K}_r${RUNDA}_${SH}.tar.enc
+# dokumenty kontrolne (podział „kontrola”) — do oceny całej aplikacji; skany dokumentów treningowych nie są przechowywane
+python3 - "$W/docs" "$W/test_docs" <<'EOF'
+import os, sys, json, shutil
+src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True); n = 0
+for ID in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+    m = f"{src}/{ID}/meta.json"
+    if os.path.exists(m) and json.load(open(m, encoding="utf-8")).get("podzial") == "kontrola":
+        shutil.copytree(f"{src}/{ID}", f"{dst}/{ID}"); n += 1
+print("dokumentów kontrolnych:", n)
+EOF
+(cd $W && tar cf - test_docs) | enc $OUTD/test_${K}_r${RUNDA}_${SH}.tar.enc
+ls -la $OUTD | tee -a $LOG

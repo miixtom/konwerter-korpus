@@ -1,0 +1,45 @@
+name: Baza (pobranie, linie, archiwa)
+on:
+  workflow_dispatch:
+    inputs:
+      kategorie: { description: "stare-pl,stare-en,nowe-pl,nowe-en", default: "stare-pl,stare-en,nowe-pl,nowe-en" }
+      shardy: { description: "shardów na kategorię", default: "5" }
+      czas: { description: "minuty pobierania na shard", default: "280" }
+      runda: { description: "numer rundy (inne losowanie i identyfikatory)", default: "1" }
+      n: { description: "cel na shard (puste = domyślny)", default: "" }
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    steps:
+      - id: p
+        env: { K: "${{ inputs.kategorie }}", S: "${{ inputs.shardy }}" }
+        run: |
+          python3 -c 'import json,os; ks=[k.strip() for k in os.environ["K"].split(",") if k.strip()]; n=int(os.environ["S"]); print("m="+json.dumps({"include":[{"k":k,"s":s,"n":n} for k in ks for s in range(n)]}))' >> $GITHUB_OUTPUT
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release view dane -R ${{ github.repository }} >/dev/null 2>&1 || gh release create dane --title "Dane (zaszyfrowane)" --notes "Archiwa zaszyfrowane AES-256; bez klucza nieczytelne." -R ${{ github.repository }}
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf
+          tesseract --version | head -1
+      - name: Shard ${{ matrix.k }} ${{ matrix.s }}
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", CZAS: "${{ inputs.czas }}", RUNDA: "${{ inputs.runda }}", N: "${{ inputs.n }}" }
+        run: bash skrypty/etap.sh ${{ matrix.k }} ${{ matrix.s }} ${{ matrix.n }}
+      - name: Wydanie
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls wyniki && gh release upload dane wyniki/* --clobber -R ${{ github.repository }}
