@@ -19,7 +19,9 @@ dec() { local n=$(basename "$1"); if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" op
 for f in $ROOT/pobrane/linie_*.tar.enc $ROOT/pobrane/stare_linie_*.tar.enc; do
   [ -s "$f" ] || continue
   d=$W/in/$(basename $f .tar.enc); mkdir -p $d
-  dec $f | tar xf - -C $d --wildcards "*$SUF*" || echo "nie rozpakowano $f"
+  # stare_linie_1: linie K5 (N*) zastąpione przez stare_linie_2 (wzorzec z oderwanymi ogonkami poprawiony)
+  EX=""; case $(basename $f) in stare_linie_1*) EX="--exclude=linie/trening/N* --exclude=linie/test/N*";; esac
+  dec $f | tar xf - -C $d --wildcards "*$SUF*" $EX || echo "nie rozpakowano $f"
   rm -f $f                                  # miejsce na dysku runnera
 done
 mkdir -p $W/tr $W/te
