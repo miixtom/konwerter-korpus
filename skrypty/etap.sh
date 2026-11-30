@@ -17,7 +17,7 @@ TAG="r${RUNDA}s${SH}"
 case $K in
   stare-pl|stare-en)
     L=${K#stare-}
-    LANG_K4=$L SHARD=$SH NSHARD=$NSH TAG=$TAG OUT=$W/raw N=${N:-400} C=${C:-10} CIAG=20 CZAS=$CZAS WATKI=${WATKI:-4} \
+    LANG_K4=$L SHARD=$SH NSHARD=$NSH TAG=$TAG OUT=$W/raw N=${N:-400} C=${C:-2} CIAG=20 CZAS=$CZAS WATKI=${WATKI:-4} \
       ZIARNO=$((2711 + 97 * RUNDA)) NA_AUTORA=${NA_AUTORA:-3} POMIN=$ROOT/dane/pominiete_k4.txt \
       python3 $ROOT/skrypty/pobierz_k4.py > $W/pobierz.log 2>&1 || true
     tail -5 $W/pobierz.log | tee -a $LOG
