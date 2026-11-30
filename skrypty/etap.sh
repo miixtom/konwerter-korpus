@@ -14,6 +14,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd); W=$ROOT/praca/$K-$SH; OUTD=$ROOT/wyniki
 mkdir -p $W $OUTD
 LOG=$OUTD/log_${K}_r${RUNDA}_${SH}.txt
 TAG="r${RUNDA}s${SH}"
+sleep $((SH * 15))          # rozłożenie startów shardów (API Wikimediów)
 case $K in
   stare-pl|stare-en)
     L=${K#stare-}

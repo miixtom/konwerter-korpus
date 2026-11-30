@@ -39,7 +39,11 @@ def api(lang, **p):
 
 
 def namespaces(lang):
-    j = api(lang, action="query", meta="siteinfo", siprop="namespaces")
+    # wiele shardów startuje naraz — API bywa chwilowo odmowne (limit/maxlag): ponawianie do ~10 min
+    for a in range(20):
+        j = api(lang, action="query", meta="siteinfo", siprop="namespaces")
+        if "query" in j: break
+        time.sleep(min(60, 10 + 10 * a))
     ns = j["query"]["namespaces"]
     page = idx = None
     for k, v in ns.items():

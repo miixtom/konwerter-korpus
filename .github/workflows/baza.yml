@@ -7,6 +7,7 @@ on:
       czas: { description: "minuty pobierania na shard", default: "280" }
       runda: { description: "numer rundy (inne losowanie i identyfikatory)", default: "1" }
       n: { description: "cel na shard (puste = domyślny)", default: "" }
+      tylko: { description: "tylko te pary kategoria:shard, np. stare-en:1,stare-en:3 (puste = wszystkie)", default: "" }
 permissions:
   contents: write
 jobs:
@@ -16,9 +17,9 @@ jobs:
       m: ${{ steps.p.outputs.m }}
     steps:
       - id: p
-        env: { K: "${{ inputs.kategorie }}", S: "${{ inputs.shardy }}" }
+        env: { K: "${{ inputs.kategorie }}", S: "${{ inputs.shardy }}", T: "${{ inputs.tylko }}" }
         run: |
-          python3 -c 'import json,os; ks=[k.strip() for k in os.environ["K"].split(",") if k.strip()]; n=int(os.environ["S"]); print("m="+json.dumps({"include":[{"k":k,"s":s,"n":n} for k in ks for s in range(n)]}))' >> $GITHUB_OUTPUT
+          python3 -c 'import json,os; ks=[k.strip() for k in os.environ["K"].split(",") if k.strip()]; n=int(os.environ["S"]); t={x.strip() for x in os.environ["T"].split(",") if x.strip()}; print("m="+json.dumps({"include":[{"k":k,"s":s,"n":n} for k in ks for s in range(n) if not t or f"{k}:{s}" in t]}))' >> $GITHUB_OUTPUT
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release view dane -R ${{ github.repository }} >/dev/null 2>&1 || gh release create dane --title "Dane (zaszyfrowane)" --notes "Archiwa zaszyfrowane AES-256; bez klucza nieczytelne." -R ${{ github.repository }}
   shard:
