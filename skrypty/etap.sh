@@ -39,8 +39,17 @@ case $K in
 esac
 ND=$(ls $W/docs 2>/dev/null | wc -l); NTR=$(ls $W/linie/trening 2>/dev/null | grep -c jpg); NTE=$(ls $W/linie/test 2>/dev/null | grep -c jpg)
 echo "kategoria $K shard $SH: dokumentów $ND, linii trening $NTR, test $NTE" | tee -a $LOG
-[ -z "${KLUCZ:-}" ] && { echo "brak KLUCZ — archiwa pominięte"; exit 0; }
-enc() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out "$1"; }
+# Szyfrowanie: hasło KLUCZ (sekret repo), a bez niego — losowy klucz archiwum zaszyfrowany kluczem publicznym RSA
+# (modele/publiczny.pem; klucz prywatny jest tylko poza repo). Plik <archiwum>.klucz = klucz archiwum (RSA-OAEP, base64).
+if [ -z "${KLUCZ:-}" ]; then
+  [ -s $ROOT/modele/publiczny.pem ] || { echo "brak KLUCZ i klucza publicznego — archiwa pominięte"; exit 0; }
+  export KLUCZ=$(openssl rand -hex 32); PUB=1
+fi
+enc() {
+  openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out "$1"
+  if [ -n "${PUB:-}" ]; then printf '%s' "$KLUCZ" | openssl pkeyutl -encrypt -pubin -inkey $ROOT/modele/publiczny.pem \
+      -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0 > "$1.klucz"; fi
+}
 # linie: trening + test
 (cd $W && tar cf - linie) | enc $OUTD/linie_${K}_r${RUNDA}_${SH}.tar.enc
 # dokumenty kontrolne (podział „kontrola”) — do oceny całej aplikacji; skany dokumentów treningowych nie są przechowywane

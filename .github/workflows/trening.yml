@@ -35,7 +35,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p pobrane
-          gh release download dane -p 'linie_*' -p 'stare_linie_*' -D pobrane -R ${{ github.repository }} || true
+          gh release download dane -p 'linie_*' -p 'stare_linie_*' -p 'klucze.txt.enc' -D pobrane -R ${{ github.repository }} || true
           ls pobrane | wc -l; du -sh pobrane
       - name: Trening ${{ matrix.lg }}
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }

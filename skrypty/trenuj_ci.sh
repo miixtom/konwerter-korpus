@@ -7,7 +7,14 @@ LG=$1; MIN=$2; MAXL=${3:-400000}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); W=$ROOT/praca/tr_$LG; OUTD=$ROOT/wyniki; mkdir -p $W/in $OUTD
 SUF=$([ $LG = pol ] && echo _pl || echo _en)
 STAMP=$(date -u +%Y%m%d%H%M)
-dec() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in "$1"; }
+# klucze archiwów zaszyfrowanych kluczem publicznym: wydanie „dane” ma klucze.txt.enc (nazwa → klucz, zaszyfrowane
+# hasłem KLUCZ; przygotowywane poza CI kluczem prywatnym)
+declare -A AK
+if [ -s $ROOT/pobrane/klucze.txt.enc ]; then
+  while read n k; do AK[$n]=$k; done < <(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $ROOT/pobrane/klucze.txt.enc)
+fi
+dec() { local n=$(basename "$1"); if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:P -in "$1"
+  else openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in "$1"; fi; }
 # 1. linie: wszystkie archiwa linii (stare i nowe), tylko linie tego języka (po identyfikatorze dokumentu)
 for f in $ROOT/pobrane/linie_*.tar.enc $ROOT/pobrane/stare_linie_*.tar.enc; do
   [ -s "$f" ] || continue
