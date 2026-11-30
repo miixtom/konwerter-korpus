@@ -1,0 +1,34 @@
+name: Trening modelu struktury tabeli
+on:
+  workflow_dispatch:
+    inputs:
+      minuty: { description: "minuty treningu (≤ 320)", default: "300" }
+      wzorzec: { description: "które archiwa tabel (glob)", default: "tabele_*" }
+permissions:
+  contents: write
+jobs:
+  trening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -q pillow numpy onnx onnxruntime onnxscript
+          python3 -c "import torch;print(torch.__version__, torch.get_num_threads())"; nproc; df -h / | tail -1
+      - name: Pobranie tabel
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p pobrane
+          gh release download dane -p '${{ inputs.wzorzec }}' -p 'klucze.txt.enc' -D pobrane -R ${{ github.repository }} || true
+          ls pobrane | wc -l; du -sh pobrane
+      - name: Trening
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: bash skrypty/trenuj_tab.sh ${{ inputs.minuty }}
+      - name: Wydanie
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view modele -R ${{ github.repository }} >/dev/null 2>&1 || gh release create modele --title "Modele (zaszyfrowane)" --notes "Wyniki treningu" -R ${{ github.repository }}
+          ls wyniki && gh release upload modele wyniki/* --clobber -R ${{ github.repository }}
