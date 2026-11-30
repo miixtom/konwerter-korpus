@@ -1,0 +1,19 @@
+name: Wejście (scalenie części do wydania)
+on:
+  push:
+    branches: [ wejscie ]
+permissions:
+  contents: write
+jobs:
+  scal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scalenie i wydanie
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -f GOTOWE ] || { echo "jeszcze nie wszystkie części"; exit 0; }
+          for p in $(ls *.cz00 | sed 's/\.cz00$//'); do
+            cat $p.cz* > $p; ls -la $p; sha256sum $p
+            gh release upload dane $p --clobber -R ${{ github.repository }}
+          done
