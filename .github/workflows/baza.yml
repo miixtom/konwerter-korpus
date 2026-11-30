@@ -8,6 +8,7 @@ on:
       runda: { description: "numer rundy (inne losowanie i identyfikatory)", default: "1" }
       n: { description: "cel na shard (puste = domyślny)", default: "" }
       tylko: { description: "tylko te pary kategoria:shard, np. stare-en:1,stare-en:3 (puste = wszystkie)", default: "" }
+      opcje: { description: "dodatkowe zmienne, np. C=6 NA_AUTORA=6", default: "" }
 permissions:
   contents: write
 jobs:
@@ -39,7 +40,9 @@ jobs:
           tesseract --version | head -1
       - name: Shard ${{ matrix.k }} ${{ matrix.s }}
         env: { KLUCZ: "${{ secrets.KLUCZ }}", CZAS: "${{ inputs.czas }}", RUNDA: "${{ inputs.runda }}", N: "${{ inputs.n }}" }
-        run: bash skrypty/etap.sh ${{ matrix.k }} ${{ matrix.s }} ${{ matrix.n }}
+        run: |
+          for kv in ${{ inputs.opcje }}; do export "$kv"; done
+          bash skrypty/etap.sh ${{ matrix.k }} ${{ matrix.s }} ${{ matrix.n }}
       - name: Wydanie
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
