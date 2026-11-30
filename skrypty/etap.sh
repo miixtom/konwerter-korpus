@@ -35,6 +35,8 @@ case $K in
     tail -5 $W/pobierz.log | tee -a $LOG
     ZRODLA=$W/docs OUT=$W/linie MAXLINII=$((MAXL * 2)) python3 $ROOT/skrypty/linie.py > $W/linie.log 2>&1 || true
     tail -2 $W/linie.log | tee -a $LOG
+    # baza tabel: wycinki tabel ze skanu + struktura z warstwy tekstu (model struktury tabeli)
+    python3 $ROOT/skrypty/tabele_wyciag.py $W/docs $W/tabele 2>&1 | tail -2 | tee -a $LOG || true
     ;;
   *) echo "nieznana kategoria $K"; exit 1 ;;
 esac
@@ -53,6 +55,7 @@ enc() {
 }
 # linie: trening + test
 (cd $W && tar cf - linie) | enc $OUTD/linie_${K}_r${RUNDA}_${SH}.tar.enc
+[ -d $W/tabele ] && [ "$(ls $W/tabele | head -1)" ] && (cd $W && tar cf - tabele) | enc $OUTD/tabele_${K}_r${RUNDA}_${SH}.tar.enc
 # dokumenty kontrolne (podział „kontrola”) — do oceny całej aplikacji; skany dokumentów treningowych nie są przechowywane
 python3 - "$W/docs" "$W/test_docs" <<'EOF'
 import os, sys, json, shutil
