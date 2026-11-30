@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       jezyki: { description: "pol,eng", default: "pol,eng" }
-      minuty: { description: "minuty samego treningu (≤ 300)", default: "290" }
+      minuty: { description: "minuty całości: .lstmf + trening + ocena (≤ 330)", default: "325" }
       linii: { description: "maks. linii treningowych na język", default: "400000" }
 permissions:
   contents: write
