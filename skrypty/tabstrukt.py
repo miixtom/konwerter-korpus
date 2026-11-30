@@ -191,6 +191,15 @@ def siec():
     return Net()
 
 
+def eksport(net, path):
+    import torch
+    net.eval()
+    torch.onnx.export(net, torch.ones(1, 1, 256, 384), path, input_names=["obraz"], output_names=["wiersze", "kolumny"],
+                      opset_version=17, dynamo=False,
+                      dynamic_axes={"obraz": {2: "H", 3: "W"}, "wiersze": {1: "h"}, "kolumny": {1: "w"}})
+    net.train()
+
+
 def trening(src, out, minuty):
     import torch, torch.nn.functional as F
     torch.set_num_threads(os.cpu_count() or 4)
@@ -207,6 +216,7 @@ def trening(src, out, minuty):
     tr_w = tr + [f for f in tr if "/synt/" not in f] * 2
     print(f"tabele: trening {len(tr)} (prawdziwych {len(real) - len(te)}, syntetycznych {len(syn) - len(te_s)}), ocena prawdziwe {len(te)}, synt {len(te_s)}", flush=True)
     net = siec()
+    eksport(net, f"{out}/proba.onnx"); os.remove(f"{out}/proba.onnx")   # błąd eksportu wychodzi od razu
     opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-4)
     t_end = time.time() + minuty * 60 * 0.85
     it, best, bs = 0, -1, 8
@@ -246,7 +256,7 @@ def trening(src, out, minuty):
         net.train()
         def F1(tp, np_, ng): return 2 * tp / max(1, np_ + ng)
         return F1(*s[:3]), F1(*s[3:])
-    ep = 0
+    ep = 0; t0 = time.time()
     while time.time() < t_end:
         rnd.shuffle(tr_w); ep += 1
         # sortowanie w kubełkach po proporcjach — mniej dopełniania
@@ -259,6 +269,7 @@ def trening(src, out, minuty):
             L = loss(lr, Y, MY) + loss(lc, C, MC)
             opt.zero_grad(); L.backward(); opt.step(); it += 1
             if it % 50 == 0: print(f"ep {ep} it {it} strata {L.item():.4f}", file=log, flush=True)
+            if it % 200 == 0: print(f"ep {ep} it {it} strata {L.item():.4f} ({(time.time() - t0) / it:.2f} s/krok)", flush=True)
             if it % 1000 == 0:
                 fr, fc = ocena(te[:300]); fsr, fsc = ocena(te_s[:150])
                 msg = f"it {it}: prawdziwe F1 wiersze {fr:.3f} kolumny {fc:.3f} | synt {fsr:.3f} {fsc:.3f}"
@@ -267,11 +278,11 @@ def trening(src, out, minuty):
                 if sc > best:
                     best = sc; torch.save(net.state_dict(), f"{out}/najlepszy.pt")
         for g in opt.param_groups: g["lr"] *= 0.7
-    if os.path.exists(f"{out}/najlepszy.pt"): net.load_state_dict(torch.load(f"{out}/najlepszy.pt"))
-    net.eval()
-    torch.onnx.export(net, torch.ones(1, 1, 256, 384), f"{out}/tabstrukt.onnx", input_names=["obraz"],
-                      output_names=["wiersze", "kolumny"], opset_version=17,
-                      dynamic_axes={"obraz": {2: "H", 3: "W"}, "wiersze": {1: "h"}, "kolumny": {1: "w"}})
+    torch.save(net.state_dict(), f"{out}/ostatni.pt")
+    if best >= 0:
+        fr, fc = ocena(te[:300]); fsr, fsc = ocena(te_s[:150])
+        if ((fr + fc) if te else (fsr + fsc)) <= best: net.load_state_dict(torch.load(f"{out}/najlepszy.pt"))
+    eksport(net, f"{out}/tabstrukt.onnx")
     fr, fc = ocena(te); fsr, fsc = ocena(te_s)
     msg = f"KONIEC it {it} ep {ep}: prawdziwe ({len(te)}) F1 wiersze {fr:.3f} kolumny {fc:.3f} | synt ({len(te_s)}) {fsr:.3f} {fsc:.3f}"
     print(msg); print(msg, file=log)

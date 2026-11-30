@@ -15,7 +15,7 @@ jobs:
       - name: Narzędzia
         run: |
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch
-          pip install -q pillow numpy onnx onnxruntime onnxscript
+          pip install -q pillow numpy onnx onnxruntime
           python3 -c "import torch;print(torch.__version__, torch.get_num_threads())"; nproc; df -h / | tail -1
       - name: Pobranie tabel
         env: { GH_TOKEN: "${{ github.token }}" }
