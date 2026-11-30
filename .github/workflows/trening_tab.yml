@@ -4,6 +4,7 @@ on:
     inputs:
       minuty: { description: "minuty treningu (≤ 320)", default: "300" }
       wzorzec: { description: "które archiwa tabel (glob)", default: "tabele_*" }
+      start: { description: "dalszy trening od modelu: nazwa tabstrukt_*.tar.enc z wydania modele", default: "" }
 permissions:
   contents: write
 jobs:
@@ -22,9 +23,10 @@ jobs:
         run: |
           mkdir -p pobrane
           gh release download dane -p '${{ inputs.wzorzec }}' -p 'klucze.txt.enc' -D pobrane -R ${{ github.repository }} || true
+          [ -n "${{ inputs.start }}" ] && gh release download modele -p '${{ inputs.start }}' -D pobrane -R ${{ github.repository }} || true
           ls pobrane | wc -l; du -sh pobrane
       - name: Trening
-        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", START: "${{ inputs.start }}" }
         run: bash skrypty/trenuj_tab.sh ${{ inputs.minuty }}
       - name: Wydanie
         if: always()

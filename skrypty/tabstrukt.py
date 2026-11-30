@@ -245,8 +245,12 @@ def trening(src, out, minuty):
         cache = dict(zip(fs, pool.map(cele_pliku, fs, chunksize=16)))
     print(f"wzorce separatorów: {sum(v is not None for v in cache.values())}/{len(fs)} w {time.time() - t0:.0f} s", flush=True)
     net = siec()
+    init = os.environ.get("START")
+    if init and os.path.exists(init):   # dalszy trening od modelu z poprzedniego przebiegu
+        import torch as _t
+        net.load_state_dict(_t.load(init)); print(f"start z {init}", flush=True)
     eksport(net, f"{out}/proba.onnx"); os.remove(f"{out}/proba.onnx")   # błąd eksportu wychodzi od razu
-    opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-4)
+    opt = torch.optim.AdamW(net.parameters(), float(os.environ.get("LR", "2e-3")), weight_decay=1e-4)
     t_end = time.time() + minuty * 60 * 0.85
     it, best, bs = 0, -1, 8
     log = open(f"{out}/trening.log", "w")

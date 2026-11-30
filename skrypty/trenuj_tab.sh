@@ -17,6 +17,12 @@ for f in $ROOT/pobrane/tabele_*.tar.enc; do
   dec $f | tar xf - -C $d || echo "nie rozpakowano $f"
   rm -f $f
 done
+# START=<tabstrukt_*.tar.enc z pobrane/>: dalszy trening od tamtego modelu (najlepszy.pt albo ostatni.pt)
+if [ -n "${START:-}" ] && [ -s "$ROOT/pobrane/$START" ]; then
+  mkdir -p $W/start && dec $ROOT/pobrane/$START | tar xf - -C $W/start && rm -f $ROOT/pobrane/$START
+  for c in $W/start/out/najlepszy.pt $W/start/out/ostatni.pt; do [ -s $c ] && { export START=$c; break; }; done
+  export LR=${LR:-7e-4}
+fi
 echo "tabel prawdziwych: $(find $W/in -name '*.json' -not -path '*/synt/*' | wc -l), syntetycznych: $(find $W/in -path '*/synt/*' -name '*.json' | wc -l)"
 python3 $ROOT/skrypty/tabstrukt.py trening $W/in $W/out $MIN
 python3 $ROOT/skrypty/tabstrukt.py ocena $W/out/tabstrukt.onnx $W/in 2>&1 | tail -1 | tee -a $W/out/ocena.txt
