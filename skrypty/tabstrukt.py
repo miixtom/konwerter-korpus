@@ -201,7 +201,7 @@ def trening(src, out, minuty):
     real = [f for f in fs if "/synt/" not in f]
     te = [f for f in real if json.load(open(f, encoding="utf-8")).get("podzial") == "kontrola"]
     syn = [f for f in fs if "/synt/" in f]; rnd.shuffle(syn)
-    te_s = syn[:max(50, len(syn) // 33)]
+    te_s = syn[:min(len(syn) // 5, max(50, len(syn) // 33))]
     tr = [f for f in fs if f not in set(te) and f not in set(te_s)]
     # prawdziwe tabele ważniejsze: powtórzone 3×
     tr_w = tr + [f for f in tr if "/synt/" not in f] * 2
