@@ -1,0 +1,48 @@
+name: Trening modeli OCR
+on:
+  workflow_dispatch:
+    inputs:
+      jezyki: { description: "pol,eng", default: "pol,eng" }
+      minuty: { description: "minuty samego treningu (≤ 300)", default: "290" }
+      linii: { description: "maks. linii treningowych na język", default: "400000" }
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    steps:
+      - id: p
+        env: { J: "${{ inputs.jezyki }}" }
+        run: python3 -c 'import json,os; print("m="+json.dumps([j.strip() for j in os.environ["J"].split(",") if j.strip()]))' >> $GITHUB_OUTPUT
+  trening:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        lg: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q tesseract-ocr >/dev/null
+          pip install -q pillow rapidfuzz
+          tesseract --version | head -1; which lstmtraining combine_tessdata; nproc; df -h / | tail -1
+      - name: Pobranie linii
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p pobrane
+          gh release download dane -p 'linie_*' -p 'stare_linie_*' -D pobrane -R ${{ github.repository }} || true
+          ls pobrane | wc -l; du -sh pobrane
+      - name: Trening ${{ matrix.lg }}
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: bash skrypty/trenuj_ci.sh ${{ matrix.lg }} ${{ inputs.minuty }} ${{ inputs.linii }}
+      - name: Wydanie
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view modele -R ${{ github.repository }} >/dev/null 2>&1 || gh release create modele --title "Modele (zaszyfrowane)" --notes "Wyniki treningu" -R ${{ github.repository }}
+          ls wyniki && gh release upload modele wyniki/* --clobber -R ${{ github.repository }}
