@@ -5,6 +5,7 @@
 #              nowe-pl  | nowe-en   (Biblioteka Nauki: PDF z warstwą tekstu → skan zniszczony + wzorzec)
 # Zmienne: CZAS (min pobierania), RUNDA (numer rundy — rozdziela identyfikatory i losowanie), N (cel na shard),
 #          MAXLINII (linii na stronę), KLUCZ (hasło szyfrowania; bez niego archiwa NIE są tworzone).
+# Kategorie synt-pl|synt-en: tylko syntetyczne tabele (SYNT sztuk na shard). W nowe-* SYNT>0 dokłada je do tabel.
 # Wynik: wyniki/linie_<kat>_r<RUNDA>_<shard>.tar.enc (linie trening+test), wyniki/test_<kat>_r<RUNDA>_<shard>.tar.enc
 #        (dokumenty kontrolne do oceny całej aplikacji), wyniki/log_*.txt (jawny dziennik bez treści).
 set -u
@@ -37,6 +38,16 @@ case $K in
     tail -2 $W/linie.log | tee -a $LOG
     # baza tabel: wycinki tabel ze skanu + struktura z warstwy tekstu (model struktury tabeli)
     python3 $ROOT/skrypty/tabele_wyciag.py $W/docs $W/tabele 2>&1 | tail -2 | tee -a $LOG || true
+    [ "${SYNT:-0}" -gt 0 ] && python3 $ROOT/skrypty/tabele_synt.py $W/docs $W/tabele/synt $SYNT $((RUNDA * 1000 + SH)) 2>&1 | tail -2 | tee -a $LOG
+    ;;
+  synt-pl|synt-en)
+    # tylko syntetyczne tabele: mała próbka publikacji jako źródło słownictwa, potem SYNT tabel (domyślnie 3000)
+    L=${K#synt-}
+    OUT=$W SHARD=$SH NSHARD=$NSH N=${N:-30} CZAS=${CZAS_SLOW:-25} RUNDA=$((RUNDA + 50)) JEZYK=$L TEST_FRAC=0 OD=${OD:-2012-01-01} \
+      python3 $ROOT/skrypty/k5_pobierz.py > $W/pobierz.log 2>&1 || true
+    tail -2 $W/pobierz.log | tee -a $LOG
+    JEZYK=$L python3 $ROOT/skrypty/tabele_synt.py $W/docs $W/tabele/synt ${SYNT:-3000} $((RUNDA * 1000 + 500 + SH)) 2>&1 | tail -2 | tee -a $LOG
+    rm -rf $W/docs; mkdir -p $W/docs
     ;;
   *) echo "nieznana kategoria $K"; exit 1 ;;
 esac
