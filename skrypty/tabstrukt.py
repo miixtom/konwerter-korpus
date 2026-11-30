@@ -16,7 +16,7 @@ import os, sys, json, glob, random, time, math
 import numpy as np
 from PIL import Image
 
-MAXS = int(os.environ.get("MAXS", "768"))   # dłuższy bok wejścia
+MAXS = int(os.environ.get("MAXS", "640"))   # dłuższy bok wejścia
 R = 4                                          # podział rozdzielczości profili
 
 
@@ -92,12 +92,35 @@ def cele(js, g):
     return rt, ct
 
 
-def przygotuj(jp, skala=1.0):
-    js = wczytaj(jp)
-    if js is None: return None
-    im = Image.open(jp[:-5] + ".jpg").convert("L")
-    g = np.asarray(im, np.float32) / 255.0
-    rt, ct = cele(js, g)
+def cele_pliku(jp):
+    """(H, W, pasy wierszy, pasy kolumn) w pełnej rozdzielczości albo None — do pamięci podręcznej."""
+    try:
+        js = wczytaj(jp)
+        if js is None: return None
+        im = Image.open(jp[:-5] + ".jpg").convert("L")
+        rt, ct = cele(js, np.asarray(im, np.float32) / 255.0)
+        return im.height, im.width, _runs(rt), _runs(ct)
+    except Exception:
+        return None
+
+
+def _z_pasow(n, runs):
+    t = np.zeros(n, np.float32)
+    for a, b in runs: t[a:b + 1] = 1
+    return t
+
+
+def przygotuj(jp, skala=1.0, cache=None):
+    if cache is not None:
+        c = cache.get(jp)
+        if c is None: return None
+        js = None; im = Image.open(jp[:-5] + ".jpg").convert("L")
+        rt, ct = _z_pasow(c[0], c[2]), _z_pasow(c[1], c[3])
+    else:
+        js = wczytaj(jp)
+        if js is None: return None
+        im = Image.open(jp[:-5] + ".jpg").convert("L")
+        rt, ct = cele(js, np.asarray(im, np.float32) / 255.0)
     s = min(1.0, MAXS / max(im.size)) * skala
     w, h = max(16, int(im.width * s)), max(16, int(im.height * s))
     w4, h4 = (w + R - 1) // R * R, (h + R - 1) // R * R
@@ -155,8 +178,9 @@ def _runs(m):
 
 
 # ───────────────────────── model (PyTorch) ─────────────────────────
-def siec():
+def siec(K=None):
     import torch, torch.nn as nn
+    K = K or int(os.environ.get("KANALY", "48"))
 
     def cb(i, o, s=1, d=1):
         return nn.Sequential(nn.Conv2d(i, o, 3, s, d, dilation=d, bias=False), nn.BatchNorm2d(o), nn.ReLU(inplace=True))
@@ -174,14 +198,14 @@ def siec():
     class Net(nn.Module):
         def __init__(s):
             super().__init__()
-            s.b = nn.Sequential(cb(1, 16), cb(16, 32, 2), cb(32, 32), cb(32, 64, 2), cb(64, 64), cb(64, 64, 1, 2),
-                                cb(64, 64, 1, 4), cb(64, 64, 1, 8))
+            s.b = nn.Sequential(cb(1, 16, 2), cb(16, 32), cb(32, K, 2), cb(K, K), cb(K, K, 1, 2),
+                                cb(K, K, 1, 4), cb(K, K, 1, 8))
             # gałęzie kierunkowe: długie jądra wzdłuż wiersza / kolumny (pusty pas widać na całej szerokości)
-            s.rh = nn.Sequential(nn.Conv2d(64, 64, (1, 9), padding=(0, 4)), nn.ReLU(inplace=True),
-                                 nn.Conv2d(64, 64, (1, 9), padding=(0, 8), dilation=(1, 2)), nn.ReLU(inplace=True))
-            s.cv = nn.Sequential(nn.Conv2d(64, 64, (9, 1), padding=(4, 0)), nn.ReLU(inplace=True),
-                                 nn.Conv2d(64, 64, (9, 1), padding=(8, 0), dilation=(2, 1)), nn.ReLU(inplace=True))
-            s.gr = Glowa(64); s.gc = Glowa(64)
+            s.rh = nn.Sequential(nn.Conv2d(K, K, (1, 9), padding=(0, 4)), nn.ReLU(inplace=True),
+                                 nn.Conv2d(K, K, (1, 9), padding=(0, 8), dilation=(1, 2)), nn.ReLU(inplace=True))
+            s.cv = nn.Sequential(nn.Conv2d(K, K, (9, 1), padding=(4, 0)), nn.ReLU(inplace=True),
+                                 nn.Conv2d(K, K, (9, 1), padding=(8, 0), dilation=(2, 1)), nn.ReLU(inplace=True))
+            s.gr = Glowa(K); s.gc = Glowa(K)
         def forward(s, x):   # x: B,1,H,W (0..1, papier = 1) → logity wierszy B,H/4 i kolumn B,W/4
             f = s.b(1.0 - x)
             r = s.rh(f); c = s.cv(f)
@@ -215,6 +239,11 @@ def trening(src, out, minuty):
     # prawdziwe tabele ważniejsze: powtórzone 3×
     tr_w = tr + [f for f in tr if "/synt/" not in f] * 2
     print(f"tabele: trening {len(tr)} (prawdziwych {len(real) - len(te)}, syntetycznych {len(syn) - len(te_s)}), ocena prawdziwe {len(te)}, synt {len(te_s)}", flush=True)
+    from multiprocessing import Pool
+    t0 = time.time()
+    with Pool(os.cpu_count() or 4) as pool:
+        cache = dict(zip(fs, pool.map(cele_pliku, fs, chunksize=16)))
+    print(f"wzorce separatorów: {sum(v is not None for v in cache.values())}/{len(fs)} w {time.time() - t0:.0f} s", flush=True)
     net = siec()
     eksport(net, f"{out}/proba.onnx"); os.remove(f"{out}/proba.onnx")   # błąd eksportu wychodzi od razu
     opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-4)
@@ -225,7 +254,7 @@ def trening(src, out, minuty):
         xs = []
         for f in files:
             try:
-                p = przygotuj(f, rnd.uniform(0.6, 1.0) if aug else 1.0)
+                p = przygotuj(f, rnd.uniform(0.6, 1.0) if aug else 1.0, cache)
             except Exception:
                 p = None
             if p: xs.append(p)
@@ -246,7 +275,7 @@ def trening(src, out, minuty):
         net.eval(); s = np.zeros(6)
         with torch.no_grad():
             for f in files:
-                p = przygotuj(f)
+                p = przygotuj(f, 1.0, cache)
                 if not p: continue
                 x, ry, my, cx, mx, _ = p
                 lr, lc = net(torch.from_numpy(x)[None, None])
