@@ -35,7 +35,10 @@ def main(src, out):
         if not (os.path.exists(mp) and os.path.exists(f"{D}/digital.pdf") and os.path.exists(f"{D}/{ID}.pdf")): continue
         meta = json.load(open(mp, encoding="utf-8"))
         if not meta.get("tabele"): continue
-        dpi = int(meta.get("dpi", 300)); kat = float((meta.get("zniszczenie") or {}).get("kat", 0) or 0)
+        dpi = int(meta.get("dpi", 300)); zn = meta.get("zniszczenie") or {}
+        def kat_of(pno):   # zniszczenie: słownik albo lista — po jednym na stronę
+            z = zn[pno] if isinstance(zn, list) and pno < len(zn) else (zn if isinstance(zn, dict) else {})
+            return float((z or {}).get("kat", 0) or 0)
         try:
             dig = fitz.open(f"{D}/digital.pdf"); scan = fitz.open(f"{D}/{ID}.pdf")
         except Exception:
@@ -47,7 +50,7 @@ def main(src, out):
             except Exception:
                 continue
             if not tabs: continue
-            s = dpi / 72.0
+            s = dpi / 72.0; kat = kat_of(pno)
             im = None
             for ti, t in enumerate(tabs):
                 try:
