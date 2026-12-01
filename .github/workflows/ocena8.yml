@@ -4,8 +4,8 @@ on:
     inputs:
       znacznik: { description: "nazwa przebiegu", default: "k8" }
       modele: { description: "nazwa=archiwum_pol,archiwum_eng z wydania modele; obecne=- to modele aplikacji", default: "obecne=-" }
-      stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "24" }
-      nowe: { description: "maks. dokumentów współczesnych na przebieg", default: "8" }
+      stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "30" }
+      nowe: { description: "maks. dokumentów współczesnych na przebieg (artykuł bez pamięci odczytu ~20 min)", default: "2" }
       minuty: { description: "limit minut na model i zbiór w przebiegu", default: "45" }
 permissions:
   contents: write
@@ -51,7 +51,7 @@ jobs:
           done < moje.tsv
           # stała próbka (ziarno 8): te same dokumenty w każdej ocenie, wszystkie modele w zadaniu na tych samych
           for K in k8s:${{ inputs.stare }} k8n:${{ inputs.nowe }}; do d=/home/claude/korpus/${K%%:*}/docs; n=${K#*:}
-            ls $d | sort | python3 -c "import sys,random; L=[l.strip() for l in sys.stdin if l.strip()]; random.Random(8).shuffle(L); print('\n'.join(L[int(sys.argv[1]):]))" $n | while read x; do rm -rf "$d/$x"; done; done
+            ls $d | sort | python3 -c "import sys,random; L=[l.strip() for l in sys.stdin if l.strip()]; random.Random(8).shuffle(L); print('\n'.join(L[int(sys.argv[1]):]))" $n | while read x; do if [ -n "$x" ]; then rm -rf "$d/$x"; fi; done; done
           echo "stare: $(ls /home/claude/korpus/k8s/docs | wc -l), nowe: $(ls /home/claude/korpus/k8n/docs | wc -l)"
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}; [ "$v" = "-" ] && continue
             mkdir -p /home/claude/td/$nm
