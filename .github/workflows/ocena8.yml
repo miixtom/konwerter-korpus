@@ -4,9 +4,9 @@ on:
     inputs:
       znacznik: { description: "nazwa przebiegu", default: "k8" }
       modele: { description: "nazwa=archiwum_pol,archiwum_eng z wydania modele; obecne=- to modele aplikacji", default: "obecne=-" }
-      stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "40" }
-      nowe: { description: "maks. dokumentów współczesnych na przebieg", default: "16" }
-      minuty: { description: "limit minut na model w przebiegu", default: "75" }
+      stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "24" }
+      nowe: { description: "maks. dokumentów współczesnych na przebieg", default: "8" }
+      minuty: { description: "limit minut na model i zbiór w przebiegu", default: "45" }
 permissions:
   contents: write
 jobs:
@@ -63,7 +63,7 @@ jobs:
         run: |
           MODELE="${{ inputs.modele }}"; ZNACZNIK="${{ inputs.znacznik }}"; HOUT=h140a
           cd /home/claude/korpus
-          export WORKERS=4 INVGATE=on LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
+          export WORKERS=4 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}
             TDD=$([ "$v" = "-" ] && echo /home/claude/korpus/trening/td_ei || echo /home/claude/td/$nm)
             for K in k8s k8n; do [ "$(ls $K/docs | head -1)" ] || continue
