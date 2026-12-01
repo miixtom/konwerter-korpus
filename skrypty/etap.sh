@@ -1,4 +1,6 @@
 #!/bin/bash
+T0=$(date +%s)
+zostalo() { local z=$(( 330 * 60 - ($(date +%s) - T0) )); [ $z -lt 300 ] && z=300; echo $z; }
 # Jeden shard bazy: pobranie dokumentów → przygotowanie → linie treningowe → archiwa zaszyfrowane.
 # Użycie: etap.sh <kategoria> <shard> <liczba_shardów>
 #   kategoria: stare-pl | stare-en  (Wikiźródła: skany książek + korekta)
@@ -21,12 +23,13 @@ case $K in
     L=${K#stare-}
     LANG_K4=$L SHARD=$SH NSHARD=$NSH TAG=$TAG OUT=$W/raw N=${N:-400} C=${C:-2} CIAG=20 CZAS=$CZAS WATKI=${WATKI:-4} \
       ZIARNO=$((2711 + 97 * RUNDA)) NA_AUTORA=${NA_AUTORA:-3} POMIN=$ROOT/dane/pominiete_k4.txt \
-      python3 $ROOT/skrypty/pobierz_k4.py > $W/pobierz.log 2>&1 || true
+      timeout $(( (CZAS + 15) * 60 )) python3 $ROOT/skrypty/pobierz_k4.py > $W/pobierz.log 2>&1 || true
     tail -5 $W/pobierz.log | tee -a $LOG
-    K4DOCS=$W/docs PODZIAL=10 python3 $ROOT/skrypty/prep_k4.py $W/raw/docs >> $LOG 2>&1 || true
+    # limit zadania CI to 350 min: przygotowanie i linie dostają resztę budżetu (runda 2: 3 shardy przekroczyły limit i przepadły)
+    K4DOCS=$W/docs PODZIAL=10 timeout $(( $(zostalo) / 3 )) python3 $ROOT/skrypty/prep_k4.py $W/raw/docs >> $LOG 2>&1 || true
     rm -rf $W/raw
     K4DOCS=$W/docs OUT=$W/linie TD=$ROOT/modele/int8 TRENING=100000 TEST=100000 MAXLINII=$MAXL \
-      python3 $ROOT/skrypty/k4_linie.py > $W/linie.log 2>&1 || true
+      timeout $(zostalo) python3 $ROOT/skrypty/k4_linie.py > $W/linie.log 2>&1 || true
     tail -2 $W/linie.log | tee -a $LOG
     ;;
   nowe-pl|nowe-en)
