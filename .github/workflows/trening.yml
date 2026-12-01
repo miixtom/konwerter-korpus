@@ -6,7 +6,7 @@ on:
       minuty: { description: "minuty całości: .lstmf + trening + ocena (≤ 330)", default: "325" }
       linii: { description: "maks. linii treningowych na język", default: "400000" }
       warianty: { description: "mix,stare,nowe — proporcje stare druki / współczesne", default: "mix" }
-      opcje: { description: "zmienne, np. WYKLUCZ=linie_stare-*_r[123]_* PRZEN=0.12", default: "" }
+      opcje: { description: "zmienne, np. WYKLUCZ=linie_stare-*_r1_*,linie_stare-*_r2_* PRZEN=0.12 (wzorce po przecinku)", default: "" }
 permissions:
   contents: write
 jobs:
