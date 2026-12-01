@@ -1,0 +1,77 @@
+name: Ocena K8 (dokumenty kontrolne bazy, 14 przebiegów)
+on:
+  workflow_dispatch:
+    inputs:
+      znacznik: { description: "nazwa przebiegu", default: "k8" }
+      modele: { description: "nazwa=archiwum_pol,archiwum_eng z wydania modele; obecne=- to modele aplikacji", default: "obecne=-" }
+permissions:
+  contents: write
+jobs:
+  ocena:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null
+          pip install -q pdfplumber pypdf numpy pillow onnxruntime
+          git fetch -q origin narzedzia && git show origin/narzedzia:narzedzia.tar.xz.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/n.tar.xz
+          sudo tar xJf /tmp/n.tar.xz -C / && sudo chown -R runner /home/claude && rm /tmp/n.tar.xz
+          java -version 2>&1 | head -1; nproc; df -h / | tail -1
+      - name: Dane (dokumenty kontrolne) i modele
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          MODELE="${{ inputs.modele }}"
+          R=${{ github.repository }}; mkdir -p /tmp/p; cd /tmp/p
+          gh api repos/$R/releases/tags/dane --paginate --jq '.assets[]|select(.name|test("^test_(stare|nowe)-(pl|en)_r[0-9]+_[0-9]+\\.tar\\.enc$"))|select(.size>100000)|[.name,.id]|@tsv' | sort > lista.tsv
+          echo "paczek: $(wc -l < lista.tsv)"
+          awk -v s=${{ matrix.shard }} 'NR % 14 == s' lista.tsv > moje.tsv; cat moje.tsv | cut -f1
+          K=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="klucze.txt.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$K > klucze.txt.enc
+          declare -A AK; while read n k; do AK[$n]=$k; done < <(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in klucze.txt.enc)
+          mkdir -p /home/claude/korpus/k8s/docs /home/claude/korpus/k8n/docs
+          while IFS=$'\t' read n id; do
+            gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id > a.enc
+            if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:P -in a.enc > a.tar
+            else openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in a.enc > a.tar; fi
+            rm a.enc; mkdir -p x; tar xf a.tar -C x && rm a.tar
+            case $n in test_stare*) D=k8s;; *) D=k8n;; esac
+            for d in x/test_docs/*/; do mv "$d" /home/claude/korpus/$D/docs/ 2>/dev/null; done; rm -rf x
+          done < moje.tsv
+          echo "stare: $(ls /home/claude/korpus/k8s/docs | wc -l), nowe: $(ls /home/claude/korpus/k8n/docs | wc -l)"
+          for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}; [ "$v" = "-" ] && continue
+            mkdir -p /home/claude/td/$nm
+            for a in ${v//,/ }; do id=$(gh api repos/$R/releases/tags/modele --jq ".assets[]|select(.name==\"$a\")|.id")
+              gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C /tmp/p --wildcards 'out/int8/*'
+              cp /tmp/p/out/int8/*.traineddata /home/claude/td/$nm/; rm -rf /tmp/p/out; done
+            ls -la /home/claude/td/$nm; done
+      - name: Przebiegi
+        run: |
+          MODELE="${{ inputs.modele }}"; ZNACZNIK="${{ inputs.znacznik }}"; HOUT=h140a
+          cd /home/claude/korpus
+          export WORKERS=4 INVGATE=on LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
+          for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}
+            TDD=$([ "$v" = "-" ] && echo /home/claude/korpus/trening/td_ei || echo /home/claude/td/$nm)
+            for K in k8s k8n; do [ "$(ls $K/docs | head -1)" ] || continue
+              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout 120m python3 run_k.py $nm $(ls $K/docs) | tail -1 || true
+            done; done
+          python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json
+          python3 -c "import json;r=json.load(open('/tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json'));print(len(r),'wierszy')"
+      - name: Wyniki
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          ls /tmp/wynik_*.json || exit 0
+          for f in /tmp/wynik_*.json; do openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -in $f -out $f.enc; done
+          gh release view k8-wyniki -R ${{ github.repository }} >/dev/null 2>&1 || gh release create k8-wyniki --title "Ocena K8" --notes "Wyniki oceny (zaszyfrowane)" -R ${{ github.repository }}
+          gh release upload k8-wyniki /tmp/wynik_*.json.enc --clobber -R ${{ github.repository }}
