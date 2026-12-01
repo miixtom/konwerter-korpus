@@ -4,12 +4,15 @@ on:
     inputs:
       znacznik: { description: "nazwa przebiegu", default: "k8" }
       modele: { description: "nazwa=archiwum_pol,archiwum_eng z wydania modele; obecne=- to modele aplikacji", default: "obecne=-" }
+      stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "40" }
+      nowe: { description: "maks. dokumentów współczesnych na przebieg", default: "16" }
+      minuty: { description: "limit minut na model w przebiegu", default: "75" }
 permissions:
   contents: write
 jobs:
   ocena:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +49,9 @@ jobs:
             case $n in test_stare*) D=k8s;; *) D=k8n;; esac
             for d in x/test_docs/*/; do mv "$d" /home/claude/korpus/$D/docs/ 2>/dev/null; done; rm -rf x
           done < moje.tsv
+          # stała próbka (ziarno 8): te same dokumenty w każdej ocenie, wszystkie modele w zadaniu na tych samych
+          for K in k8s:${{ inputs.stare }} k8n:${{ inputs.nowe }}; do d=/home/claude/korpus/${K%%:*}/docs; n=${K#*:}
+            ls $d | sort | python3 -c "import sys,random; L=[l.strip() for l in sys.stdin if l.strip()]; random.Random(8).shuffle(L); print('\n'.join(L[int(sys.argv[1]):]))" $n | while read x; do rm -rf "$d/$x"; done; done
           echo "stare: $(ls /home/claude/korpus/k8s/docs | wc -l), nowe: $(ls /home/claude/korpus/k8n/docs | wc -l)"
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}; [ "$v" = "-" ] && continue
             mkdir -p /home/claude/td/$nm
@@ -61,7 +67,7 @@ jobs:
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}
             TDD=$([ "$v" = "-" ] && echo /home/claude/korpus/trening/td_ei || echo /home/claude/td/$nm)
             for K in k8s k8n; do [ "$(ls $K/docs | head -1)" ] || continue
-              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout 120m python3 run_k.py $nm $(ls $K/docs) | tail -1 || true
+              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout ${{ inputs.minuty }}m python3 run_k.py $nm $(ls $K/docs) | tail -1 || true
             done; done
           python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json
           python3 -c "import json;r=json.load(open('/tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json'));print(len(r),'wierszy')"
