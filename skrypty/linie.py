@@ -42,6 +42,9 @@ def lines_of(pdf, page):
         for i, (x0, x1, w) in enumerate(ws):
             if i and float(x0) - float(ws[i - 1][1]) >= 0.12 * lh: t += " "
             t += html.unescape(w)
+        # 1.40: miękki dywiz na końcu wiersza jest na skanie widoczny („wszyst-”) — we wzorcu „-”, nie znika
+        t = t.rstrip()
+        if t.endswith("\u00ad"): t = t[:-1] + "-"
         for a, b in LIG.items(): t = t.replace(a, b)
         t = clean_gt(t.strip())
         if t is None: continue

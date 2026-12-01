@@ -12,6 +12,7 @@ K4 = os.environ.get("K4DOCS", "/home/claude/korpus/k4/docs"); OUT = os.environ.g
 NTR = int(os.environ.get("TRENING", "250")); NTE = int(os.environ.get("TEST", "60")); MAXL = int(os.environ.get("MAXLINII", "25"))
 TD = os.environ.get("TD", "/home/claude/buss/apk/assets/tessdata")
 OLD = {"ſ": "s", "ﬅ": "st", "ﬁ": "fi", "ﬂ": "fl", "ꝛ": "r", "­": ""}
+HY = "-‐‑=⸗¬"          # dywiz przeniesienia (stare druki: też „=” i „⸗”); we wzorcu zawsze „-”
 
 
 def key(w):
@@ -63,6 +64,15 @@ def main():
                     for l in L:
                         ids = list(range(idx, idx + len(l))); idx += len(l)
                         mp = [o2g.get(i) for i in ids]
+                        # 1.40: przeniesienia. Bez tego wiersze z „wszyst-” na końcu i „kich” na początku nie miały dopasowania
+                        # i odpadały — w liniach ze starych druków dywiz na końcu był w 0,2% (współczesne: ~15%), a model
+                        # uczony na nich gubił dywiz i aplikacja nie sklejała wyrazu („wszyst kich”: 56 → 311 rozbitych wyrazów)
+                        if len(l) >= 2 and l[-1][0][-1:] in HY and len(key(l[-1][0])) >= 1 and mp[-2] is not None:
+                            gi = mp[-2][0] + 1
+                            if gi < len(G) and key(G[gi]).startswith(key(l[-1][0])) and len(key(G[gi])) > len(key(l[-1][0])):
+                                mp[-1] = (gi, True)
+                        if prev_split and mp[0] is None and len(l) >= 2 and key(l[0][0]) == key(prev_split[1]):
+                            mp[0] = (prev_split[0], True)
                         if got >= MAXL or None in (mp[0], mp[-1]) or sum(1 for x in mp if x and x[1]) < 0.6 * len(l) or len(l) < 2:
                             prev_split = None; continue
                         g0, g1 = mp[0][0], mp[-1][0]
@@ -71,7 +81,7 @@ def main():
                         if prev_split and prev_split[0] == g0: toks[0] = prev_split[1]          # reszta przeniesionego wyrazu
                         prev_split = None
                         last = l[-1][0]
-                        if last.endswith("-") and len(last) > 2:
+                        if last[-1:] in HY and len(last) > 1:
                             pre = key(last[:-1]); full = G[g1]
                             if key(full).startswith(pre) and len(key(full)) > len(pre):
                                 # część wzorca do długości przedrostka OCR (liczona po literach)
