@@ -5,6 +5,7 @@ on:
       jezyki: { description: "pol,eng", default: "pol,eng" }
       minuty: { description: "minuty całości: .lstmf + trening + ocena (≤ 330)", default: "325" }
       linii: { description: "maks. linii treningowych na język", default: "400000" }
+      warianty: { description: "mix,stare,nowe — proporcje stare druki / współczesne", default: "mix" }
 permissions:
   contents: write
 jobs:
@@ -12,10 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       m: ${{ steps.p.outputs.m }}
+      w: ${{ steps.p.outputs.w }}
     steps:
       - id: p
-        env: { J: "${{ inputs.jezyki }}" }
-        run: python3 -c 'import json,os; print("m="+json.dumps([j.strip() for j in os.environ["J"].split(",") if j.strip()]))' >> $GITHUB_OUTPUT
+        env: { J: "${{ inputs.jezyki }}", V: "${{ inputs.warianty }}" }
+        run: |
+          python3 -c 'import json,os; print("m="+json.dumps([j.strip() for j in os.environ["J"].split(",") if j.strip()]))' >> $GITHUB_OUTPUT
+          python3 -c 'import json,os; print("w="+json.dumps([j.strip() for j in os.environ["V"].split(",") if j.strip()]))' >> $GITHUB_OUTPUT
   trening:
     needs: plan
     runs-on: ubuntu-latest
@@ -24,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         lg: ${{ fromJson(needs.plan.outputs.m) }}
+        war: ${{ fromJson(needs.plan.outputs.w) }}
     steps:
       - uses: actions/checkout@v4
       - name: Narzędzia
@@ -37,9 +42,9 @@ jobs:
           mkdir -p pobrane
           gh release download dane -p 'linie_*' -p 'stare_linie_*' -p 'klucze.txt.enc' -D pobrane -R ${{ github.repository }} || true
           ls pobrane | wc -l; du -sh pobrane
-      - name: Trening ${{ matrix.lg }}
+      - name: Trening ${{ matrix.lg }} ${{ matrix.war }}
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
-        run: bash skrypty/trenuj_ci.sh ${{ matrix.lg }} ${{ inputs.minuty }} ${{ inputs.linii }}
+        run: bash skrypty/trenuj_ci.sh ${{ matrix.lg }} ${{ inputs.minuty }} ${{ inputs.linii }} ${{ matrix.war }}
       - name: Wydanie
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
