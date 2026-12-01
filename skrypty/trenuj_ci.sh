@@ -24,7 +24,7 @@ dec() { local n=$(basename "$1"); if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" op
 # WYKLUCZ: wzorce nazw archiwów pominiętych (np. "linie_stare-*_r[123]_*" — linie bez przeniesień, sprzed poprawki 1.40)
 for f in $ROOT/pobrane/linie_*.tar.enc $ROOT/pobrane/stare_linie_*.tar.enc; do
   [ -s "$f" ] || continue
-  skip=0; set -f; for wz in ${WYKLUCZ//,/ }; do case $(basename $f) in $wz) skip=1;; esac; done; set +f
+  skip=0; set -f; WZ=${WYKLUCZ:-}; for wz in ${WZ//,/ }; do case $(basename $f) in $wz) skip=1;; esac; done; set +f
   [ $skip = 1 ] && { echo "pominięte: $(basename $f)"; rm -f $f; continue; }
   d=$W/in/$(basename $f .tar.enc); mkdir -p $d
   # stare_linie_1: linie K5 (N*) zastąpione przez stare_linie_2 (wzorzec z oderwanymi ogonkami poprawiony)
