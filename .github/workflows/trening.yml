@@ -6,6 +6,7 @@ on:
       minuty: { description: "minuty całości: .lstmf + trening + ocena (≤ 330)", default: "325" }
       linii: { description: "maks. linii treningowych na język", default: "400000" }
       warianty: { description: "mix,stare,nowe — proporcje stare druki / współczesne", default: "mix" }
+      opcje: { description: "zmienne, np. WYKLUCZ=linie_stare-*_r[123]_* PRZEN=0.12", default: "" }
 permissions:
   contents: write
 jobs:
@@ -44,7 +45,9 @@ jobs:
           ls pobrane | wc -l; du -sh pobrane
       - name: Trening ${{ matrix.lg }} ${{ matrix.war }}
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
-        run: bash skrypty/trenuj_ci.sh ${{ matrix.lg }} ${{ inputs.minuty }} ${{ inputs.linii }} ${{ matrix.war }}
+        run: |
+          set -f; for kv in ${{ inputs.opcje }}; do export "$kv"; done; set +f
+          bash skrypty/trenuj_ci.sh ${{ matrix.lg }} ${{ inputs.minuty }} ${{ inputs.linii }} ${{ matrix.war }}
       - name: Wydanie
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }

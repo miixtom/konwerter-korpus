@@ -21,8 +21,11 @@ fi
 dec() { local n=$(basename "$1"); if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:P -in "$1"
   else openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in "$1"; fi; }
 # 1. linie: wszystkie archiwa linii (stare i nowe), tylko linie tego języka (po identyfikatorze dokumentu)
+# WYKLUCZ: wzorce nazw archiwów pominiętych (np. "linie_stare-*_r[123]_*" — linie bez przeniesień, sprzed poprawki 1.40)
 for f in $ROOT/pobrane/linie_*.tar.enc $ROOT/pobrane/stare_linie_*.tar.enc; do
   [ -s "$f" ] || continue
+  skip=0; set -f; for wz in ${WYKLUCZ:-}; do case $(basename $f) in $wz) skip=1;; esac; done; set +f
+  [ $skip = 1 ] && { echo "pominięte: $(basename $f)"; rm -f $f; continue; }
   d=$W/in/$(basename $f .tar.enc); mkdir -p $d
   # stare_linie_1: linie K5 (N*) zastąpione przez stare_linie_2 (wzorzec z oderwanymi ogonkami poprawiony)
   EX=""; case $(basename $f) in stare_linie_1*) EX="--exclude=linie/trening/N* --exclude=linie/test/N*";; esac
@@ -83,6 +86,17 @@ if S and N:
     cs = len(S) / len(L)
     if cs < want: out += S * min(5, max(0, round(want * len(N) / (1 - want) / len(S)) - 1))
     elif cs > want: out += N * min(5, max(0, round((1 - want) * len(S) / want / len(N)) - 1))
+# 1.40: przeniesienia — linie z dywizem na końcu (wzorzec „…-”) co najmniej PRZEN (domyślnie 12%) listy; bez nich
+# model gubi dywiz i aplikacja nie skleja wyrazu („wszyst kich”)
+def hy(l):
+    try: return open(l[:-6] + ".gt.txt", encoding="utf-8").readline().rstrip().endswith("-")
+    except OSError: return False
+H = [l for l in set(out) if hy(l)]; want_h = float(os.environ.get("PRZEN", "0.12"))
+nh = sum(1 for l in out if hy(l)) if H else 0
+if H and nh < want_h * len(out):
+    k = min(4, round((want_h * len(out) - nh) / (len(H) * (1 - want_h))))
+    out += H * max(0, k)
+print(f"przeniesienia: {nh} → {sum(1 for l in out if hy(l))} z {len(out)}")
 random.Random(7).shuffle(out)
 open(dst, "w").write("\n".join(out) + "\n")
 s2 = sum(os.path.basename(l).startswith("s") for l in out)
