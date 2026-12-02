@@ -63,11 +63,11 @@ jobs:
         run: |
           MODELE="${{ inputs.modele }}"; ZNACZNIK="${{ inputs.znacznik }}"; HOUT=h140a
           cd /home/claude/korpus
-          export WORKERS=4 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
+          export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}
             TDD=$([ "$v" = "-" ] && echo /home/claude/korpus/trening/td_ei || echo /home/claude/td/$nm)
             for K in k8s k8n; do [ "$(ls $K/docs | head -1)" ] || continue
-              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout ${{ inputs.minuty }}m python3 run_k.py $nm $(ls $K/docs) | tail -1 || true
+              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout ${{ inputs.minuty }}m python3 run_k.py $nm $(ls $K/docs) | tail -40 || true
             done; done
           python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json
           python3 -c "import json;r=json.load(open('/tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json'));print(len(r),'wierszy')"
