@@ -50,6 +50,8 @@ echo "linie dostępne: stare $NS, nowe $NN; wybrane: stare $US, nowe $UN (warian
 find $W/in -path "*/test/*$SUF*.jpg" | shuf --random-source=<(yes) | head -n 3000 | while read f; do
   b=${f%.jpg}; n=$(grupa "$f")_$(basename $b); cp $f $W/te/$n.jpg; cp $b.gt.txt $W/te/$n.gt.txt; done
 rm -rf $W/in
+# 1.41: kopie linii z fragmentem sąsiedniego wiersza (SASIAD — udział, domyślnie 0); test: grupa „a” z kopii linii „n”
+if [ "${SASIAD:-0}" != "0" ]; then python3 $ROOT/skrypty/sasiad.py $W/tr $SASIAD; python3 $ROOT/skrypty/sasiad.py $W/te 0.25 n_; fi
 echo "linie trening $(find $W/tr -name '*.jpg' | wc -l), test $(find $W/te -name '*.jpg' | wc -l)"
 # 2. .lstmf (WordStr, cała linia): pliki .box jednym skryptem, tesseract równolegle — najwyżej 30% budżetu
 TDF=$ROOT/modele/float
@@ -134,8 +136,8 @@ cp $W/trening.log $W/out/
   echo "ocena $LG $WAR $STAMP: $(find $W/te -name '*.jpg' | wc -l) linii testowych"
   python3 $ROOT/skrypty/ocena_linii.py $W/te $ROOT/modele/int8 $LG 3000 | head -2
   python3 $ROOT/skrypty/ocena_linii.py $W/te $W/out/int8 $LG 3000 | head -2
-  for g in s n; do mkdir -p $W/te_$g; for f in $W/te/${g}_*.jpg; do ln -sf $f $W/te_$g/; ln -sf ${f%.jpg}.gt.txt $W/te_$g/; done
-    echo "--- grupa $([ $g = s ] && echo 'stare druki' || echo 'współczesne'): obecny / nowy / migawki"
+  for g in s n a; do ls $W/te/${g}_*.jpg >/dev/null 2>&1 || continue; mkdir -p $W/te_$g; for f in $W/te/${g}_*.jpg; do ln -sf $f $W/te_$g/; ln -sf ${f%.jpg}.gt.txt $W/te_$g/; done
+    echo "--- grupa $(case $g in s) echo 'stare druki';; n) echo 'współczesne';; *) echo 'sąsiedni wiersz (kopie współczesnych)';; esac): obecny / nowy / migawki"
     python3 $ROOT/skrypty/ocena_linii.py $W/te_$g $ROOT/modele/int8 $LG 1500 | head -1
     python3 $ROOT/skrypty/ocena_linii.py $W/te_$g $W/out/int8 $LG 1500 | head -1
     for m in $W/out/migawki/${LG}_*.traineddata; do [ -s $m ] || continue; d=$W/mg_$(basename $m .traineddata); mkdir -p $d; cp $m $d/$LG.traineddata
