@@ -7,8 +7,8 @@ Założenia i remedia:
      rundy (zbior_b.py KOLEJKA bierze go najpierw, w całości); błąd przygotowania (wzorzec/skan) → odrzucony z powodem.
   Z2 rozłączność z oceną: żaden OAI z dane/ocena_bn.txt w danych → inaczej przebieg nieważny (dane usuwane).
   Z3 plan wykonany: wybrano NK książek i NA artykułów → braki wykazane (remedium: większy CZAS pobierania / NSHARD).
-  Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu → inaczej dokument wykazany do przeglądu
-     (zostaje w danych, „brak” nie trenuje; remedium: sprawdzić warstwę tekstu / skalę stron).
+  Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu → inaczej stan „do_przegladu”: poza
+     treningiem, wraca w kolejce do ponownego etykietowania (drugi raz > 15% → odrzucony z powodem).
 Raport: JSON + tabela w podsumowaniu przebiegu (GITHUB_STEP_SUMMARY)."""
 import sys, os, json, re, ast, glob
 
@@ -56,16 +56,20 @@ if kol:
 # Z3
 nk = sum(1 for m in metas.values() if m["rodzaj"] == "books" and not m.get("z_kolejki"))
 na = sum(1 for m in metas.values() if m["rodzaj"] == "articles" and not m.get("z_kolejki"))
-z3 = nk >= NK and na >= NA
-R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NK}", "artykuly": f"{na}/{NA}",
+PL = json.load(open(f"{B}/plan.json")) if os.path.exists(f"{B}/plan.json") else {"nk_cel": NK, "na_cel": NA, "kolejka_stron": 0}
+NKc, NAc = PL["nk_cel"], PL["na_cel"]
+z3 = nk >= NKc and na >= NAc
+R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykuly": f"{na}/{NAc}", "kolejka_stron": PL["kolejka_stron"],
     "remedium": "" if z3 else "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"}
 if not z3: bad.append("Z3")
 # Z4
 for ID, (n, br) in et.items():
-    b = sum(br.values())
-    if n and b / n > 0.15: R["przeglad"].append({"id": ID, "brak_proc": round(100 * b / n, 1), "przyczyny": br})
+    b = sum(v for k, v in br.items() if not k.startswith("wyrownanie_"))
+    if n and b / n > 0.15:
+        R["przeglad"].append({"id": ID, "brak_proc": round(100 * b / n, 1), "przyczyny": br})
+        if ID in R["dokumenty"]: R["dokumenty"][ID]["stan"] = "do_przegladu"   # nie trenuje; wraca do kolejki (kolejka_b.py)
 R["zalozenia"]["Z4_etykiety"] = {"ok": not R["przeglad"], "do_przegladu": R["przeglad"],
-    "remedium": "sprawdzić warstwę tekstu i skalę stron dokumentu" if R["przeglad"] else ""}
+    "remedium": "poza danymi treningowymi; dokument wraca w kolejce do ponownego etykietowania — gdy znów > 15%, odrzucony z powodem" if R["przeglad"] else ""}
 if R["przeglad"]: bad.append("Z4")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)

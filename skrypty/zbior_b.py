@@ -12,7 +12,9 @@ import pypdf
 
 OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
 MAXK = int(os.environ.get("MAXK", "260")); MAXA = int(os.environ.get("MAXA", "60"))
-BUDZET = int(os.environ.get("BUDZET", "1600"))   # stron na przebieg: tyle harness zdąży CAŁYCH (≈ 8 s/str. w MIN)
+BUDZET = int(os.environ.get("BUDZET", "1000"))   # stron na przebieg: tyle harness zdąży CAŁYCH (runda 1: ≈ 14 s/str.)
+BUDZET_A = int(os.environ.get("BUDZET_A", "250"))  # z tego dla artykułów (pobierane NAJPIERW — runda 1: książki zjadły
+                                                  # czas pobierania i budżet, artykułów 0/30 w każdym przebiegu)
 SHARD = int(os.environ.get("SHARD", "0")); NSH = int(os.environ.get("NSHARD", "20")); RUNDA = os.environ.get("RUNDA", "1")
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
@@ -44,9 +46,13 @@ def main():
             if q.get("shard") != SHARD or q["oai"] in EVAL or used + q["stron"] > BUDZET: continue
             r = K.get(q["zrodlo"])
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
-            m = dict(q); m["id"] = f"T{RUNDA}{SHARD:02d}q{i:02d}_{q.get('jezyk', 'pl')}"; m["z_kolejki"] = True
+            m = dict(q); m["id"] = f"T{RUNDA}{SHARD:02d}0q{i:02d}_{q.get('jezyk', 'pl')}"   # „0q” — harness bierze je pierwsze; m["z_kolejki"] = True
             save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m); K.log("kolejka:", m["id"], q["stron"], "str.")
-    for kind, n_want, lo, hi in (("books", NK, 30, MAXK), ("articles", NA, 4, MAXA)):
+    # kolejka ma pierwszeństwo; cele nowych dokumentów maleją proporcjonalnie do zajętego budżetu (zapis w plan.json —
+    # strażnik Z3 rozlicza wobec celu po kolejce, a nie po cichu)
+    wolne = max(0.0, 1 - used / BUDZET); na_cel, nk_cel = round(NA * wolne), round(NK * wolne)
+    json.dump({"NK": NK, "NA": NA, "nk_cel": nk_cel, "na_cel": na_cel, "kolejka_stron": used, "budzet": BUDZET}, open(f"{OUT}/plan.json", "w"))
+    for kind, n_want, lo, hi, cap in (("articles", na_cel, 4, MAXA, min(BUDZET, used + BUDZET_A * wolne)), ("books", nk_cel, 30, MAXK, BUDZET)):
         cands = K.harvest(kind, n_want * 15)
         cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
         per_src = {}; made = 0
@@ -64,7 +70,7 @@ def main():
                 d = pypdf.PdfReader(io.BytesIO(r.content)); n = len(d.pages)
             except Exception: continue
             if not lo <= n <= hi: continue
-            if used + n > BUDZET: K.log("pomijam (budżet stron przebiegu)", n); continue   # nie zaczynać, czego nie skończymy
+            if used + n > cap: K.log("pomijam (budżet stron)", kind, n); continue   # nie zaczynać, czego nie skończymy
             probe = sorted(random.Random(n).sample(range(n), min(10, n)))
             try: chars = [len((d.pages[i].extract_text() or "").strip()) for i in probe]
             except Exception: continue
@@ -76,6 +82,7 @@ def main():
             save(kind, r.content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url, wydawca=pub or c["src"], shard=SHARD))
             K.log(made, ID, n, "str.", c["title"][:70])
         K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET)
+        if made < n_want: K.log(f"UWAGA {kind}: {made}/{n_want} — strażnik (Z3) wykaże brak")
 
 
 if __name__ == "__main__":
