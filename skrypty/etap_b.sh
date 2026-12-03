@@ -20,11 +20,17 @@ echo "harness koniec: $(date -u +%T)"
 for d in $O/run/b/*/; do echo "== $(basename $d)"; grep -E "^\$|^\[|[0-9]+ s\b" $d/przebieg.log 2>/dev/null | grep -v "^\$ pdftoppm" | cut -c1-140 | sed -E 's|/home/[^ ]*/||g' | tail -25
   grep -h "^\[czas\]" $d/skan*.log 2>/dev/null; grep -hoE "^p[0-9]+: [0-9]+ obszarów, conf [0-9]+, [0-9]+ ms" $d/skan*.log 2>/dev/null | head -8; done
 CP=/home/claude/port/tools/hout:$KSTD
-for w in $O/run/b/*/work/scan; do ID=$(basename $(dirname $(dirname $w)))
-  ls $w/*.lines >/dev/null 2>&1 || continue
+# Założenie planu: CAŁE książki (cechy kontekstu książki: powtórzenia, spis, rangi stopni). Dokument bez kompletu stron
+# nie wchodzi do danych — strażnik (straznik_b.py) zapisuje go do kolejki następnej rundy i oznacza przebieg na czerwono.
+: > $O/kompletnosc.tsv
+for d in $B/docs/*/; do ID=$(basename $d); w=$O/run/b/$ID/work/scan
+  N=$(python3 -c "import json;print(json.load(open('$d/meta.json'))['stron'])")
+  L=$(ls $w/*.lines 2>/dev/null | wc -l)
+  echo -e "$ID\t$N\t$L" >> $O/kompletnosc.tsv
+  if [ "$L" -lt "$N" ]; then echo "NIEKOMPLETNY $ID: $L / $N stron — poza danymi, do kolejki"; rm -rf $O/run/b/$ID/work; continue; fi
   java -Xmx3g -cp $CP CechyKt $w $O/et/$ID.lines.jsonl | tail -1 && \
-  python3 $S/etykiety.py $O/wz/$ID.json $O/et/$ID.lines.jsonl $O/sk/docs/$ID/$ID.json $ID $O/et/$ID.jsonl | tail -1
+  python3 $S/etykiety.py $O/wz/$ID.json $O/et/$ID.lines.jsonl $O/sk/docs/$ID/$ID.json $ID $O/et/$ID.jsonl | tail -1 | tee -a $O/etykiety.log
   rm -f $O/et/$ID.lines.jsonl; rm -rf $(dirname $w)
 done
 cat $O/et/*.jsonl 2>/dev/null | gzip -9 > $O/dane.jsonl.gz
-echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), książek: $(ls $O/et/*.jsonl 2>/dev/null | wc -l)"
+echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), dokumentów kompletnych: $(ls $O/et/*.jsonl 2>/dev/null | wc -l)"
