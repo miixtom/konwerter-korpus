@@ -12,6 +12,7 @@ import pypdf
 
 OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
 MAXK = int(os.environ.get("MAXK", "260")); MAXA = int(os.environ.get("MAXA", "60"))
+BUDZET = int(os.environ.get("BUDZET", "1600"))   # stron na przebieg: tyle harness zdąży CAŁYCH (≈ 8 s/str. w MIN)
 SHARD = int(os.environ.get("SHARD", "0")); NSH = int(os.environ.get("NSHARD", "20")); RUNDA = os.environ.get("RUNDA", "1")
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
@@ -29,13 +30,29 @@ def main():
     K.SKIP = set(EVAL)
     ev_pub = {p for p in (publisher(o) for o in sorted(EVAL)) if p}
     K.log("wydawcy zestawu oceny:", len(ev_pub))
+    used = 0; done_ids = set()
+    def save(kind, content, n, lang, meta):
+        nonlocal used
+        ID = meta["id"]; os.makedirs(f"{OUT}/docs/{ID}", exist_ok=True)
+        open(f"{OUT}/docs/{ID}/{ID}.pdf", "wb").write(content)
+        json.dump(meta, open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False); used += n; done_ids.add(meta["oai"])
+    # 1) kolejka: dokumenty niedokończone w poprzednich rundach (raporty strażnika) — najpierw, w całości
+    kq = os.environ.get("KOLEJKA")
+    if kq and os.path.exists(kq):
+        for i, ln in enumerate(open(kq)):
+            q = json.loads(ln)
+            if q.get("shard") != SHARD or q["oai"] in EVAL or used + q["stron"] > BUDZET: continue
+            r = K.get(q["zrodlo"])
+            if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
+            m = dict(q); m["id"] = f"T{RUNDA}{SHARD:02d}q{i:02d}_{q.get('jezyk', 'pl')}"; m["z_kolejki"] = True
+            save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m); K.log("kolejka:", m["id"], q["stron"], "str.")
     for kind, n_want, lo, hi in (("books", NK, 30, MAXK), ("articles", NA, 4, MAXA)):
         cands = K.harvest(kind, n_want * 15)
         cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
         per_src = {}; made = 0
         for c in cands:
             if made >= n_want: break
-            if c["id"] in EVAL: continue
+            if c["id"] in EVAL or c["id"] in done_ids: continue
             pub = publisher(c["id"], kind) if kind == "books" else (c["src"] or "").lower()
             if kind == "books" and pub and pub in ev_pub: K.log("pomijam (wydawca oceny)", pub[:40]); continue
             s = pub or c["src"] or c["id"]
@@ -47,6 +64,7 @@ def main():
                 d = pypdf.PdfReader(io.BytesIO(r.content)); n = len(d.pages)
             except Exception: continue
             if not lo <= n <= hi: continue
+            if used + n > BUDZET: K.log("pomijam (budżet stron przebiegu)", n); continue   # nie zaczynać, czego nie skończymy
             probe = sorted(random.Random(n).sample(range(n), min(10, n)))
             try: chars = [len((d.pages[i].extract_text() or "").strip()) for i in probe]
             except Exception: continue
@@ -55,12 +73,9 @@ def main():
             lang = "pl" if len(re.findall(r"[ąęłńśźżó]", t)) > 0.008 * max(1, len(t)) else "en"
             per_src[s] = per_src.get(s, 0) + 1; made += 1
             ID = f"T{RUNDA}{SHARD:02d}{kind[0]}{made:02d}_{lang}"
-            os.makedirs(f"{OUT}/docs/{ID}", exist_ok=True)
-            open(f"{OUT}/docs/{ID}/{ID}.pdf", "wb").write(r.content)
-            json.dump(dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url, wydawca=pub or c["src"]),
-                      open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False)
+            save(kind, r.content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url, wydawca=pub or c["src"], shard=SHARD))
             K.log(made, ID, n, "str.", c["title"][:70])
-        K.log(kind, "gotowe:", made)
+        K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET)
 
 
 if __name__ == "__main__":

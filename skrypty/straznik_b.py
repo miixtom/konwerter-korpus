@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Strażnik założeń etapu B (reguła ogólna: każde odstępstwo od założeń — nawet o kilka procent — jest WIDOCZNE
+i ma przypisane remedium; nic nie przechodzi po cichu).
+  python3 straznik_b.py <katalog b> <katalog wyj> <raport.json>   → kod wyjścia 1, gdy którekolwiek założenie złamane
+Założenia i remedia:
+  Z1 całe dokumenty: każdy wybrany dokument ma wiersze OCR z KAŻDEJ strony → inaczej poza danymi + kolejka następnej
+     rundy (zbior_b.py KOLEJKA bierze go najpierw, w całości); błąd przygotowania (wzorzec/skan) → odrzucony z powodem.
+  Z2 rozłączność z oceną: żaden OAI z dane/ocena_bn.txt w danych → inaczej przebieg nieważny (dane usuwane).
+  Z3 plan wykonany: wybrano NK książek i NA artykułów → braki wykazane (remedium: większy CZAS pobierania / NSHARD).
+  Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu → inaczej dokument wykazany do przeglądu
+     (zostaje w danych, „brak” nie trenuje; remedium: sprawdzić warstwę tekstu / skalę stron).
+Raport: JSON + tabela w podsumowaniu przebiegu (GITHUB_STEP_SUMMARY)."""
+import sys, os, json, re, ast, glob
+
+B, O, OUT = sys.argv[1:4]
+HERE = os.path.dirname(os.path.abspath(__file__))
+EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
+NK, NA = int(os.environ.get("NK", "0")), int(os.environ.get("NA", "0"))
+metas = {os.path.basename(os.path.dirname(f)): json.load(open(f)) for f in glob.glob(f"{B}/docs/*/meta.json")}
+komp = {}
+if os.path.exists(f"{O}/kompletnosc.tsv"):
+    for ln in open(f"{O}/kompletnosc.tsv"):
+        c = ln.split()
+        if len(c) == 3: komp[c[0]] = (int(c[1]), int(c[2]))
+et = {}
+if os.path.exists(f"{O}/etykiety.log"):
+    for ln in open(f"{O}/etykiety.log"):
+        m = re.match(r"(\S+): stron (\d+), wierszy (\d+), role (\{.*?\}), brak: (\{.*\})", ln.strip())
+        if m: et[m.group(1)] = (int(m.group(3)), ast.literal_eval(m.group(5)))
+
+R = {"zalozenia": {}, "kolejka": [], "odrzucone": [], "przeglad": [], "dokumenty": {}}
+bad = []
+# Z1
+niekompl = []
+for ID, m in sorted(metas.items()):
+    N, L = komp.get(ID, (m["stron"], 0))
+    st = "kompletny" if L >= N and ID in et else "niekompletny"
+    R["dokumenty"][ID] = {"oai": m["oai"], "stron": N, "stron_ocr": L, "stan": st, "z_kolejki": m.get("z_kolejki", False)}
+    if st == "kompletny": continue
+    if not os.path.exists(f"{O}/sk/docs/{ID}/{ID}.pdf") or not os.path.exists(f"{O}/wz/{ID}.json"):
+        R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": "błąd przygotowania (wzorzec albo skan)"})
+    elif m.get("z_kolejki"):
+        R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"drugi raz niekompletny ({L}/{N} str.) — za długi na przebieg"})
+    else:
+        R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m})
+    niekompl.append(f"{ID} {L}/{N}")
+R["zalozenia"]["Z1_cale_dokumenty"] = {"ok": not niekompl, "niekompletne": niekompl,
+    "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi)" if niekompl else ""}
+if niekompl: bad.append("Z1")
+# Z2
+kol = sorted(m["oai"] for m in metas.values() if m["oai"] in EVAL)
+R["zalozenia"]["Z2_rozlacznosc_z_ocena"] = {"ok": not kol, "kolizje": kol, "remedium": "dane przebiegu usunięte" if kol else ""}
+if kol:
+    bad.append("Z2")
+    for f in glob.glob(f"{O}/dane.jsonl.gz"): os.remove(f)
+# Z3
+nk = sum(1 for m in metas.values() if m["rodzaj"] == "books" and not m.get("z_kolejki"))
+na = sum(1 for m in metas.values() if m["rodzaj"] == "articles" and not m.get("z_kolejki"))
+z3 = nk >= NK and na >= NA
+R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NK}", "artykuly": f"{na}/{NA}",
+    "remedium": "" if z3 else "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"}
+if not z3: bad.append("Z3")
+# Z4
+for ID, (n, br) in et.items():
+    b = sum(br.values())
+    if n and b / n > 0.15: R["przeglad"].append({"id": ID, "brak_proc": round(100 * b / n, 1), "przyczyny": br})
+R["zalozenia"]["Z4_etykiety"] = {"ok": not R["przeglad"], "do_przegladu": R["przeglad"],
+    "remedium": "sprawdzić warstwę tekstu i skalę stron dokumentu" if R["przeglad"] else ""}
+if R["przeglad"]: bad.append("Z4")
+R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
+json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)
+lines = [f"### Strażnik założeń: {R['wynik']}", "", "| założenie | stan | szczegóły | remedium |", "|---|---|---|---|"]
+for k, v in R["zalozenia"].items():
+    det = {kk: vv for kk, vv in v.items() if kk not in ("ok", "remedium")}
+    lines.append(f"| {k} | {'✅' if v['ok'] else '❌'} | {json.dumps(det, ensure_ascii=False)[:300]} | {v['remedium']} |")
+txt = "\n".join(lines) + "\n"
+print(txt)
+if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(txt)
+sys.exit(1 if bad else 0)
