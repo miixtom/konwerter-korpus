@@ -12,7 +12,12 @@ for d in $B/docs/*/; do ID=$(basename $d)
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
   TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on WORKERS=$(nproc) KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
+echo "harness start: $(date -u +%T), rdzeni $(nproc), pamięć $(free -g | awk '/Mem/{print $2}') GB"
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
+echo "harness koniec: $(date -u +%T)"
+# diagnostyka czasu (bez treści dokumentów): kroki przebiegu z czasem i czasy OCR stron
+for d in $O/run/b/*/; do echo "== $(basename $d)"; grep -E "^\$|^\[|[0-9]+ s\b" $d/przebieg.log 2>/dev/null | grep -v "^\$ pdftoppm" | cut -c1-140 | sed -E 's|/home/[^ ]*/||g' | tail -25
+  grep -h "^\[czas\]" $d/skan*.log 2>/dev/null; grep -hoE "^p[0-9]+: [0-9]+ obszarów, conf [0-9]+, [0-9]+ ms" $d/skan*.log 2>/dev/null | head -8; done
 CP=/home/claude/port/tools/hout:$KSTD
 for w in $O/run/b/*/work/scan; do ID=$(basename $(dirname $(dirname $w)))
   ls $w/*.lines >/dev/null 2>&1 || continue
