@@ -2,6 +2,7 @@
 # Etap B planu struktury (jeden przebieg/shard): książki z b/docs → wzorzec ról z cyfrowego PDF → skan ze zniszczeniem →
 # harness aplikacji (LINEDUMP=1: wiersze OCR) → cechy (Cechy.kt = kod aplikacji) → etykiety po geometrii.
 #   bash etap_b.sh <katalog b> <wyjście> <minuty na harness>
+# WORKERS=1: dwa harnessy naraz na 4 rdzeniach to 100–250 s/stronę zamiast 3–10 s (próba 03.12).
 # Wymaga narzędzi w /home/claude (port/tools/hout+dout, apk/assets, kc, lay, korpus/run_k.py, struktura/*.py).
 set -u
 B=$1; O=$2; MIN=${3:-200}; S=/home/claude/struktura; A=/home/claude/apk/assets
@@ -11,7 +12,7 @@ for d in $B/docs/*/; do ID=$(basename $d)
   mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
-  TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on WORKERS=$(nproc) KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
+  TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on WORKERS=1 KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
 echo "harness start: $(date -u +%T), rdzeni $(nproc), pamięć $(free -g | awk '/Mem/{print $2}') GB"
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
 echo "harness koniec: $(date -u +%T)"
