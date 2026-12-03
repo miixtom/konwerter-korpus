@@ -1,0 +1,24 @@
+#!/bin/bash
+# Etap B planu struktury (jeden przebieg/shard): książki z b/docs → wzorzec ról z cyfrowego PDF → skan ze zniszczeniem →
+# harness aplikacji (LINEDUMP=1: wiersze OCR) → cechy (Cechy.kt = kod aplikacji) → etykiety po geometrii.
+#   bash etap_b.sh <katalog b> <wyjście> <minuty na harness>
+# Wymaga narzędzi w /home/claude (port/tools/hout+dout, apk/assets, kc, lay, korpus/run_k.py, struktura/*.py).
+set -u
+B=$1; O=$2; MIN=${3:-200}; S=/home/claude/struktura; A=/home/claude/apk/assets
+mkdir -p $O/wz $O/sk/docs $O/et
+for d in $B/docs/*/; do ID=$(basename $d)
+  python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
+  mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
+done
+export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
+  TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on WORKERS=$(nproc) KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
+timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
+CP=/home/claude/port/tools/hout:$KSTD
+for w in $O/run/b/*/work/scan; do ID=$(basename $(dirname $(dirname $w)))
+  ls $w/*.lines >/dev/null 2>&1 || continue
+  java -Xmx3g -cp $CP CechyKt $w $O/et/$ID.lines.jsonl | tail -1 && \
+  python3 $S/etykiety.py $O/wz/$ID.json $O/et/$ID.lines.jsonl $O/sk/docs/$ID/$ID.json $ID $O/et/$ID.jsonl | tail -1
+  rm -f $O/et/$ID.lines.jsonl; rm -rf $(dirname $w)
+done
+cat $O/et/*.jsonl 2>/dev/null | gzip -9 > $O/dane.jsonl.gz
+echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), książek: $(ls $O/et/*.jsonl 2>/dev/null | wc -l)"

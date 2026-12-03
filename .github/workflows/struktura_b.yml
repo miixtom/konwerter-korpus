@@ -1,0 +1,68 @@
+name: Struktura B (dane treningowe ról wierszy)
+# Etap B planu struktury (repo KonwerterPDF, PLAN-struktura.md): całe książki i artykuły Biblioteki Nauki (rozłączne
+# z zestawem oceny) → skan ze zniszczeniem → harness aplikacji (wiersze OCR) → cechy + etykiety z cyfrowego oryginału.
+# Wynik: same liczby (cechy, rola, ID dokumentu — bez tekstu) w wydaniu struktura-b: b_r<RUNDA>_s<N>.jsonl.gz.
+# Narzędzia aplikacji: gałąź narzedzia-b (archiwum AES, klucz opakowany kluczem publicznym CI; prywatny w wydaniu dane,
+# zaszyfrowany sekretem KLUCZ).
+on:
+  push:
+    branches: [ struktura-b ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: struktura-b
+  cancel-in-progress: false
+# Parametry rundy: plik b.conf na gałęzi struktura-b (RUNDA, NSHARD, NK, NA, MIN — minuty na harness).
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          . ./b.conf; echo "shards=$(python3 -c "import json;print(json.dumps(list(range($NSHARD))))")" >> $GITHUB_OUTPUT; cat b.conf
+  b:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Narzędzia
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow
+          R=${{ github.repository }}
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          git fetch -q origin narzedzia-b
+          git show origin/narzedzia-b:narzedzia-b.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+          git show origin/narzedzia-b:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          ls /home/claude; nproc; df -h / | tail -1
+      - name: Książki i artykuły (Biblioteka Nauki, bez zestawu oceny)
+        run: |
+          set -a; . ./b.conf; set +a
+          OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
+      - name: Wzorzec, skan, harness, cechy, etykiety
+        run: . ./b.conf; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN
+      - name: Wynik do wydania struktura-b
+        if: always()
+        run: |
+          . ./b.conf; R=${{ github.repository }}
+          gh release view struktura-b -R $R >/dev/null 2>&1 || gh release create struktura-b -R $R -t "Struktura B: dane ról wierszy" -n "Cechy wierszy OCR + rola (bez tekstu). Etap B planu struktury KonwerterPDF." || true
+          f=b_r${RUNDA}_s$SH.jsonl.gz; cp wyj/dane.jsonl.gz $f 2>/dev/null || exit 0
+          for m in b/docs/*/meta.json; do cat $m; echo; done > b_r${RUNDA}_s$SH.meta.jsonl
+          gh release upload struktura-b $f b_r${RUNDA}_s$SH.meta.jsonl --clobber -R $R

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Etap B planu struktury: CAŁE książki i artykuły z Biblioteki Nauki (otwarty dostęp) do treningu klasyfikatora ról
+wierszy. Rozłączne z zestawem OCENY: pomija identyfikatory OAI z dane/ocena_bn.txt i wydawców tych książek
+(dc:publisher z GetRecord). Wybór: PDF z warstwą tekstu (≥ 60% próbnych stron z ≥ 400 znakami), książki 30–MAXK stron,
+artykuły 4–MAXA stron, ≤ 3 pozycje tego samego wydawcy/czasopisma na przebieg, kolejność deterministyczna (SHARD/NSHARD).
+  OUT=b SHARD=0 NSHARD=20 NK=6 NA=20 python3 zbior_b.py  →  b/docs/<ID>/<ID>.pdf + meta.json"""
+import os, sys, re, io, json, random, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("CZAS", "60")
+import k5_pobierz as K
+import pypdf
+
+OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
+MAXK = int(os.environ.get("MAXK", "260")); MAXA = int(os.environ.get("MAXA", "60"))
+SHARD = int(os.environ.get("SHARD", "0")); NSH = int(os.environ.get("NSHARD", "20")); RUNDA = os.environ.get("RUNDA", "1")
+HERE = os.path.dirname(os.path.abspath(__file__))
+EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
+
+
+def publisher(oai, kind="books"):
+    r = K.get(f"https://bibliotekanauki.pl/api/oai/{kind}", params={"verb": "GetRecord", "identifier": oai, "metadataPrefix": "oai_dc"})
+    m = re.search(r"<dc:publisher[^>]*>([^<]+)</dc:publisher>", r.text) if r is not None else None
+    return m.group(1).strip().lower() if m else ""
+
+
+def main():
+    os.makedirs(f"{OUT}/docs", exist_ok=True)
+    K.SHARD, K.NSH = SHARD, NSH
+    K.SKIP = set(EVAL)
+    ev_pub = {p for p in (publisher(o) for o in sorted(EVAL)) if p}
+    K.log("wydawcy zestawu oceny:", len(ev_pub))
+    for kind, n_want, lo, hi in (("books", NK, 30, MAXK), ("articles", NA, 4, MAXA)):
+        cands = K.harvest(kind, n_want * 15)
+        cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
+        per_src = {}; made = 0
+        for c in cands:
+            if made >= n_want: break
+            if c["id"] in EVAL: continue
+            pub = publisher(c["id"], kind) if kind == "books" else (c["src"] or "").lower()
+            if kind == "books" and pub and pub in ev_pub: K.log("pomijam (wydawca oceny)", pub[:40]); continue
+            s = pub or c["src"] or c["id"]
+            if per_src.get(s, 0) >= 3: continue
+            url = next((u for u in c["urls"] if ".pdf" in u.lower()), c["urls"][0])
+            r = K.get(url)
+            if r is None or not r.content.startswith(b"%PDF") or len(r.content) > 80_000_000: continue
+            try:
+                d = pypdf.PdfReader(io.BytesIO(r.content)); n = len(d.pages)
+            except Exception: continue
+            if not lo <= n <= hi: continue
+            probe = sorted(random.Random(n).sample(range(n), min(10, n)))
+            try: chars = [len((d.pages[i].extract_text() or "").strip()) for i in probe]
+            except Exception: continue
+            if sum(x >= 400 for x in chars) < 0.6 * len(probe): continue
+            t = " ".join((d.pages[i].extract_text() or "") for i in probe[:6]).lower()
+            lang = "pl" if len(re.findall(r"[ąęłńśźżó]", t)) > 0.008 * max(1, len(t)) else "en"
+            per_src[s] = per_src.get(s, 0) + 1; made += 1
+            ID = f"T{RUNDA}{SHARD:02d}{kind[0]}{made:02d}_{lang}"
+            os.makedirs(f"{OUT}/docs/{ID}", exist_ok=True)
+            open(f"{OUT}/docs/{ID}/{ID}.pdf", "wb").write(r.content)
+            json.dump(dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url, wydawca=pub or c["src"]),
+                      open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False)
+            K.log(made, ID, n, "str.", c["title"][:70])
+        K.log(kind, "gotowe:", made)
+
+
+if __name__ == "__main__":
+    main()
