@@ -1,0 +1,29 @@
+name: Klucz CI (para RSA do przesyłania narzędzi)
+# Jednorazowo: para RSA-4096. Klucz prywatny zaszyfrowany sekretem KLUCZ → wydanie dane (ci_rsa.pem.enc),
+# publiczny jawnie → ci_rsa.pub. Narzędzia aplikacji (prywatne repo) przychodzą zaszyfrowane losowym kluczem AES
+# opakowanym kluczem publicznym; odszyfrować je może tylko przepływ z sekretem KLUCZ.
+on:
+  push:
+    branches: [ klucz-ci ]
+permissions:
+  contents: write
+jobs:
+  klucz:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          R=${{ github.repository }}
+          [ -n "$KLUCZ" ] || { echo "brak sekretu KLUCZ"; exit 1; }
+          if gh api repos/$R/releases/tags/dane --jq '.assets[].name' | grep -qx ci_rsa.pub; then echo "para już jest"; exit 0; fi
+          umask 077
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out k.pem 2>/dev/null
+          openssl pkey -in k.pem -pubout -out ci_rsa.pub
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -in k.pem -out ci_rsa.pem.enc
+          openssl rand -hex 16 > t.txt
+          openssl pkeyutl -encrypt -pubin -inkey ci_rsa.pub -pkeyopt rsa_padding_mode:oaep -in t.txt -out t.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in ci_rsa.pem.enc > k2.pem
+          openssl pkeyutl -decrypt -inkey k2.pem -pkeyopt rsa_padding_mode:oaep -in t.bin | cmp - t.txt
+          rm -f k.pem k2.pem
+          gh release upload dane ci_rsa.pub ci_rsa.pem.enc --clobber -R $R
+          sha256sum ci_rsa.pub
