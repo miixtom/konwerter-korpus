@@ -8,7 +8,7 @@ set -u
 B=$1; O=$2; MIN=${3:-200}; S=/home/claude/struktura; A=/home/claude/apk/assets
 mkdir -p $O/wz $O/sk/docs $O/et
 for d in $B/docs/*/; do ID=$(basename $d)
-  python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
+  WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
   mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \

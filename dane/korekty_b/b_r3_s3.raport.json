@@ -1,0 +1,192 @@
+{
+ "zalozenia": {
+  "Z1_cale_dokumenty": {
+   "ok": true,
+   "niekompletne": [],
+   "remedium": ""
+  },
+  "Z2_rozlacznosc_z_ocena": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "Z3_plan_wyboru": {
+   "ok": false,
+   "ksiazki": "0/6",
+   "artykuly": "19/19",
+   "kolejka_stron": 50,
+   "remedium": "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"
+  },
+  "Z4_etykiety": {
+   "ok": false,
+   "do_przegladu": [
+    {
+     "id": "T3030q16_pl",
+     "brak_proc": 37.1,
+     "przyczyny": {
+      "brak": 607
+     },
+     "blad_narzedzia": true,
+     "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+    }
+   ],
+   "remedium": "poza treningiem; ponowne etykietowanie (WZ_FIGURY=1), próba nie liczona — błąd narzędzia"
+  }
+ },
+ "kolejka": [],
+ "odrzucone": [],
+ "przeglad": [
+  {
+   "id": "T3030q16_pl",
+   "brak_proc": 37.1,
+   "przyczyny": {
+    "brak": 607
+   },
+   "blad_narzedzia": true,
+   "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+  }
+ ],
+ "dokumenty": {
+  "T3030q16_pl": {
+   "oai": "oai:bibliotekanauki.pl:2029501",
+   "stron": 50,
+   "stron_ocr": 50,
+   "stan": "do_przegladu",
+   "z_kolejki": true
+  },
+  "T303a01_en": {
+   "oai": "oai:bibliotekanauki.pl:2147",
+   "stron": 10,
+   "stron_ocr": 10,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a02_en": {
+   "oai": "oai:bibliotekanauki.pl:7898",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a03_pl": {
+   "oai": "oai:bibliotekanauki.pl:4385",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a04_en": {
+   "oai": "oai:bibliotekanauki.pl:5694",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a05_en": {
+   "oai": "oai:bibliotekanauki.pl:3026",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a06_pl": {
+   "oai": "oai:bibliotekanauki.pl:4883",
+   "stron": 11,
+   "stron_ocr": 11,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a07_pl": {
+   "oai": "oai:bibliotekanauki.pl:4792",
+   "stron": 15,
+   "stron_ocr": 15,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a08_pl": {
+   "oai": "oai:bibliotekanauki.pl:5307",
+   "stron": 17,
+   "stron_ocr": 17,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a09_pl": {
+   "oai": "oai:bibliotekanauki.pl:5234",
+   "stron": 11,
+   "stron_ocr": 11,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a10_pl": {
+   "oai": "oai:bibliotekanauki.pl:5361",
+   "stron": 15,
+   "stron_ocr": 15,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a11_en": {
+   "oai": "oai:bibliotekanauki.pl:3380",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a12_en": {
+   "oai": "oai:bibliotekanauki.pl:3406",
+   "stron": 7,
+   "stron_ocr": 7,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a13_en": {
+   "oai": "oai:bibliotekanauki.pl:3212",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a14_en": {
+   "oai": "oai:bibliotekanauki.pl:5303",
+   "stron": 13,
+   "stron_ocr": 13,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a15_en": {
+   "oai": "oai:bibliotekanauki.pl:4860",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a16_pl": {
+   "oai": "oai:bibliotekanauki.pl:5072",
+   "stron": 8,
+   "stron_ocr": 8,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a17_pl": {
+   "oai": "oai:bibliotekanauki.pl:4722",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a18_pl": {
+   "oai": "oai:bibliotekanauki.pl:5247",
+   "stron": 19,
+   "stron_ocr": 19,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T303a19_pl": {
+   "oai": "oai:bibliotekanauki.pl:4466",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  }
+ },
+ "wynik": "ZŁAMANE: Z3, Z4"
+}
