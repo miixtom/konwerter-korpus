@@ -7,7 +7,8 @@ Założenia i remedia:
      rundy (zbior_b.py KOLEJKA bierze go najpierw, w całości); błąd przygotowania (wzorzec/skan) → odrzucony z powodem.
   Z2 rozłączność z oceną: żaden OAI z dane/ocena_bn.txt w danych → inaczej przebieg nieważny (dane usuwane).
   Z3 plan wykonany: wybrano NK książek i NA artykułów → braki wykazane (remedium: większy CZAS pobierania / NSHARD).
-  Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu → inaczej stan „do_przegladu”: poza
+  Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu (tekst w grafice oryginału — obraz/wektor
+     bez warstwy tekstu — to rola „ilustracja”, nie brak; runda 5: 81/84 niedopasowanych wierszy próby Kolei) → inaczej stan „do_przegladu”: poza
      treningiem, wraca w kolejce do ponownego etykietowania (drugi raz > 15% → odrzucony z powodem).
 Raport: JSON + tabela w podsumowaniu przebiegu (GITHUB_STEP_SUMMARY)."""
 import sys, os, json, re, ast, glob
