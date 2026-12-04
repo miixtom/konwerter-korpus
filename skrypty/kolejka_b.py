@@ -10,7 +10,9 @@ odrz = set()
 meta = {}
 for f in glob.glob(f"{D}/*.meta.jsonl"):
     for ln in open(f):
-        if ln.strip(): m = json.loads(ln); meta[m["id"]] = m
+        if ln.strip():
+            m = json.loads(ln); meta[m["id"]] = m
+            if "0q" in m["id"][4:7]: m["z_kolejki"] = True   # runda 2 zapisała ID kolejki bez znacznika (błąd zbior_b.py)
 for f in sorted(glob.glob(f"{D}/*.raport.json")):
     R = json.load(open(f))
     przeg = {p["id"] for p in R.get("przeglad", [])}

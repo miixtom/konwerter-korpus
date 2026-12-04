@@ -46,7 +46,8 @@ def main():
             if q.get("shard") != SHARD or q["oai"] in EVAL or used + q["stron"] > BUDZET: continue
             r = K.get(q["zrodlo"])
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
-            m = dict(q); m["id"] = f"T{RUNDA}{SHARD:02d}0q{i:02d}_{q.get('jezyk', 'pl')}"   # „0q” — harness bierze je pierwsze; m["z_kolejki"] = True
+            m = dict(q); m["z_kolejki"] = True
+            m["id"] = f"T{RUNDA}{SHARD:02d}0q{i:02d}_{q.get('jezyk', 'pl')}"   # „0q” — harness bierze je pierwsze
             save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m); K.log("kolejka:", m["id"], q["stron"], "str.")
     # kolejka ma pierwszeństwo; cele nowych dokumentów maleją proporcjonalnie do zajętego budżetu (zapis w plan.json —
     # strażnik Z3 rozlicza wobec celu po kolejce, a nie po cichu)
