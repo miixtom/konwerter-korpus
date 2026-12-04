@@ -18,14 +18,24 @@ concurrency:
 # każde odstępstwo widoczne (czerwony przebieg + remedium); niedokończone wracają w kolejce następnej rundy.
 jobs:
   plan:
+    # raz na rundę: raporty poprzednich rund → kolejka (runda 4: 20 przebiegów pobierających po ~240 plików z wydania
+    # wyczerpało limit API — 7 przebiegów padło na starcie bez raportu)
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.p.outputs.shards }}
+    env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
         run: |
-          . ./b.conf; echo "shards=$(python3 -c "import json;print(json.dumps(list(range($NSHARD))))")" >> $GITHUB_OUTPUT; cat b.conf
+          set -a; . ./b.conf; set +a
+          echo "shards=$(python3 -c "import json,os;s=os.environ.get('SHARDS','').split();print(json.dumps([int(x) for x in s] if s else list(range($NSHARD))))")" >> $GITHUB_OUTPUT; cat b.conf
+          R=${{ github.repository }}; mkdir -p rap
+          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap || true
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
+          python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with: { name: kolejka, path: kolejka.jsonl }
   b:
     needs: plan
     runs-on: ubuntu-latest
@@ -54,13 +64,11 @@ jobs:
           git show origin/narzedzia-b:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
           sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
           ls /home/claude; nproc; df -h / | tail -1
+      - uses: actions/download-artifact@v4
+        with: { name: kolejka }
       - name: Książki i artykuły (Biblioteka Nauki, bez zestawu oceny)
         run: |
           set -a; . ./b.conf; set +a
-          R=${{ github.repository }}; mkdir -p rap
-          for a in $(gh api repos/$R/releases/tags/struktura-b --jq '.assets[].name' 2>/dev/null | grep -E 'raport.json$|meta.jsonl$'); do gh release download struktura-b -R $R -p $a -D rap; done
-          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
-          python3 skrypty/kolejka_b.py rap kolejka.jsonl
           KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: . ./b.conf; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN
@@ -73,7 +81,7 @@ jobs:
           python3 skrypty/straznik_b.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
           for m in b/docs/*/meta.json; do cat $m; echo; done > $P.meta.jsonl
           F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
-          gh release upload struktura-b $F --clobber -R $R
+          for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && break; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
       - name: Strażnik założeń (czerwono, gdy coś złamane — szczegóły i remedium w podsumowaniu)
         if: always()
         run: exit $(cat straznik.rc 2>/dev/null || echo 1)
@@ -86,6 +94,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           R=${{ github.repository }}; mkdir -p rap
-          for a in $(gh api repos/$R/releases/tags/struktura-b --jq '.assets[].name' | grep -E 'raport.json$|meta.jsonl$'); do gh release download struktura-b -R $R -p $a -D rap; done
+          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
+          # Z0: każdy przebieg rundy ma raport — brak raportu to utrata po cichu; remedium: SHARDS z brakującymi w b.conf
+          set -a; . ./b.conf; set +a
+          S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; BRAK=""
+          for s in $S; do [ -f rap/b_r${RUNDA}_s$s.raport.json ] || BRAK="$BRAK $s"; done
+          if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: w b.conf SHARDS=\"$BRAK\" i ponowny push" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
+          echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport" >> $GITHUB_STEP_SUMMARY
