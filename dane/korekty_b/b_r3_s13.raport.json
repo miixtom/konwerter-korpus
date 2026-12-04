@@ -1,0 +1,207 @@
+{
+ "zalozenia": {
+  "Z1_cale_dokumenty": {
+   "ok": true,
+   "niekompletne": [],
+   "remedium": ""
+  },
+  "Z2_rozlacznosc_z_ocena": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "Z3_plan_wyboru": {
+   "ok": false,
+   "ksiazki": "0/4",
+   "artykuly": "14/14",
+   "kolejka_stron": 290,
+   "remedium": "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"
+  },
+  "Z4_etykiety": {
+   "ok": false,
+   "do_przegladu": [
+    {
+     "id": "T3130q05_pl",
+     "brak_proc": 25.2,
+     "przyczyny": {
+      "brak": 826
+     },
+     "blad_narzedzia": true,
+     "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+    },
+    {
+     "id": "T3130q06_pl",
+     "brak_proc": 42.4,
+     "przyczyny": {
+      "brak": 611
+     },
+     "blad_narzedzia": true,
+     "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+    },
+    {
+     "id": "T3130q07_pl",
+     "brak_proc": 19.0,
+     "przyczyny": {
+      "brak": 635
+     },
+     "blad_narzedzia": true,
+     "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+    }
+   ],
+   "remedium": "poza treningiem; ponowne etykietowanie (WZ_FIGURY=1), próba nie liczona — błąd narzędzia"
+  }
+ },
+ "kolejka": [],
+ "odrzucone": [],
+ "przeglad": [
+  {
+   "id": "T3130q05_pl",
+   "brak_proc": 25.2,
+   "przyczyny": {
+    "brak": 826
+   },
+   "blad_narzedzia": true,
+   "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+  },
+  {
+   "id": "T3130q06_pl",
+   "brak_proc": 42.4,
+   "przyczyny": {
+    "brak": 611
+   },
+   "blad_narzedzia": true,
+   "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+  },
+  {
+   "id": "T3130q07_pl",
+   "brak_proc": 19.0,
+   "przyczyny": {
+    "brak": 635
+   },
+   "blad_narzedzia": true,
+   "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+  }
+ ],
+ "dokumenty": {
+  "T3130q05_pl": {
+   "oai": "oai:bibliotekanauki.pl:2078805",
+   "stron": 116,
+   "stron_ocr": 116,
+   "stan": "do_przegladu",
+   "z_kolejki": true
+  },
+  "T3130q06_pl": {
+   "oai": "oai:bibliotekanauki.pl:1377769",
+   "stron": 48,
+   "stron_ocr": 48,
+   "stan": "do_przegladu",
+   "z_kolejki": true
+  },
+  "T3130q07_pl": {
+   "oai": "oai:bibliotekanauki.pl:2079924",
+   "stron": 126,
+   "stron_ocr": 126,
+   "stan": "do_przegladu",
+   "z_kolejki": true
+  },
+  "T313a01_en": {
+   "oai": "oai:bibliotekanauki.pl:1950",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a02_pl": {
+   "oai": "oai:bibliotekanauki.pl:4408",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a03_en": {
+   "oai": "oai:bibliotekanauki.pl:3141",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a04_en": {
+   "oai": "oai:bibliotekanauki.pl:2902",
+   "stron": 8,
+   "stron_ocr": 8,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a05_en": {
+   "oai": "oai:bibliotekanauki.pl:2465",
+   "stron": 7,
+   "stron_ocr": 7,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a06_pl": {
+   "oai": "oai:bibliotekanauki.pl:4380",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a07_pl": {
+   "oai": "oai:bibliotekanauki.pl:4154",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a08_pl": {
+   "oai": "oai:bibliotekanauki.pl:2406",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a09_en": {
+   "oai": "oai:bibliotekanauki.pl:1733",
+   "stron": 7,
+   "stron_ocr": 7,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a10_en": {
+   "oai": "oai:bibliotekanauki.pl:1878",
+   "stron": 8,
+   "stron_ocr": 8,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a11_pl": {
+   "oai": "oai:bibliotekanauki.pl:3894",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a12_en": {
+   "oai": "oai:bibliotekanauki.pl:5896",
+   "stron": 7,
+   "stron_ocr": 7,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a13_en": {
+   "oai": "oai:bibliotekanauki.pl:2141",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T313a14_en": {
+   "oai": "oai:bibliotekanauki.pl:2826",
+   "stron": 7,
+   "stron_ocr": 7,
+   "stan": "kompletny",
+   "z_kolejki": false
+  }
+ },
+ "wynik": "ZŁAMANE: Z3, Z4"
+}

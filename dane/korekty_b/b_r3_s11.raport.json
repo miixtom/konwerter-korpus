@@ -1,0 +1,185 @@
+{
+ "zalozenia": {
+  "Z1_cale_dokumenty": {
+   "ok": true,
+   "niekompletne": [],
+   "remedium": ""
+  },
+  "Z2_rozlacznosc_z_ocena": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "Z3_plan_wyboru": {
+   "ok": false,
+   "ksiazki": "0/6",
+   "artykuly": "19/20",
+   "kolejka_stron": 0,
+   "remedium": "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"
+  },
+  "Z4_etykiety": {
+   "ok": false,
+   "do_przegladu": [
+    {
+     "id": "T311a15_en",
+     "brak_proc": 70.2,
+     "przyczyny": {
+      "brak": 356
+     },
+     "blad_narzedzia": true,
+     "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+    }
+   ],
+   "remedium": "poza treningiem; ponowne etykietowanie (WZ_FIGURY=1), próba nie liczona — błąd narzędzia"
+  }
+ },
+ "kolejka": [],
+ "odrzucone": [],
+ "przeglad": [
+  {
+   "id": "T311a15_en",
+   "brak_proc": 70.2,
+   "przyczyny": {
+    "brak": 356
+   },
+   "blad_narzedzia": true,
+   "uwaga": "poprawka 04.12: strażnik nie liczył przyczyn inne_* (Z4 ślepy); wzorzec bez tekstu z LTFigure"
+  }
+ ],
+ "dokumenty": {
+  "T311a01_en": {
+   "oai": "oai:bibliotekanauki.pl:15859",
+   "stron": 8,
+   "stron_ocr": 8,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a02_en": {
+   "oai": "oai:bibliotekanauki.pl:21635",
+   "stron": 24,
+   "stron_ocr": 24,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a03_en": {
+   "oai": "oai:bibliotekanauki.pl:8643",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a04_pl": {
+   "oai": "oai:bibliotekanauki.pl:4786",
+   "stron": 13,
+   "stron_ocr": 13,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a05_en": {
+   "oai": "oai:bibliotekanauki.pl:21680",
+   "stron": 10,
+   "stron_ocr": 10,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a06_en": {
+   "oai": "oai:bibliotekanauki.pl:21390",
+   "stron": 46,
+   "stron_ocr": 46,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a07_en": {
+   "oai": "oai:bibliotekanauki.pl:22711",
+   "stron": 22,
+   "stron_ocr": 22,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a08_en": {
+   "oai": "oai:bibliotekanauki.pl:24574",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a09_en": {
+   "oai": "oai:bibliotekanauki.pl:15591",
+   "stron": 14,
+   "stron_ocr": 14,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a10_en": {
+   "oai": "oai:bibliotekanauki.pl:23106",
+   "stron": 20,
+   "stron_ocr": 20,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a11_pl": {
+   "oai": "oai:bibliotekanauki.pl:4950",
+   "stron": 14,
+   "stron_ocr": 14,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a12_pl": {
+   "oai": "oai:bibliotekanauki.pl:129",
+   "stron": 5,
+   "stron_ocr": 5,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a13_en": {
+   "oai": "oai:bibliotekanauki.pl:3727",
+   "stron": 6,
+   "stron_ocr": 6,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a14_en": {
+   "oai": "oai:bibliotekanauki.pl:2187",
+   "stron": 10,
+   "stron_ocr": 10,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a15_en": {
+   "oai": "oai:bibliotekanauki.pl:21231",
+   "stron": 11,
+   "stron_ocr": 11,
+   "stan": "do_przegladu",
+   "z_kolejki": false
+  },
+  "T311a16_en": {
+   "oai": "oai:bibliotekanauki.pl:2124",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a17_pl": {
+   "oai": "oai:bibliotekanauki.pl:9987",
+   "stron": 11,
+   "stron_ocr": 11,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a18_en": {
+   "oai": "oai:bibliotekanauki.pl:22873",
+   "stron": 17,
+   "stron_ocr": 17,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T311a19_en": {
+   "oai": "oai:bibliotekanauki.pl:24988",
+   "stron": 4,
+   "stron_ocr": 4,
+   "stan": "kompletny",
+   "z_kolejki": false
+  }
+ },
+ "wynik": "ZŁAMANE: Z3, Z4"
+}

@@ -59,6 +59,7 @@ jobs:
           set -a; . ./b.conf; set +a
           R=${{ github.repository }}; mkdir -p rap
           for a in $(gh api repos/$R/releases/tags/struktura-b --jq '.assets[].name' 2>/dev/null | grep -E 'raport.json$|meta.jsonl$'); do gh release download struktura-b -R $R -p $a -D rap; done
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
           python3 skrypty/kolejka_b.py rap kolejka.jsonl
           KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
@@ -86,4 +87,5 @@ jobs:
       - run: |
           R=${{ github.repository }}; mkdir -p rap
           for a in $(gh api repos/$R/releases/tags/struktura-b --jq '.assets[].name' | grep -E 'raport.json$|meta.jsonl$'); do gh release download struktura-b -R $R -p $a -D rap; done
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY

@@ -4,7 +4,7 @@ wierszy. Rozłączne z zestawem OCENY: pomija identyfikatory OAI z dane/ocena_bn
 (dc:publisher z GetRecord). Wybór: PDF z warstwą tekstu (≥ 60% próbnych stron z ≥ 400 znakami), książki 30–MAXK stron,
 artykuły 4–MAXA stron, ≤ 3 pozycje tego samego wydawcy/czasopisma na przebieg, kolejność deterministyczna (SHARD/NSHARD).
   OUT=b SHARD=0 NSHARD=20 NK=6 NA=20 python3 zbior_b.py  →  b/docs/<ID>/<ID>.pdf + meta.json"""
-import os, sys, re, io, json, random, hashlib
+import os, sys, re, io, json, random, hashlib, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("CZAS", "60")
 import k5_pobierz as K
@@ -54,7 +54,9 @@ def main():
     wolne = max(0.0, 1 - used / BUDZET); na_cel, nk_cel = round(NA * wolne), round(NK * wolne)
     json.dump({"NK": NK, "NA": NA, "nk_cel": nk_cel, "na_cel": na_cel, "kolejka_stron": used, "budzet": BUDZET}, open(f"{OUT}/plan.json", "w"))
     for kind, n_want, lo, hi, cap in (("articles", na_cel, 4, MAXA, min(BUDZET, used + BUDZET_A * wolne)), ("books", nk_cel, 30, MAXK, BUDZET)):
-        cands = K.harvest(kind, n_want * 15)
+        # własne okno zbierania na rodzaj (runda 3: kolejka + artykuły zjadły wspólne okno → książek 0 w 18/20 przebiegów)
+        K.T_END = time.time() + min(1800, 24 * int(os.environ.get("CZAS", "60"))) + int(os.environ.get("OKNO", "900"))
+        cands = K.harvest(kind, n_want * 15) if n_want > 0 else []
         cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
         per_src = {}; made = 0
         for c in cands:

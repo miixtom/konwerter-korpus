@@ -26,7 +26,7 @@ et = {}
 if os.path.exists(f"{O}/etykiety.log"):
     for ln in open(f"{O}/etykiety.log"):
         m = re.match(r"(\S+): stron (\d+), wierszy (\d+), role (\{.*?\}), brak: (\{.*\})", ln.strip())
-        if m: et[m.group(1)] = (int(m.group(3)), ast.literal_eval(m.group(5)))
+        if m: et[m.group(1)] = (int(m.group(3)), ast.literal_eval(m.group(5)), ast.literal_eval(m.group(4)).get("brak", 0))
 
 R = {"zalozenia": {}, "kolejka": [], "odrzucone": [], "przeglad": [], "dokumenty": {}}
 bad = []
@@ -63,8 +63,8 @@ R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykul
     "remedium": "" if z3 else "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"}
 if not z3: bad.append("Z3")
 # Z4
-for ID, (n, br) in et.items():
-    b = sum(v for k, v in br.items() if not k.startswith(("wyrownanie_", "inne_")))
+for ID, (n, br, b) in et.items():
+    # liczba z roli „brak” (nie z sumy przyczyn — runda 3: przyczyny „inne_*” wypadły z sumy i Z4 nic nie wykazał)
     if n and b / n > 0.15:
         R["przeglad"].append({"id": ID, "brak_proc": round(100 * b / n, 1), "przyczyny": br})
         if ID in R["dokumenty"]: R["dokumenty"][ID]["stan"] = "do_przegladu"   # nie trenuje; wraca do kolejki (kolejka_b.py)
