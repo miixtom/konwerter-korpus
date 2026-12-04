@@ -39,10 +39,10 @@ for ID, m in sorted(metas.items()):
     if st == "kompletny": continue
     if not os.path.exists(f"{O}/sk/docs/{ID}/{ID}.pdf") or not os.path.exists(f"{O}/wz/{ID}.json"):
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": "błąd przygotowania (wzorzec albo skan)"})
-    elif m.get("z_kolejki"):
-        R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"drugi raz niekompletny ({L}/{N} str.) — za długi na przebieg"})
+    elif m.get("proba", 1) >= 3:
+        R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"trzeci raz niekompletny ({L}/{N} str.) — za długi na przebieg"})
     else:
-        R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m})
+        R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard", "proba") if k in m})
     niekompl.append(f"{ID} {L}/{N}")
 R["zalozenia"]["Z1_cale_dokumenty"] = {"ok": not niekompl, "niekompletne": niekompl,
     "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi)" if niekompl else ""}
@@ -64,7 +64,7 @@ R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykul
 if not z3: bad.append("Z3")
 # Z4
 for ID, (n, br) in et.items():
-    b = sum(v for k, v in br.items() if not k.startswith("wyrownanie_"))
+    b = sum(v for k, v in br.items() if not k.startswith(("wyrownanie_", "inne_")))
     if n and b / n > 0.15:
         R["przeglad"].append({"id": ID, "brak_proc": round(100 * b / n, 1), "przyczyny": br})
         if ID in R["dokumenty"]: R["dokumenty"][ID]["stan"] = "do_przegladu"   # nie trenuje; wraca do kolejki (kolejka_b.py)

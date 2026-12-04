@@ -18,11 +18,15 @@ for f in sorted(glob.glob(f"{D}/*.raport.json")):
         if d["stan"] == "kompletny" and ID not in przeg: done.add(d["oai"]); stat["kompletne"] += 1
         elif ID in przeg:
             stat["do_przegladu"] += 1; m = meta.get(ID)
-            if m and m.get("z_kolejki"): odrz.add(m["oai"])        # drugi raz źle — nie wraca
-            elif m: q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m}
+            if m and m.get("proba", 2 if m.get("z_kolejki") else 1) >= 3: odrz.add(m["oai"])     # trzecia nieudana próba — odrzucony z powodem
+            elif m:
+                q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m}
+                q[m["oai"]]["proba"] = m.get("proba", 2 if m.get("z_kolejki") else 1) + 1
         else: stat["niekompletne"] += 1
     odrz |= {o["oai"] for o in R["odrzucone"]}
-    for e in R["kolejka"]: q[e["oai"]] = e
+    for e in R["kolejka"]:
+        q[e["oai"]] = dict(e); q[e["oai"]]["proba"] = e.get("proba", 1) + 1
+        if e.get("proba", 1) >= 3: odrz.add(e["oai"])
     stat["odrzucone"] += len(R["odrzucone"]); stat["przebiegi_zlamane"] += R["wynik"] != "OK"
 with open(OUT, "w") as o:
     for oai, e in q.items():
