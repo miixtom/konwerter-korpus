@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: struktura-b
   cancel-in-progress: false
@@ -103,3 +104,23 @@ jobs:
           for s in $S; do [ -f rap/b_r${RUNDA}_s$s.raport.json ] || BRAK="$BRAK $s"; done
           if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: w b.conf SHARDS=\"$BRAK\" i ponowny push" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
           echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport" >> $GITHUB_STEP_SUMMARY
+      - name: Następna runda (AUTO — rundy bez udziału sesji, ze strażnikiem)
+        if: always()
+        run: |
+          set -a; . ./b.conf; set +a
+          [ "${AUTO:-0}" = "1" ] || { echo "AUTO wyłączone"; exit 0; }
+          [ "$RUNDA" -lt "${KONIEC:-0}" ] || { echo "### AUTO: koniec (runda $RUNDA = KONIEC)" >> $GITHUB_STEP_SUMMARY; exit 0; }
+          R=${{ github.repository }}; mkdir -p rap2
+          gh release download struktura-b -R $R -p "b_r${RUNDA}_s*.raport.json" -D rap2 || true
+          N=$(ls rap2 | wc -l); S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; W=$(echo $S | wc -w)
+          Z2=$(python3 -c "import json,glob;print(sum(not json.load(open(f))['zalozenia']['Z2_rozlacznosc_z_ocena']['ok'] for f in glob.glob('rap2/*.json')))")
+          # strażnik łańcucha: kolizja z oceną albo ≥ 5 przebiegów bez raportu (awaria) → STOP, decyzja w sesji
+          if [ "$Z2" != "0" ] || [ $((W - N)) -ge 5 ]; then
+            echo "### AUTO ❌ STOP po rundzie $RUNDA: Z2=$Z2, raportów $N/$W — remedium: przegląd w sesji" | tee -a $GITHUB_STEP_SUMMARY
+            MSG="STOP r$RUNDA Z2=$Z2 raporty $N/$W"; NEXT=0
+          else MSG="r$RUNDA raporty $N/$W → r$((RUNDA+1))"; NEXT=1; fi
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          mkdir -p dane; echo "$(date -u +%FT%TZ) $MSG" >> dane/auto_b.log
+          if [ $NEXT = 1 ]; then sed -i "s/^RUNDA=.*/RUNDA=$((RUNDA+1))/; /^SHARDS=/d" b.conf; fi
+          git add b.conf dane/auto_b.log; git commit -qm "AUTO: $MSG"; git push -q origin HEAD:${{ github.ref_name }}
+          [ $NEXT = 1 ] && gh workflow run struktura_b.yml --ref ${{ github.ref_name }} -R $R && echo "### AUTO: uruchomiona runda $((RUNDA+1))" >> $GITHUB_STEP_SUMMARY || true
