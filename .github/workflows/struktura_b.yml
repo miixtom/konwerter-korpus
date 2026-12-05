@@ -122,5 +122,5 @@ jobs:
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           mkdir -p dane; echo "$(date -u +%FT%TZ) $MSG" >> dane/auto_b.log
           if [ $NEXT = 1 ]; then sed -i "s/^RUNDA=.*/RUNDA=$((RUNDA+1))/; /^SHARDS=/d" b.conf; fi
-          git add b.conf dane/auto_b.log; git commit -qm "AUTO: $MSG"; git push -q origin HEAD:${{ github.ref_name }}
+          git add b.conf dane/auto_b.log; git commit -qm "AUTO: $MSG"; git push -q origin HEAD:refs/heads/${{ github.ref_name }}   # „struktura-b” to też tag wydania — pełna nazwa gałęzi
           [ $NEXT = 1 ] && gh workflow run struktura_b.yml --ref ${{ github.ref_name }} -R $R && echo "### AUTO: uruchomiona runda $((RUNDA+1))" >> $GITHUB_STEP_SUMMARY || true
