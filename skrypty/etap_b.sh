@@ -5,6 +5,7 @@
 # WORKERS=1: dwa harnessy naraz na 4 rdzeniach to 100–250 s/stronę zamiast 3–10 s (próba 03.12).
 # Wymaga narzędzi w /home/claude (port/tools/hout+dout, apk/assets, kc, lay, korpus/run_k.py, struktura/*.py).
 set -u
+shopt -s nullglob   # przebieg bez dokumentów (np. sama kolejka, pusta) — pętle puste, raport i tak powstaje (runda 6: Z0)
 B=$1; O=$2; MIN=${3:-200}; S=/home/claude/struktura; A=/home/claude/apk/assets
 mkdir -p $O/wz $O/sk/docs $O/et
 for d in $B/docs/*/; do ID=$(basename $d)
