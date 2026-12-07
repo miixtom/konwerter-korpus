@@ -91,14 +91,35 @@ def kategoria(c, zrodlo, rodzaj):
     return next(k for k in KOLEJNOSC if k in pas), pas
 
 
+# 07.12 (pomiar p1: artykuł rosyjski z polskim streszczeniem oznaczony „pl” — próg ogonków 0,8% był jedynym kryterium):
+# język = alfabet (cyrylica/grecki → inny) + głosowanie najczęstszych słów (pl, en, de, fr, cs, es, it); „pl” wymaga też ogonków
+STOP = {"pl": "i w się nie na z że do jest to jak o jako oraz przez dla od po tym które jego być są także czy ich".split(),
+        "en": "the and of to in is that for with as on are by this be from was which or an it".split(),
+        "de": "der die und das ist nicht mit den von zu ein eine auf für sich dem des im".split(),
+        "fr": "le la les et des est une que dans pour pas du sur au par qui ce".split(),
+        "cs": "je se že na jsou pro jako také který není jsem nebo ale byl jeho".split(),
+        "es": "el la los las y de que en es por para con una del se".split(),
+        "it": "il la di che è per una sono con del della non gli".split()}
+def jezyk_tekstu(t):
+    t = t.lower(); lit = re.findall(r"[^\W\d_]", t)
+    if len(lit) < 150: return "?"
+    if sum("\u0370" <= c <= "\u03ff" or "\u0400" <= c <= "\u04ff" for c in lit) > 0.2 * len(lit): return "inny"
+    sl = re.findall(r"[^\W\d_]+", t)
+    sc = {j: sum(w in set(v) for w in sl) / len(sl) for j, v in STOP.items()}
+    best = max(sc, key=sc.get)
+    if sc[best] < 0.04: return "?"
+    if best == "pl" and len(re.findall(r"[ąęłńśźżó]", t)) < 0.008 * len(t): return "?"
+    return best if best in ("pl", "en") else "inny"
+
+
 def jezyk(content):
     try:
         with pdfplumber.open(io.BytesIO(content)) as pdf:
-            t = " ".join((pdf.pages[i].extract_text() or "") for i in range(min(4, len(pdf.pages)))).lower()
+            n = len(pdf.pages)   # strony ze środka dokumentu — streszczenia i strony tytułowe bywają w innym języku
+            t = " ".join((pdf.pages[i].extract_text() or "") for i in sorted({min(n - 1, k) for k in (1, 2, n // 2, n // 2 + 1)}))
     except Exception:
         return "?"
-    if len(t) < 200: return "?"
-    return "pl" if len(re.findall(r"[ąęłńśźżó]", t)) > 0.008 * len(t) else "en"
+    return jezyk_tekstu(t)
 
 
 def wpis(zrodlo, ident, url, content, meta):

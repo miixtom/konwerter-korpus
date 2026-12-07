@@ -49,7 +49,8 @@ for p in plan:
             r = W.get((p["id"], t, v))
             if p["id"] in braki: continue
             if r is None or r.get("rc") == "brak": brak1.append(f"{p['id']}/{t}/{v}")
-            elif t != "cyfrowy" and r.get("stron_wyn", 0) < p["stron_plan"]: niepelne.append(f"{p['id']}/{t}/{v}: {r.get('stron_wyn', 0)}/{p['stron_plan']}")
+            elif t != "cyfrowy" and r.get("stron_wyn", 0) < r.get("stron_plan", p["stron_plan"]):   # strony skanu (rozkładówki: mniej obrazów)
+                niepelne.append(f"{p['id']}/{t}/{v}: {r.get('stron_wyn', 0)}/{r.get('stron_plan', p['stron_plan'])}")
 R["zalozenia"]["M1_kompletnosc"] = {"ok": not brak1 and not niepelne and not braki, "bez_wyniku": brak1[:40], "ile_bez_wyniku": len(brak1),
     "niepelne_strony": niepelne[:40], "zrodlo": braki,
     "remedium": ("bez wyniku/niepełne: zwiększ MIN w pomiar.conf albo NSHARD (limit czasu), sprawdź dziennik shardu (awaria harnessu); "
@@ -67,10 +68,16 @@ for r in wyn:
 m2 = [x for x in lista if x["wersja"] == NOWA]
 R["zalozenia"]["M2_bledy"] = {"ok": not m2, "ile": len(m2), "remedium": "lista do naprawy — odtwórz lokalnie (harness, ten dokument i tryb)" if m2 else ""}
 if m2: bad.append("M2")
+# M7 język: „pl” z puli, a w trybie cyfrowym < 50% słów w słowniku form polskich → język źle rozpoznany (p1: artykuł rosyjski);
+# dokument poza średnimi i porównaniem wersji (OCR pol+eng na obcym alfabecie to szum), wykazany z remedium
+zly_jez = sorted({r["id"] for r in wyn if r["tryb"] == "cyfrowy" and r.get("jezyk") == "pl" and r.get("slownik") is not None and r["slownik"] < 0.5})
+R["zalozenia"]["M7_jezyk"] = {"ok": not zly_jez, "dokumenty": zly_jez,
+    "remedium": "język źle rozpoznany w puli — pula.py jezyk(); odśwież pulę (pula.conf ODSWIEZ), P6 usunie" if zly_jez else ""}
+if zly_jez: bad.append("M7")
 # średnie
 grp = defaultdict(list)
 for r in wyn:
-    if r.get("rc") == 0: grp[(r["wersja"], r["kategoria"], r["tryb"])].append(r)
+    if r.get("rc") == 0 and r["id"] not in zly_jez: grp[(r["wersja"], r["kategoria"], r["tryb"])].append(r)
 sr = lambda rs, m: (round(statistics.mean(x[m] for x in rs if x.get(m) is not None), 4) if any(x.get(m) is not None for x in rs) else None)
 trend = []
 for (v, k, t), rs in sorted(grp.items()):

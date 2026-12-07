@@ -30,7 +30,7 @@ w.write(sys.argv[2])" $d/full.pdf $d/c.pdf $N 2>/dev/null || { echo -e "$ID\tprz
   for t in $TRYBY; do mkdir -p $O/d_$t/$ID; done
   if [[ " $TRYBY " == *" cyfrowy "* ]]; then
     cp $d/c.pdf $O/d_cyfrowy/$ID/$ID.pdf
-    python3 $S/wzorzec.py $d/c.pdf $d/wz.json > /dev/null 2>&1 || echo -e "$ID\twzorzec" >> $O/braki.tsv
+    WZ_FIGURY=1 python3 $S/wzorzec.py $d/c.pdf $d/wz.json > /dev/null 2>&1 || echo -e "$ID\twzorzec" >> $O/braki.tsv
     timeout 600 python3 -c "
 import sys, pdfplumber
 n = 0
@@ -52,7 +52,9 @@ done; done
 : > $O/zadania.tsv
 while IFS=$'\t' read -r ID URL SHA KAT JZ TRYBY N; do for v in $WERSJE; do for t in $TRYBY; do
   WZ=-; [ "$t" != skan_rz ] && [ -f $O/pdf/$ID/wz.json ] && WZ=$O/pdf/$ID/wz.json
-  echo -e "$O/run_$t/v$v/$ID\t$WZ\t$ID\t$t\t$v\t$KAT\t$N\t$JZ" >> $O/zadania.tsv
+  # skan_b z rozkładówkami: 2 strony źródła na obrazie → strony skanu = strony PDF-u skanu (p1: M1 „8/16” to nie braki)
+  NS=$N; [ "$t" = skan ] && [ -f $O/d_skan/$ID/$ID.pdf ] && NS=$(python3 -c "import sys;from pypdf import PdfReader;print(len(PdfReader(sys.argv[1]).pages))" $O/d_skan/$ID/$ID.pdf 2>/dev/null || echo $N)
+  echo -e "$O/run_$t/v$v/$ID\t$WZ\t$ID\t$t\t$v\t$KAT\t$NS\t$JZ" >> $O/zadania.tsv
 done; done; done < $O/moje.tsv
 SLOWNIK=$A/dict/pl_forms.txt python3 $K/pomiar.py $O/zadania.tsv > $O/wyniki.jsonl
 echo "wyników: $(wc -l < $O/wyniki.jsonl), braków: $(wc -l < $O/braki.tsv)"
