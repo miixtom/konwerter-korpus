@@ -34,6 +34,12 @@ if os.path.exists(f"{O}/etykiety.log"):
 
 R = {"zalozenia": {}, "kolejka": [], "odrzucone": [], "przeglad": [], "dokumenty": {}}
 bad = []
+# Z0 narzędzia: etap_b.sh nie znalazł plików paczki narzedzia-b → nic nie przetworzono, dokumenty wracają do kolejki
+_bn = os.path.join(O, "brak_narzedzi.txt")
+if os.path.exists(_bn):
+    R["zalozenia"]["Z0_narzedzia"] = {"ok": False, "brak": open(_bn).read().split(),
+        "remedium": "przebuduj paczkę: KonwerterPDF tests/korpus/struktura/pakuj_b.sh (tar -h, kontrola kompletu) i wypchnij narzedzia-b"}
+    bad.append("Z0")
 # Z1
 niekompl = []
 for ID, m in sorted(metas.items()):
@@ -41,7 +47,7 @@ for ID, m in sorted(metas.items()):
     st = "kompletny" if L >= N and ID in et else "niekompletny"
     R["dokumenty"][ID] = {"oai": m["oai"], "stron": N, "stron_ocr": L, "stan": st, "z_kolejki": m.get("z_kolejki", False)}
     if st == "kompletny": continue
-    if not os.path.exists(f"{O}/sk/docs/{ID}/{ID}.pdf") or not os.path.exists(f"{O}/wz/{ID}.json"):
+    if not os.path.exists(_bn) and (not os.path.exists(f"{O}/sk/docs/{ID}/{ID}.pdf") or not os.path.exists(f"{O}/wz/{ID}.json")):
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": "błąd przygotowania (wzorzec albo skan)"})
     elif m.get("proba", 1) >= 3:
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"trzeci raz niekompletny ({L}/{N} str.) — za długi na przebieg"})

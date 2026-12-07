@@ -8,6 +8,11 @@ set -u
 shopt -s nullglob   # przebieg bez dokumentów (np. sama kolejka, pusta) — pętle puste, raport i tak powstaje (runda 6: Z0)
 B=$1; O=$2; MIN=${3:-200}; S=/home/claude/struktura; A=/home/claude/apk/assets
 mkdir -p $O/wz $O/sk/docs $O/et
+# Z0 narzędzia (07.12, r17: martwe dowiązanie run_k.py w paczce → 20 przebiegów bez harnessu): komplet przed startem,
+# inaczej przebieg nie zajmuje 1 h na wzorce/skany, tylko kończy się od razu z remedium w raporcie strażnika
+BRAK=""; for f in /home/claude/port/tools/hout/PortKt.class /home/claude/korpus/run_k.py $S/etykiety.py $S/skan_b.py $S/wzorzec.py \
+  /home/claude/lay/pp1.py /home/claude/kc/kotlinc/lib/kotlin-stdlib.jar $A/tessdata $A/dict; do [ -e $f ] || BRAK="$BRAK ${f#/home/claude/}"; done
+if [ -n "$BRAK" ]; then echo "BRAK NARZĘDZI:$BRAK"; echo "$BRAK" > $O/brak_narzedzi.txt; exit 0; fi
 for d in $B/docs/*/; do ID=$(basename $d)
   WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
   mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
@@ -27,7 +32,7 @@ CP=/home/claude/port/tools/hout:$KSTD
 for d in $B/docs/*/; do ID=$(basename $d); w=$O/run/b/$ID/work/scan
   # stron skanu (rozkładówka = 2 strony źródła na jednym obrazie — skan_b.py ROZKLADOWKI); bez skanu: strony źródła
   N=$(python3 -c "import json,os;f='$O/sk/docs/$ID/$ID.json';print(len(json.load(open(f))) if os.path.exists(f) else json.load(open('$d/meta.json'))['stron'])")
-  L=$(ls $w/*.lines 2>/dev/null | wc -l)
+  L=$(find $w -maxdepth 1 -name "*.lines" 2>/dev/null | wc -l)   # nie „ls $w/*.lines”: przy nullglob puste → ls bieżącego katalogu (r17: L=10)
   echo -e "$ID\t$N\t$L" >> $O/kompletnosc.tsv
   if [ "$L" -lt "$N" ]; then echo "NIEKOMPLETNY $ID: $L / $N stron — poza danymi, do kolejki"; rm -rf $O/run/b/$ID/work; continue; fi
   java -Xmx3g -cp $CP CechyKt $w $O/et/$ID.lines.jsonl | tail -1 && \
@@ -35,4 +40,4 @@ for d in $B/docs/*/; do ID=$(basename $d); w=$O/run/b/$ID/work/scan
   rm -f $O/et/$ID.lines.jsonl; rm -rf $(dirname $w)
 done
 cat $O/et/*.jsonl 2>/dev/null | gzip -9 > $O/dane.jsonl.gz
-echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), dokumentów kompletnych: $(ls $O/et/*.jsonl 2>/dev/null | wc -l)"
+echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), dokumentów kompletnych: $(find $O/et -maxdepth 1 -name "*.jsonl" 2>/dev/null | wc -l)"

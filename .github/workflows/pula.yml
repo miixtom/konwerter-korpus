@@ -46,7 +46,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: zebrane }
       - run: |
-          pip install -q pdfplumber requests
+          set -o pipefail   # błąd pula.py = czerwone zadanie (r1 pul: brak numpy → 0 dokumentów, zadania „zielone”)
+          pip install -q pdfplumber requests numpy pillow
           . ./pula.conf; mkdir -p part
           echo "${{ matrix.z.zr }} ${{ matrix.z.n }}" > part/zamowienie.txt
           ZRODLO=${{ matrix.z.zr }} SHARD=${{ matrix.z.sh }} NSHARD=${{ matrix.z.nsh }} N=${{ matrix.z.n }} CZAS=$CZAS \
