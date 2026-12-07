@@ -10,10 +10,12 @@ BRAK=""; for v in $WERSJE; do for f in $H/port/tools/hout$v/PortKt.class $H/role
 for f in $H/port/tools/dout/Dump2Kt.class $H/korpus/run_k.py $S/wzorzec.py $S/skan_b.py $A/tessdata $A/dict/pl_forms.txt; do [ -e $f ] || BRAK="$BRAK ${f#$H/}"; done
 if [ -n "$BRAK" ]; then echo "BRAK NARZĘDZI:$BRAK"; echo "$BRAK" > $O/brak_narzedzi.txt; fi
 python3 - "$PLAN" "$SH" > $O/moje.tsv <<'PY'
-import sys, json
+import sys, json, urllib.parse
 for l in open(sys.argv[1]):
     p = json.loads(l)
-    if p["shard"] == int(sys.argv[2]): print("\t".join([p["id"], p["url"], p["sha1"], p["kategoria"], p["jezyk"], " ".join(p["tryby"]), str(p["stron_plan"])]))
+    # p2: adresy IA ze spacjami („ao185_Czego chcemy.pdf”) — curl odrzuca (URL rejected), requests w pula.py koduje sam
+    u = urllib.parse.quote(p["url"], safe=":/?=&%#~+,;@!$'()*")
+    if p["shard"] == int(sys.argv[2]): print("\t".join([p["id"], u, p["sha1"], p["kategoria"], p["jezyk"], " ".join(p["tryby"]), str(p["stron_plan"])]))
 PY
 echo "shard $SH: $(wc -l < $O/moje.tsv) dokumentów"
 while IFS=$'\t' read -r ID URL SHA KAT JZ TRYBY N; do
@@ -37,6 +39,19 @@ n = 0
 with pdfplumber.open(sys.argv[1]) as pdf:
     for pg in pdf.pages: n += sum(1 for t in pg.find_tables() if len(t.rows) >= 2 and len(t.rows[0].cells) >= 2)
 print(n)" $d/c.pdf > $d/tabele.txt 2>/dev/null || rm -f $d/tabele.txt
+    # ilustracje wzorca: obrazy ≥ 3% strony (bez powtórzeń na stronie; grafika wektorowa poza miarą — p2: strony_grafika
+    # wzorca liczy każdą kreskę, tysiące „ilustracji”)
+    timeout 600 python3 -c "
+import sys, pdfplumber
+n = 0
+with pdfplumber.open(sys.argv[1]) as pdf:
+    for pg in pdf.pages:
+        A = float(pg.width * pg.height); seen = set()
+        for im in pg.images:
+            b = (round(im['x0']), round(im['top']), round(im['x1']), round(im['bottom']))
+            if b not in seen and (im['x1'] - im['x0']) * (im['bottom'] - im['top']) >= 0.03 * A: seen.add(b)
+        n += len(seen)
+print(n)" $d/c.pdf > $d/ilustracje.txt 2>/dev/null || rm -f $d/ilustracje.txt
     ROZKLADOWKI=0.3 MARGINESY=0.3 python3 $S/skan_b.py $d/c.pdf $O/d_skan/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) > /dev/null 2>&1 \
       || { echo -e "$ID\tskan_b" >> $O/braki.tsv; rm -rf $O/d_skan/$ID; }
   else cp $d/c.pdf $O/d_skan_rz/$ID/$ID.pdf; fi

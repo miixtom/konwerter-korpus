@@ -24,7 +24,24 @@ def forms():
         _forms = set(l.split()[0].lower() for l in open(SL, encoding="utf-8", errors="replace") if l.strip()) if SL and os.path.exists(SL) else set()
     return _forms
 
+_cidmap = {}
+def cid_fix(t):
+    """(cid:N) we wzorcu (pdfminer: glif bez mapy znaków; p2: „j” w PDF-ach Wolnych Lektur) → litera wybrana słownikiem:
+    ta, z którą najwięcej słów zawierających glif jest w słowniku form (min. 60%); inaczej znak usunięty."""
+    for code in set(re.findall(r"\(cid:(\d+)\)", t)):
+        if code not in _cidmap:
+            ws = re.findall(r"[^\W\d_]*\(cid:" + code + r"\)[^\W\d_(]*", t.lower())[:400]
+            best, bn = "", 0
+            if ws and forms():
+                for c in "abcdefghijklmnopqrstuvwxyząćęłńóśźż":
+                    n = sum(w.replace(f"(cid:{code})", c) in forms() for w in ws)
+                    if n > bn: best, bn = c, n
+            _cidmap[code] = best if bn >= 0.6 * len(ws) else ""
+        t = t.replace(f"(cid:{code})", _cidmap[code])
+    return t
+
 def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
+  _cidmap.clear()
   NPLAN = int(NPLAN)
   o = {"id": ID, "tryb": TRYB, "wersja": WER, "kategoria": KAT, "stron_plan": NPLAN}
   st = json.load(open(f"{R}/status.json")) if os.path.exists(f"{R}/status.json") else {}
@@ -60,7 +77,7 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
           prev = None
           # wyraz podzielony na końcu wiersza („Dąbrow-” / „skiego”) — aplikacja go skleja; wzorzec też (inaczej P i R spadają
           # sztucznie: p1 literatura). Złożenia z dywizem („polsko-niemiecki”) też sklejone — błąd pomijalny
-          ref += toks(re.sub(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)", r"\1\2", "\n".join(l["t"] for l in lines if l["role"] not in ("pagina", "numer"))))
+          ref += toks(cid_fix(re.sub(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)", r"\1\2", "\n".join(l["t"] for l in lines if l["role"] not in ("pagina", "numer")))))
           for l in lines:
               if l["role"] in ("pagina", "numer"): continue
               if l["role"] == "nag":
@@ -81,7 +98,8 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
       o["nag_ref"] = len(rn)
       o["nag_r"] = round(sum(hit(t, wn) for t in rn) / len(rn), 4) if rn else None
       o["nag_p"] = round(sum(hit(t, rn) for t in wn) / len(wn), 4) if wn and rn else None
-      o["il_ref"] = sum(len(g) for g in w.get("strony_grafika", []))
+      ir = os.path.join(os.path.dirname(WZ), "ilustracje.txt")
+      o["il_ref"] = int(open(ir).read().strip() or 0) if os.path.exists(ir) else None
       tr = os.path.join(os.path.dirname(WZ), "tabele.txt")
       if os.path.exists(tr): o["tab_ref"] = int(open(tr).read().strip() or 0)
 
