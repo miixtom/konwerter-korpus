@@ -6,7 +6,7 @@
   },
   "P2_bez_duplikatow": {
    "ok": true,
-   "usuniete": 0
+   "usuniete": 1
   },
   "P1_rozlacznosc": {
    "ok": true,
@@ -14,40 +14,58 @@
    "remedium": ""
   },
   "P4_zrodla": {
-   "ok": false,
+   "ok": true,
    "dostarczone": {
-    "bn": "0/300",
-    "ia": "0/150",
-    "wl": "0/150"
+    "bn": "300/300",
+    "ia": "150/150",
+    "wl": "150/150"
    },
-   "remedium": "źródła ['bn', 'ia', 'wl']: sprawdź log (HTTP 403/429 = blokada, „zapisano” przed czasem = mało kandydatów) — zwiększ CZAS lub NSHARD w pula.conf"
+   "remedium": ""
   },
   "P3_pokrycie_kategorii": {
    "ok": false,
    "braki": {
-    "skan_rzeczywisty": "0/40",
-    "rozkladowka": "0/10",
-    "wzory": "0/30",
-    "dwie_kolumny": "0/40",
-    "ilustracje": "0/40",
-    "tabele": "0/30",
-    "literatura": "0/60",
-    "ksiazka": "0/40",
-    "artykul": "0/60"
+    "rozkladowka": "2/10",
+    "dwie_kolumny": "1/40"
    },
-   "remedium": "skan_rzeczywisty: więcej z ia (Internet Archive); rozkladowka: więcej z ia (skany rozkładówek) — lub skan_b.py ROZKLADOWKI; wzory: więcej z bn (artykuły ścisłe); dwie_kolumny: więcej z bn (artykuły); ilustracje: więcej z bn; tabele: więcej z bn; literatura: więcej z wl (Wolne Lektury); ksiazka: więcej z bn (books); artykul: więcej z bn (articles)"
+   "remedium": "rozkladowka: więcej z ia (skany rozkładówek) — lub skan_b.py ROZKLADOWKI; dwie_kolumny: więcej z bn (artykuły)"
   }
  },
- "nowych": 0,
+ "nowych": 600,
  "bylo": 0,
- "kategorie_glowne": {},
- "kategorie_wszystkie": {},
- "zrodla": {},
- "jezyki": {},
- "stron": 0,
- "razem": 0,
+ "kategorie_glowne": {
+  "ilustracje": 63,
+  "wzory": 60,
+  "tabele": 64,
+  "skan_rzeczywisty": 154,
+  "artykul": 45,
+  "ksiazka": 63,
+  "literatura": 150
+ },
+ "kategorie_wszystkie": {
+  "ilustracje": 90,
+  "tabele": 127,
+  "artykul": 305,
+  "wzory": 60,
+  "skan_rzeczywisty": 154,
+  "ksiazka": 294,
+  "rozkladowka": 2,
+  "dwie_kolumny": 1,
+  "literatura": 150
+ },
+ "zrodla": {
+  "bn": 300,
+  "ia": 149,
+  "wl": 150
+ },
+ "jezyki": {
+  "pl": 346,
+  "en": 189,
+  "?": 64
+ },
+ "stron": 57266,
+ "razem": 599,
  "naruszone": [
-  "P4",
   "P3"
  ]
 }
