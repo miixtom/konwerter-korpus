@@ -146,18 +146,24 @@ def wl(out):
 
 
 def ia(out):
-    made = 0; page = 1 + SHARD
-    while made < N and time.time() < T_END and page < 200:
+    # 07.12 (przebieg 2): sortowanie po identyfikatorze dawało skupiska jednego tytułu (4× „Abraham Lincoln”), a znacznik
+    # języka IA bywa błędny (angielskie czasopismo, białoruski, łacina) → strony wyników w losowej (stałej) kolejności,
+    # tytuł raz, język mierzony na tekście (jezyk() == "pl")
+    pages = sorted(range(1, 200), key=lambda p: hashlib.md5(f"ia{p}".encode()).hexdigest())[SHARD::NSH]
+    made = 0; tytuly = set()
+    for page in pages:
+        if made >= N or time.time() > T_END: break
         q = "language:(pol OR polish) AND mediatype:texts AND date:[1800 TO 1940]"
         r = K.get("https://archive.org/advancedsearch.php", params={"q": q, "fl[]": ["identifier", "title"], "rows": 50,
                                                                     "page": page, "output": "json", "sort[]": "identifier asc"})
-        page += NSH
-        if r is None: break
+        if r is None: continue
         docs = r.json().get("response", {}).get("docs", [])
-        if not docs: break
+        if not docs: continue
         for dct in docs:
             if made >= N or time.time() > T_END: break
             ident = dct["identifier"]
+            tk = re.sub(r"\W+", " ", (dct.get("title") or ident).lower())[:24]
+            if tk in tytuly: continue
             m = K.get(f"https://archive.org/metadata/{ident}")
             if m is None: continue
             fs = [f for f in m.json().get("files", []) if f.get("format") == "Text PDF" and float(f.get("size", 0) or 0) <= MAXMB * 1e6]
@@ -167,8 +173,8 @@ def ia(out):
             if p is None or not p.content.startswith(b"%PDF"): continue
             w = wpis("ia", "IA-" + ident[:60], url, p.content, dict(rodzaj="books", tytul=(dct.get("title") or "")[:160],
                      licencja="Internet Archive — domena publiczna (wydanie 1800–1940)"))
-            if not w or w["cechy"]["stron"] < 8: continue
-            out.append(w); made += 1
+            if not w or w["cechy"]["stron"] < 8 or w["jezyk"] != "pl": continue
+            out.append(w); made += 1; tytuly.add(tk)
             K.log(ZR, SHARD, made, w["kategoria"], w["cechy"]["stron"], "str.", w["tytul"][:60])
 
 
