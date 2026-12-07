@@ -58,7 +58,7 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
     cur.clear()
     for l in gzip.open(f, "rt"):
         d = json.loads(l)
-        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d["p"]))
+        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"])))   # v: strona modelu (rozkładówka → 2 połówki)
     for k, v in cur.items():
         docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}

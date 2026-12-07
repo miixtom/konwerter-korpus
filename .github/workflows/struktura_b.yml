@@ -72,7 +72,7 @@ jobs:
           set -a; . ./b.conf; set +a
           ZEBRANE=zebrane.txt KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
-        run: . ./b.conf; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN
+        run: set -a; . ./b.conf; set +a; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN   # set -a: ROZKLADOWKI/MARGINESY dla skan_b.py
       - name: Wynik do wydania struktura-b
         if: always()
         run: |

@@ -25,7 +25,8 @@ CP=/home/claude/port/tools/hout:$KSTD
 # nie wchodzi do danych — strażnik (straznik_b.py) zapisuje go do kolejki następnej rundy i oznacza przebieg na czerwono.
 : > $O/kompletnosc.tsv
 for d in $B/docs/*/; do ID=$(basename $d); w=$O/run/b/$ID/work/scan
-  N=$(python3 -c "import json;print(json.load(open('$d/meta.json'))['stron'])")
+  # stron skanu (rozkładówka = 2 strony źródła na jednym obrazie — skan_b.py ROZKLADOWKI); bez skanu: strony źródła
+  N=$(python3 -c "import json,os;f='$O/sk/docs/$ID/$ID.json';print(len(json.load(open(f))) if os.path.exists(f) else json.load(open('$d/meta.json'))['stron'])")
   L=$(ls $w/*.lines 2>/dev/null | wc -l)
   echo -e "$ID\t$N\t$L" >> $O/kompletnosc.tsv
   if [ "$L" -lt "$N" ]; then echo "NIEKOMPLETNY $ID: $L / $N stron — poza danymi, do kolejki"; rm -rf $O/run/b/$ID/work; continue; fi
