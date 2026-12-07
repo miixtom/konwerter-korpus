@@ -4,7 +4,8 @@
   (wiersz zadania: katalog wyniku harnessu, wzorzec.json albo -, id, tryb, wersja, kategoria, stron planu, język — tabulatory)
 Tryby: cyfrowy (oryginalny PDF z warstwą tekstu), skan (ten sam PDF zniszczony skan_b.py — prawda znana z warstwy tekstu),
 skan_rz (prawdziwy skan z Internet Archive — prawdy brak, miary zastępcze: słownik, pewność OCR).
-Zapisuje WYŁĄCZNIE liczby (bez treści dokumentów). Miary (0–1, wyżej = lepiej, poza czasem):
+Zapisuje liczby; w trybie cyfrowym też 12 najczęstszych słów brakujących i nadmiarowych (diagnostyka — pula ma tylko
+dokumenty na wolnych licencjach). Miary (0–1, wyżej = lepiej, poza czasem):
   tekst_p / tekst_r / tekst_f1 — słowa wyniku vs słowa wzorca (wiersze bez pagin i numerów stron; worek słów ≥ 2 znaki),
   nag_r / nag_p — nagłówki wzorca odnalezione wśród nagłówków EPUB (h1–h3) / nagłówki EPUB będące nagłówkami wzorca,
   il_ref / il_wyn — ilustracje (grafiki stron wzorca) / obrazy w EPUB bez okładki; tab_ref / tab_wyn — tabele (pdfplumber) / <table>,
@@ -57,9 +58,11 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
       ref, rnag = [], []
       for pi, lines in enumerate(w["strony_wiersze"]):
           prev = None
+          # wyraz podzielony na końcu wiersza („Dąbrow-” / „skiego”) — aplikacja go skleja; wzorzec też (inaczej P i R spadają
+          # sztucznie: p1 literatura). Złożenia z dywizem („polsko-niemiecki”) też sklejone — błąd pomijalny
+          ref += toks(re.sub(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)", r"\1\2", "\n".join(l["t"] for l in lines if l["role"] not in ("pagina", "numer"))))
           for l in lines:
               if l["role"] in ("pagina", "numer"): continue
-              ref += toks(l["t"])
               if l["role"] == "nag":
                   if prev == "nag" and rnag: rnag[-1] += " " + l["t"]   # nagłówek w dwóch wierszach = jeden
                   else: rnag.append(l["t"])
@@ -68,6 +71,8 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
       a, b = Counter(words), Counter(ref); com = sum((a & b).values())
       o["slow_ref"] = len(ref)
       o["tekst_p"] = round(com / max(1, len(words)), 4); o["tekst_r"] = round(com / max(1, len(ref)), 4)
+      if TRYB == "cyfrowy":   # diagnostyka (dokumenty puli są na wolnych licencjach): czego brakuje, czego za dużo
+          o["brak_top"] = [f"{k}:{n}" for k, n in (b - a).most_common(12)]; o["nadmiar_top"] = [f"{k}:{n}" for k, n in (a - b).most_common(12)]
       o["tekst_f1"] = round(2 * o["tekst_p"] * o["tekst_r"] / max(1e-9, o["tekst_p"] + o["tekst_r"]), 4)
       from rapidfuzz import fuzz
       norm = lambda t: " ".join(toks(t))
