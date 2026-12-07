@@ -27,8 +27,11 @@ for f in glob.glob(f"{D}/**/braki.tsv", recursive=True):
         if l.strip(): i, why = l.rstrip("\n").split("\t", 1); braki[i] = why
 for f in glob.glob(f"{D}/**/brak_narzedzi.txt", recursive=True): narz.append(open(f).read().strip())
 key = lambda r: (r["id"], r["tryb"], r["wersja"])
-W = {key(r): r for r in wyn}
-braki = {i: b for i, b in braki.items() if not any(k[0] == i for k in W)}   # ponowiona próba dała wynik — nie brak
+W = {}
+for r in wyn:   # wiersz z wynikiem wygrywa z wierszem „brak” (ponowiona próba tego samego zadania)
+    if key(r) not in W or W[key(r)].get("rc") == "brak": W[key(r)] = r
+wyn = list(W.values())
+braki = {i: b for i, b in braki.items() if not any(k[0] == i and r.get("rc") != "brak" for k, r in W.items())}
 # miara główna trybu: z prawdą (cyfrowy, skan) — zgodność tekstu; prawdziwy skan — słownik (po polsku), inaczej pewność OCR
 GL = {"cyfrowy": "tekst_f1", "skan": "tekst_f1", "skan_rz": "slownik"}
 MIARY = ["tekst_f1", "tekst_p", "tekst_r", "nag_r", "nag_p", "slownik", "conf", "s_str"]
