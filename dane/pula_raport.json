@@ -6,7 +6,7 @@
   },
   "P2_bez_duplikatow": {
    "ok": true,
-   "usuniete_lub_zastapione": 525
+   "usuniete_lub_zastapione": 591
   },
   "P1_rozlacznosc": {
    "ok": true,
@@ -24,77 +24,50 @@
    "remedium": ""
   },
   "P6_jezyk": {
-   "ok": true,
-   "usuniete": [
-    "IA-b22355704",
-    "WL-boska-komedia-raj",
-    "WL-dziady",
-    "WL-schiller-der-ring-des-polykrates",
-    "WL-tuwim-bal-w-operze",
-    "BN-04c6f2a42f",
-    "BN-2bbce28168",
-    "BN-2fb39ef116",
-    "IA-ajk7555.0001.001.umich.edu",
-    "WL-galczynski-noc-hawajska",
-    "WL-klejnocki-elegia-na-smierc-szczegolow-ciemna-zaslona-metne-z",
-    "WL-konopnicka-tekst-do-mszy-spiewanej",
-    "WL-na-wzgorzu-smierci",
-    "WL-szewczenko-kobziarz-perebenda",
-    "WL-szlengel-w-ten-dzien",
-    "WL-szpigelman-ulica-zydowska",
-    "WL-z-chalupy",
-    "BN-0c4c21debb",
-    "BN-157761175f",
-    "WL-der-sandmann",
-    "WL-lange-sonety-wedyckie",
-    "WL-maliszewski-zdania-na-wypadek",
-    "WL-napoj-cienisty-dzanada",
-    "WL-rolando-biala-ksiazka-niebo",
-    "WL-slowacki-mazepa",
-    "WL-slowka-zbior-piosenki-zb-wiersz-inauguracyjny",
-    "WL-straceni-z-niebiosow",
-    "WL-szlengel-za-piec-dwunasta",
-    "WL-tuwim-zosia-samosia-i-inne-wiersze",
-    "WL-w-mroku-gwiazd-glebiny-duch"
-   ],
-   "usunietych": 67,
-   "udzial_pl": 0.71,
-   "remedium": ""
+   "ok": false,
+   "usuniete": [],
+   "usunietych": 0,
+   "udzial_pl": 0.73,
+   "zmiana_jezyka": 30,
+   "zmiana_wstrzymana": true,
+   "remedium": "odświeżenie przestawiło 30 dobrych wpisów na inny język — wstrzymane; sprawdź pula.py jezyk_tekstu()"
   }
  },
- "nowych": 592,
+ "nowych": 591,
  "bylo": 592,
  "kategorie_glowne": {
-  "ksiazka": 56,
-  "tabele": 59,
-  "artykul": 34,
-  "wzory": 59,
-  "ilustracje": 53,
+  "ksiazka": 58,
+  "tabele": 61,
+  "artykul": 38,
+  "wzory": 60,
+  "ilustracje": 57,
   "dwie_kolumny": 14,
-  "skan_rzeczywisty": 148,
-  "literatura": 102
+  "skan_rzeczywisty": 154,
+  "literatura": 150
  },
  "kategorie_wszystkie": {
-  "ksiazka": 272,
-  "tabele": 122,
-  "artykul": 253,
-  "wzory": 59,
-  "ilustracje": 89,
+  "ksiazka": 287,
+  "tabele": 126,
+  "artykul": 305,
+  "wzory": 60,
+  "ilustracje": 94,
   "dwie_kolumny": 58,
-  "skan_rzeczywisty": 148,
+  "skan_rzeczywisty": 154,
   "rozkladowka": 39,
-  "literatura": 102
+  "literatura": 150
  },
  "zrodla": {
-  "bn": 280,
-  "ia": 143,
-  "wl": 102
+  "bn": 293,
+  "ia": 149,
+  "wl": 150
  },
  "jezyki": {
-  "pl": 372,
-  "en": 153
+  "pl": 430,
+  "en": 162
  },
- "stron": 48301,
- "razem": 525,
- "naruszone": []
+ "stron": 50626,
+ "razem": 592,
+ "naruszone": [
+  "P6"
+ ]
 }
