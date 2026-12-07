@@ -17,6 +17,8 @@ import sys, os, json, re, ast, glob
 B, O, OUT = sys.argv[1:4]
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
+_pf = os.path.join(HERE, "..", "dane", "pula_bn.txt")   # pula akceptacyjna — też rozłączna z treningiem (Z2)
+if os.path.exists(_pf): EVAL |= set(l.split()[0] for l in open(_pf) if l.strip())
 NK, NA = int(os.environ.get("NK", "0")), int(os.environ.get("NA", "0"))
 metas = {os.path.basename(os.path.dirname(f)): json.load(open(f)) for f in glob.glob(f"{B}/docs/*/meta.json")}
 komp = {}

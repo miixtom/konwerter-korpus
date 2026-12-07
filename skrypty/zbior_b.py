@@ -18,6 +18,10 @@ BUDZET_A = int(os.environ.get("BUDZET_A", "250"))  # z tego dla artykułów (pob
 SHARD = int(os.environ.get("SHARD", "0")); NSH = int(os.environ.get("NSHARD", "20")); RUNDA = os.environ.get("RUNDA", "1")
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
+# 07.12: pula zestawu akceptacyjnego (pula.py → dane/pula_bn.txt) też poza treningiem — mierzymy na niewidzianych
+_pf = os.path.join(HERE, "..", "dane", "pula_bn.txt")
+PULA = set(l.split()[0] for l in open(_pf) if l.strip()) if os.path.exists(_pf) else set()   # bez wykluczania wydawców
+WYKL = EVAL | PULA
 
 
 def publisher(oai, kind="books"):
@@ -29,7 +33,7 @@ def publisher(oai, kind="books"):
 def main():
     os.makedirs(f"{OUT}/docs", exist_ok=True)
     K.SHARD, K.NSH = SHARD, NSH
-    K.SKIP = set(EVAL)
+    K.SKIP = EVAL | PULA
     # 07.12: dokumenty z poprzednich rund (kolejka_b.py → zebrane.txt) pomijane już przy przeglądaniu OAI, więc okno
     # kandydatów sięga dalej zamiast wybierać te same książki (r15: 94% powtórek); kolejka idzie osobno, niżej
     zf = os.environ.get("ZEBRANE")
@@ -48,7 +52,7 @@ def main():
     if kq and os.path.exists(kq):
         for i, ln in enumerate(open(kq)):
             q = json.loads(ln)
-            if q.get("shard") != SHARD or q["oai"] in EVAL or used + q["stron"] > BUDZET: continue
+            if q.get("shard") != SHARD or q["oai"] in WYKL or used + q["stron"] > BUDZET: continue
             r = K.get(q["zrodlo"])
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
             m = dict(q); m["z_kolejki"] = True
@@ -66,7 +70,7 @@ def main():
         per_src = {}; made = 0
         for c in cands:
             if made >= n_want: break
-            if c["id"] in EVAL or c["id"] in done_ids: continue
+            if c["id"] in WYKL or c["id"] in done_ids: continue
             pub = publisher(c["id"], kind) if kind == "books" else (c["src"] or "").lower()
             if kind == "books" and pub and pub in ev_pub: K.log("pomijam (wydawca oceny)", pub[:40]); continue
             s = pub or c["src"] or c["id"]

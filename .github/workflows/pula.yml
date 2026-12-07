@@ -1,0 +1,70 @@
+name: Pula zestawu akceptacyjnego (metadane + cechy PDF, rozłączna z treningiem i oceną)
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ pula.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pula
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          . ./pula.conf
+          python3 -c "
+          import json
+          m=[]
+          for zr,v in (('bn','$BN'),('wl','$WL'),('ia','$IA')):
+              nsh,n=map(int,v.split())
+              m+=[dict(zr=zr,sh=s,nsh=nsh,n=n) for s in range(nsh)]
+          print('m='+json.dumps(m))" >> $GITHUB_OUTPUT
+          # trening B do wykluczenia: wszystkie OAI z raportów i meta wydania struktura-b
+          R=${{ github.repository }}; mkdir -p rap
+          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap || true
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
+          python3 skrypty/kolejka_b.py rap kolejka.jsonl | tail -3; wc -l zebrane.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: zebrane, path: zebrane.txt }
+  zbierz:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        z: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: zebrane }
+      - run: |
+          pip install -q pdfplumber requests
+          . ./pula.conf; mkdir -p part
+          echo "${{ matrix.z.zr }} ${{ matrix.z.n }}" > part/zamowienie.txt
+          ZRODLO=${{ matrix.z.zr }} SHARD=${{ matrix.z.sh }} NSHARD=${{ matrix.z.nsh }} N=${{ matrix.z.n }} CZAS=$CZAS \
+            ZEBRANE=zebrane.txt python3 skrypty/pula.py part/czesc.jsonl 2>&1 | grep -v REKORD | tail -60
+      - uses: actions/upload-artifact@v4
+        with: { name: "czesc-${{ matrix.z.zr }}-${{ matrix.z.sh }}", path: part }
+  scal:
+    needs: [ plan, zbierz ]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: czesci }
+      - run: |
+          mv czesci/zebrane/zebrane.txt . && rm -rf czesci/zebrane
+          ZEBRANE=zebrane.txt python3 skrypty/pula_scal.py czesci dane/pula.jsonl pula_raport.json && rc=0 || rc=$?
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/pula.jsonl dane/pula_bn.txt; cp pula_raport.json dane/pula_raport.json; git add dane/pula_raport.json
+          git commit -qm "AUTO: pula zestawu akceptacyjnego ($(python3 -c "import json;r=json.load(open('pula_raport.json'));print(r['razem'],'dok., naruszone:',r['naruszone'] or 'brak')"))" || true
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
