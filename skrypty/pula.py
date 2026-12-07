@@ -101,13 +101,15 @@ STOP = {"pl": "i w się nie na z że do jest to jak o jako oraz przez dla od po 
         "es": "el la los las y de que en es por para con una del se".split(),
         "it": "il la di che è per una sono con del della non gli".split()}
 def jezyk_tekstu(t):
-    t = t.lower(); lit = re.findall(r"[^\W\d_]", t)
+    t = re.sub(r"\(cid:\d+\)", " ", t).lower(); lit = re.findall(r"[^\W\d_]", t)   # (cid:NN): glify bez mapy znaków
     if len(lit) < 150: return "?"
     if sum("\u0370" <= c <= "\u03ff" or "\u0400" <= c <= "\u04ff" for c in lit) > 0.2 * len(lit): return "inny"
     sl = re.findall(r"[^\W\d_]+", t)
     sc = {j: sum(w in set(v) for w in sl) / len(sl) for j, v in STOP.items()}
-    best = max(sc, key=sc.get)
-    if sc[best] < 0.04: return "?"
+    # p4 puli: próg 0,04 odrzucał prawdziwe pl/en (wiersze, tytuły, strony z przypisami) — 67 dok. usuniętych, w tym „Dziady”;
+    # teraz wygrywa język z ≥ 1,5 % słów i co najmniej dwa razy częstszymi słowami niż drugi
+    best, second = sorted(sc, key=sc.get, reverse=True)[:2]
+    if sc[best] < 0.015 or sc[best] < 2 * sc[second]: return "?"
     if best == "pl" and len(re.findall(r"[ąęłńśźżó]", t)) < 0.008 * len(t): return "?"
     return best if best in ("pl", "en") else "inny"
 

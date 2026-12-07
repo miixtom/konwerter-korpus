@@ -42,8 +42,16 @@ odrz5 = [w.get("id") for w in nowe if not ok5(w)]
 nowe = [w for w in nowe if ok5(w)]
 R["zalozenia"]["P5_kompletnosc"] = {"ok": not odrz5, "odrzucone": odrz5[:20]}
 if odrz5: bad.append("P5")
-# P6
-zle6 = [w["id"] for w in stare + nowe if w.get("jezyk") not in ("pl", "en") or (w["zrodlo"] == "ia" and w.get("jezyk") != "pl")]
+# P6 — strażnik zmiany wykrywania języka (p4 puli: 67 z 592 usuniętych, w tym polskie „Dziady” — za ostry próg): gdy
+# odświeżenie przestawia > 5% dotychczas dobrych wpisów na niedozwolony język, zmiany nie stosujemy (stary język zostaje)
+zly = lambda w: w.get("jezyk") not in ("pl", "en") or (w["zrodlo"] == "ia" and w.get("jezyk") != "pl")
+st_ok = {w["id"]: w for w in stare if not zly(w)}
+zmiana = [w["id"] for w in nowe if w["id"] in st_ok and zly(w)]
+masowo = len(zmiana) > 0.05 * max(1, len(st_ok))
+if masowo:
+    for w in nowe:
+        if w["id"] in st_ok and zly(w): w["jezyk_nowy"] = w["jezyk"]; w["jezyk"] = st_ok[w["id"]]["jezyk"]
+zle6 = [w["id"] for w in stare + nowe if zly(w)]
 stare = [w for w in stare if w["id"] not in zle6]; nowe = [w for w in nowe if w["id"] not in zle6]
 # P2
 wsz, ids, shas, dup = [], set(), set(), []
@@ -73,9 +81,11 @@ R["zalozenia"]["P3_pokrycie_kategorii"] = {"ok": not braki, "braki": braki,
     "remedium": "; ".join(f"{k}: więcej z {SKAD[k]}" for k in braki)}
 if braki: bad.append("P3")
 pl = sum(w.get("jezyk") == "pl" for w in wsz) / max(1, len(wsz))
-R["zalozenia"]["P6_jezyk"] = {"ok": pl >= 0.7, "usuniete": zle6[:30], "usunietych": len(zle6), "udzial_pl": round(pl, 2),
-    "remedium": "" if pl >= 0.7 else "za mało polskich — w pula.conf mniej BN (artykuły po angielsku), więcej IA/WL"}
-if pl < 0.7: bad.append("P6")
+R["zalozenia"]["P6_jezyk"] = {"ok": pl >= 0.7 and not masowo, "usuniete": zle6[:30], "usunietych": len(zle6), "udzial_pl": round(pl, 2),
+    "zmiana_jezyka": len(zmiana), "zmiana_wstrzymana": masowo,
+    "remedium": ("" if pl >= 0.7 else "za mało polskich — w pula.conf mniej BN (artykuły po angielsku), więcej IA/WL; ")
+                + (f"odświeżenie przestawiło {len(zmiana)} dobrych wpisów na inny język — wstrzymane; sprawdź pula.py jezyk_tekstu()" if masowo else "")}
+if pl < 0.7 or masowo: bad.append("P6")
 R["kategorie_glowne"] = dict(kat); R["kategorie_wszystkie"] = dict(wszk)
 R["zrodla"] = dict(Counter(w["zrodlo"] for w in wsz)); R["jezyki"] = dict(Counter(w.get("jezyk", "?") for w in wsz))
 R["stron"] = sum(w["cechy"]["stron"] for w in wsz); R["razem"] = len(wsz); R["naruszone"] = bad
