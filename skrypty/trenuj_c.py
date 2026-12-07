@@ -207,11 +207,11 @@ imp = sorted(zip(fnames, m.feature_importance("gain")), key=lambda x: -x[1])[:25
 m.save_model(f"{O}/model.txt", num_iteration=m.best_iteration)
 open(f"{O}/roles.txt", "w").write(",".join(ROLE) + "\n")
 open(f"{O}/cechy.txt", "w").write(",".join(cechy) + "\n")
-if POCHODNE:   # strażnik zgodności cech pochodnych: strona, 58 cech bazowych, 8 pochodnych (float32 dokładnie)
+if POCHODNE:   # strażnik zgodności cech pochodnych: dokument, strona, 58 cech bazowych, 8 pochodnych (float32 dokładnie)
     with open(f"{O}/pochodne.tsv", "w") as pf:
-        for pa, F in PROBKA_P:
+        for di, (pa, F) in enumerate(PROBKA_P):
             Dd = pochodne(F, pa)
-            for i in range(len(F)): pf.write(f"{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
+            for i in range(len(F)): pf.write(f"{di}\t{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
 # próbka do strażnika zgodności Python↔Kotlin (LineRoles.kt): cechy (float32 dokładnie), klasa i surowe wyniki Pythona
 rsz = np.random.RandomState(3); ix = rsz.choice(np.where(te)[0], min(20000, int(te.sum())), replace=False)
 raw = m.predict(X[ix], num_iteration=m.best_iteration, raw_score=True)
