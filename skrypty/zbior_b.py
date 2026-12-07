@@ -30,6 +30,11 @@ def main():
     os.makedirs(f"{OUT}/docs", exist_ok=True)
     K.SHARD, K.NSH = SHARD, NSH
     K.SKIP = set(EVAL)
+    # 07.12: dokumenty z poprzednich rund (kolejka_b.py → zebrane.txt) pomijane już przy przeglądaniu OAI, więc okno
+    # kandydatów sięga dalej zamiast wybierać te same książki (r15: 94% powtórek); kolejka idzie osobno, niżej
+    zf = os.environ.get("ZEBRANE")
+    ZEBRANE = set(l.strip() for l in open(zf) if l.strip()) if zf and os.path.exists(zf) else set()
+    K.SKIP |= ZEBRANE; K.log("pomijam zebrane wcześniej:", len(ZEBRANE))
     ev_pub = {p for p in (publisher(o) for o in sorted(EVAL)) if p}
     K.log("wydawcy zestawu oceny:", len(ev_pub))
     used = 0; done_ids = set()

@@ -36,7 +36,7 @@ jobs:
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
-        with: { name: kolejka, path: kolejka.jsonl }
+        with: { name: kolejka, path: "kolejka.jsonl\nzebrane.txt" }
   b:
     needs: plan
     runs-on: ubuntu-latest
@@ -70,7 +70,7 @@ jobs:
       - name: Książki i artykuły (Biblioteka Nauki, bez zestawu oceny)
         run: |
           set -a; . ./b.conf; set +a
-          KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
+          ZEBRANE=zebrane.txt KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: . ./b.conf; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN
       - name: Wynik do wydania struktura-b
@@ -79,7 +79,7 @@ jobs:
           set -a; . ./b.conf; set +a; R=${{ github.repository }}
           gh release view struktura-b -R $R >/dev/null 2>&1 || gh release create struktura-b -R $R -t "Struktura B: dane ról wierszy" -n "Cechy wierszy OCR + rola (bez tekstu). Etap B planu struktury KonwerterPDF." || true
           P=b_r${RUNDA}_s$SH
-          python3 skrypty/straznik_b.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
+          ZEBRANE=zebrane.txt python3 skrypty/straznik_b.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
           for m in b/docs/*/meta.json; do [ -f "$m" ] && { cat $m; echo; }; done > $P.meta.jsonl   # pusty przebieg (bez kolejki) też oddaje raport
           F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
           for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && break; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done

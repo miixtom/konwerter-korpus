@@ -7,6 +7,7 @@ Założenia i remedia:
      rundy (zbior_b.py KOLEJKA bierze go najpierw, w całości); błąd przygotowania (wzorzec/skan) → odrzucony z powodem.
   Z2 rozłączność z oceną: żaden OAI z dane/ocena_bn.txt w danych → inaczej przebieg nieważny (dane usuwane).
   Z3 plan wykonany: wybrano NK książek i NA artykułów → braki wykazane (remedium: większy CZAS pobierania / NSHARD).
+  Z5 nowe dokumenty: żaden wybór spoza kolejki nie powtarza OAI z poprzednich rund (lista zebrane.txt z planu).
   Z4 etykiety z oryginału: wierszy bez dopasowania („brak”) ≤ 15% dokumentu (tekst w grafice oryginału — obraz/wektor
      bez warstwy tekstu — to rola „ilustracja”, nie brak; runda 5: 81/84 niedopasowanych wierszy próby Kolei) → inaczej stan „do_przegladu”: poza
      treningiem, wraca w kolejce do ponownego etykietowania (drugi raz > 15% → odrzucony z powodem).
@@ -72,6 +73,15 @@ for ID, (n, br, b) in et.items():
 R["zalozenia"]["Z4_etykiety"] = {"ok": not R["przeglad"], "do_przegladu": R["przeglad"],
     "remedium": "poza danymi treningowymi; dokument wraca w kolejce do ponownego etykietowania — gdy znów > 15%, odrzucony z powodem" if R["przeglad"] else ""}
 if R["przeglad"]: bad.append("Z4")
+# Z5 nowe dokumenty są nowe: wybór spoza kolejki nie może powtarzać OAI z poprzednich rund (07.12: r8–r15 powtarzały
+#    60–94% — podział trening/test po ID przepuszczał tę samą książkę do testu, zawyżając wynik C4)
+zf = os.environ.get("ZEBRANE")
+ZEB = set(l.strip() for l in open(zf) if l.strip()) if zf and os.path.exists(zf) else None
+pow_ = sorted(ID for ID, m in metas.items() if not m.get("z_kolejki") and ZEB is not None and m["oai"] in ZEB)
+R["zalozenia"]["Z5_nowe_dokumenty"] = {"ok": ZEB is not None and not pow_, "powtorzone": pow_, "lista_zebranych": ZEB is not None,
+    "remedium": ("brak zebrane.txt — plan musi go przekazać (kolejka_b.py)" if ZEB is None else
+                 "powtórki z poprzednich rund — trening łączy je po OAI (jedno wystąpienie w teście); sprawdzić ZEBRANE w zbior_b.py") if (ZEB is None or pow_) else ""}
+if ZEB is None or pow_: bad.append("Z5")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)
 lines = [f"### Strażnik założeń: {R['wynik']}", "", "| założenie | stan | szczegóły | remedium |", "|---|---|---|---|"]
