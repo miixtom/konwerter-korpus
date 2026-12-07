@@ -124,6 +124,12 @@ def jezyk(content):
     return jezyk_tekstu(t)
 
 
+# p5 puli: „?” (krótkie wiersze WL, stare warstwy OCR z IA) nie jest dowodem obcego języka — zostaje język dotychczasowy
+# albo deklarowany przez źródło (Wolne Lektury, wyszukiwanie IA po polsku); odrzuca tylko WYKRYTY inny język
+JEZYK_ZRODLA = {"wl": "pl", "ia": "pl"}
+def jezyk_lub(j, domyslny): return j if j != "?" else domyslny
+
+
 def wpis(zrodlo, ident, url, content, meta):
     c = cechy(content)
     if c is None or c["stron"] > MAXSTR: return None
@@ -131,7 +137,7 @@ def wpis(zrodlo, ident, url, content, meta):
     if zrodlo == "ia" and c["skan"] < 0.6: return None            # z IA tylko prawdziwe skany
     kat, pas = kategoria(c, zrodlo, meta.get("rodzaj", ""))
     return dict(id=ident, zrodlo=zrodlo, url=url, sha1=hashlib.sha1(content).hexdigest(), mb=round(len(content) / 1e6, 1),
-                jezyk=jezyk(content), kategoria=kat, kategorie=pas, cechy=c, **meta)
+                jezyk=jezyk_lub(jezyk(content), JEZYK_ZRODLA.get(zrodlo, "?")), kategoria=kat, kategorie=pas, cechy=c, **meta)
 
 
 def bn(out):
@@ -221,7 +227,8 @@ def odswiez(out):
         c = cechy(p.content)
         if c is None: continue
         kat, pas = kategoria(c, w["zrodlo"], w.get("rodzaj", ""))
-        w2 = dict(w, cechy=c, kategoria=kat, kategorie=pas, jezyk=jezyk(p.content), zrodlo_pomiaru="odswiez")
+        w2 = dict(w, cechy=c, kategoria=kat, kategorie=pas, jezyk=jezyk_lub(jezyk(p.content), w.get("jezyk", "?")), zrodlo_pomiaru="odswiez")
+        w2.pop("jezyk_nowy", None)
         out.append(w2); K.log(ZR, SHARD, len(out), w["id"], w["kategoria"], "→", kat)
 
 

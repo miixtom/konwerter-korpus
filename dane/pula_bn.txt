@@ -35,7 +35,6 @@ oai:bibliotekanauki.pl:9142
 oai:bibliotekanauki.pl:2093368
 oai:bibliotekanauki.pl:8096
 oai:bibliotekanauki.pl:9189
-oai:bibliotekanauki.pl:8040
 oai:bibliotekanauki.pl:9673
 oai:bibliotekanauki.pl:1396576
 oai:bibliotekanauki.pl:8461
@@ -71,12 +70,10 @@ oai:bibliotekanauki.pl:10086213
 oai:bibliotekanauki.pl:9869
 oai:bibliotekanauki.pl:9525
 oai:bibliotekanauki.pl:8881
-oai:bibliotekanauki.pl:7657
 oai:bibliotekanauki.pl:9571
 oai:bibliotekanauki.pl:1449996
 oai:bibliotekanauki.pl:8558
 oai:bibliotekanauki.pl:2202750
-oai:bibliotekanauki.pl:12662
 oai:bibliotekanauki.pl:9288
 oai:bibliotekanauki.pl:8790
 oai:bibliotekanauki.pl:2117521
@@ -99,7 +96,6 @@ oai:bibliotekanauki.pl:11944
 oai:bibliotekanauki.pl:9575
 oai:bibliotekanauki.pl:13390
 oai:bibliotekanauki.pl:12246
-oai:bibliotekanauki.pl:7355
 oai:bibliotekanauki.pl:12214
 oai:bibliotekanauki.pl:2041969
 oai:bibliotekanauki.pl:8317
@@ -128,7 +124,6 @@ oai:bibliotekanauki.pl:10584
 oai:bibliotekanauki.pl:949146
 oai:bibliotekanauki.pl:8980
 oai:bibliotekanauki.pl:10523
-oai:bibliotekanauki.pl:29433592
 oai:bibliotekanauki.pl:9098
 oai:bibliotekanauki.pl:6698
 oai:bibliotekanauki.pl:9908
@@ -165,7 +160,6 @@ oai:bibliotekanauki.pl:8369
 oai:bibliotekanauki.pl:13739
 oai:bibliotekanauki.pl:29521077
 oai:bibliotekanauki.pl:7454
-oai:bibliotekanauki.pl:7994
 oai:bibliotekanauki.pl:1623080
 oai:bibliotekanauki.pl:24908126
 oai:bibliotekanauki.pl:13940
@@ -227,7 +221,6 @@ oai:bibliotekanauki.pl:10501
 oai:bibliotekanauki.pl:9976
 oai:bibliotekanauki.pl:12742
 oai:bibliotekanauki.pl:13051
-oai:bibliotekanauki.pl:9564
 oai:bibliotekanauki.pl:9873
 oai:bibliotekanauki.pl:9639
 oai:bibliotekanauki.pl:7948
@@ -267,13 +260,11 @@ oai:bibliotekanauki.pl:13647
 oai:bibliotekanauki.pl:1377762
 oai:bibliotekanauki.pl:8584
 oai:bibliotekanauki.pl:9863
-oai:bibliotekanauki.pl:8311
 oai:bibliotekanauki.pl:13983
 oai:bibliotekanauki.pl:12458
 oai:bibliotekanauki.pl:22347071
 oai:bibliotekanauki.pl:9433
 oai:bibliotekanauki.pl:9542
-oai:bibliotekanauki.pl:7399
 oai:bibliotekanauki.pl:8174
 oai:bibliotekanauki.pl:1449977
 oai:bibliotekanauki.pl:14137
