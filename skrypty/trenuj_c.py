@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Etap C planu struktury: klasyfikator ról wierszy OCR (LightGBM) na danych etapu B.
+  python3 trenuj_c.py <katalog z b_r*_s*.{jsonl.gz,raport.json,meta.jsonl}> <ocena_bn.txt> <katalog wyjścia>
+Wejście: cechy wiersza (LineFeatures.kt) + cechy wiersza poprzedniego i następnego w kolejności czytania (te same
+liczby policzy aplikacja: przesunięcie o jeden wiersz w obrębie dokumentu). Role: tekst, nag1–3, pagina, numer, spis,
+lista, podpis (+ ilustracja, jeśli jest w danych); „brak” poza treningiem.
+Podział PO DOKUMENTACH (test 15%, deterministycznie z ID) — wiersze jednej książki nigdy w obu częściach.
+Strażnik C (kod wyjścia 1 + opis i remedium, gdy złamane):
+  C1 rozłączność treningu i testu po dokumentach;  C2 tylko dokumenty czyste (raport „kompletny”, korekty z
+  dane/korekty_b, udział „brak” w danych ≤ 15%);  C3 żaden OAI z zestawu oceny;  C4 każda rola ≥ 1000 wierszy
+  treningu i ≥ 200 testu;  C5 krzywa uczenia 25/50/100% — wzrost makro-F1 w ostatnim kroku > 1 pkt → wykazane
+  „więcej danych pomoże” (nie błąd, ale decyzja dla B);  C7 odporność na marginesy skanu: test z treścią przesuniętą
+  i ściśniętą na stronie (jak skan z szerokim marginesem / połówka rozkładówki) — spadek F1 pagina+numer > 3 pkt = złamane.
+Cechy (08.12): POCHODNE=1 dokłada 8 cech położenia względem obszaru treści strony (LineRoles.derive w aplikacji — ten
+sam kod liczbowy), BEZ_ABS=1 usuwa położenie względem krawędzi obrazu (y0 y1 x0 x1 edge_top edge_bot): skan z szerokim
+marginesem (SEP zeszyt 2: numery stron na 0,86–0,89 wysokości, cecha edge_bot ma próg 0,9) nie zmienia wtedy cech.
+Lista cech wiersza → cechy.txt (aplikacja składa wektor po nazwach).
+Wynik: model.txt (LightGBM), wyniki.json (miary na rolę, macierz pomyłek, krzywa, ważność cech), raport na stdout."""
+import sys, os, json, glob, gzip, hashlib, collections, time
+import numpy as np
+import lightgbm as lgb
+
+D, EVALF, O = sys.argv[1:4]
+os.makedirs(O, exist_ok=True)
+KOREKTY = os.environ.get("KOREKTY", "")
+EVAL = set(l.split()[0] for l in open(EVALF) if l.strip())
+t0 = time.time()
+
+# ---- dokumenty czyste (C2) i rozłączność z oceną (C3)
+rap = {os.path.basename(f): f for f in glob.glob(f"{D}/b_r*_s*.raport.json")}
+if KOREKTY:
+    for f in glob.glob(f"{KOREKTY}/*.raport.json"): rap[os.path.basename(f)] = f
+stan, przeg = {}, set()
+for f in rap.values():
+    R = json.load(open(f))
+    przeg |= {p["id"] for p in R.get("przeglad", [])}
+    for ID, d in R["dokumenty"].items(): stan[ID] = d
+meta = {}
+for f in glob.glob(f"{D}/b_r*_s*.meta.jsonl"):
+    for l in open(f):
+        if l.strip(): m = json.loads(l); meta[m["id"]] = m
+ok_doc = {ID for ID, d in stan.items() if d["stan"] == "kompletny" and ID not in przeg}
+kolizje = sorted(ID for ID in ok_doc if meta.get(ID, {}).get("oai") in EVAL)
+
+# ---- wczytanie (tylko pliki z raportem; dane bez raportu — np. próby r0 — pomijane); dokument od razu do numpy
+# (lista list floatów dla ~9 mln wierszy nie mieści się w pamięci)
+ROLE = ["tekst", "nag1", "nag2", "nag3", "pagina", "numer", "spis", "lista", "podpis", "ilustracja"]
+POMIN = set(os.environ.get("POMIN_ROLE", "").split(","))   # np. ilustracja — dopóki nie ma jej we wszystkich dokumentach
+ROLE = [r for r in ROLE if r not in POMIN]
+RUNDY = os.environ.get("RUNDY")   # np. "1-8": tylko te rundy (odtworzenie C4 przy innym podziale)
+def runda_ok(f):
+    if not RUNDY: return True
+    a, b = map(int, RUNDY.split("-")); r = int(os.path.basename(f).split("_")[1][1:]); return a <= r <= b
+cur = collections.defaultdict(list)
+docs_y, docs_f, docs_p = {}, {}, {}
+for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
+    if os.path.basename(f).replace(".jsonl.gz", ".raport.json") not in rap or not runda_ok(f): continue
+    cur.clear()
+    for l in gzip.open(f, "rt"):
+        d = json.loads(l)
+        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d["p"]))
+    for k, v in cur.items():
+        docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
+brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
+docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje)
+odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
+NF0 = next(iter(docs_f.values())).shape[1]
+BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
+        "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",
+        "cols", "col", "chars", "words", "upper", "digits", "alpha", "starts_digit", "numbering", "num_depth",
+        "roman", "bullet", "bullet_o", "lower_start", "ends_dot", "ends_colon", "ends_digit", "leader", "only_num", "caption",
+        "rep_pages", "rep_edge", "edge_top", "edge_bot", "toc_sim", "toc_page", "pg_frac", "pg_lines", "same_x_prev", "same_x_next",
+        "prev_ends_digit", "next_ends_digit", "prev_bullet", "next_bullet", "short_vs_reg", "allcaps_words", "x_left_reg", "dash_start"]
+assert len(BAZA) == NF0, f"cech w danych {NF0}, nazw {len(BAZA)} — LineFeatures.NAMES się zmieniło?"
+POCH = ["r_y0", "r_y1", "r_x0", "r_x1", "gap_top_lh", "gap_bot_lh", "rank_top", "rank_bot"]
+AUG = os.environ.get("AUG", "0") == "1"; AUG_FRAC = float(os.environ.get("AUG_FRAC", "1")); POCHODNE = os.environ.get("POCHODNE", "0") == "1"; BEZ_ABS = os.environ.get("BEZ_ABS", "0") == "1"
+ABS = ["y0", "y1", "x0", "x1", "edge_top", "edge_bot"]
+KEEP = [i for i, n in enumerate(BAZA) if not (BEZ_ABS and n in ABS)]
+cechy = [BAZA[i] for i in KEEP] + (POCH if POCHODNE else [])
+NF = len(cechy)
+
+
+def pochodne(F, P):
+    """Położenie względem obszaru treści strony (ramka wszystkich wierszy strony) — LineRoles.derive (Kotlin) liczy to
+    samo w double z tych samych wartości float32, bez zaokrągleń; wynik do float32."""
+    D_ = np.zeros((len(F), 8), dtype=np.float64)
+    for p in np.unique(P):
+        ix = np.where(P == p)[0]
+        y0 = F[ix, 0].astype(np.float64); y1 = F[ix, 1].astype(np.float64); x0 = F[ix, 2].astype(np.float64); x1 = F[ix, 3].astype(np.float64)
+        top, bot, le, ri = y0.min(), y1.max(), x0.min(), x1.max()
+        hh = max(bot - top, 1e-4); ww = max(ri - le, 1e-4); lh = np.maximum(y1 - y0, 1e-4)
+        order = np.argsort(y0, kind="stable"); rank = np.empty(len(ix)); rank[order] = np.arange(len(ix))
+        D_[ix, 0] = (y0 - top) / hh; D_[ix, 1] = (y1 - top) / hh; D_[ix, 2] = (x0 - le) / ww; D_[ix, 3] = (x1 - le) / ww
+        D_[ix, 4] = np.minimum((y0 - top) / lh, 50.0); D_[ix, 5] = np.minimum((bot - y1) / lh, 50.0)
+        D_[ix, 6] = np.minimum(rank, 5.0); D_[ix, 7] = np.minimum(len(ix) - 1 - rank, 5.0)
+    return D_.astype(np.float32)
+
+
+def margines(F, a=0.06, sy=0.82, ax=0.08, sx=0.84):
+    """C7: ta sama strona na skanie z szerokim marginesem — treść ściśnięta do pasa 6–88% wysokości i 8–92% szerokości
+    (cechy względne bez zmian; bezwzględne y/x i edge_top/edge_bot przeliczone jak w LineFeatures)."""
+    G_ = F.copy()
+    G_[:, 0] = a + sy * F[:, 0]; G_[:, 1] = a + sy * F[:, 1]; G_[:, 2] = ax + sx * F[:, 2]; G_[:, 3] = ax + sx * F[:, 3]
+    G_[:, 42] = (G_[:, 0] < 0.1).astype(np.float32); G_[:, 43] = (G_[:, 1] > 0.9).astype(np.float32)
+    return G_
+
+
+def wektor(F, P):
+    W_ = F[:, KEEP]
+    return np.hstack([W_, pochodne(F, P)]) if POCHODNE else W_
+
+
+def okno(V):
+    z = np.zeros((1, V.shape[1]), dtype=np.float32)
+    return np.hstack([V, np.vstack([z, V[:-1]]), np.vstack([V[1:], z])])
+# Grupa = dokument źródłowy (OAI). 07.12: zbior_b.py wybierał te same OAI w kolejnych rundach pod nowymi ID (r15: 94%
+# powtórek) — podział po ID wpuszczał tę samą książkę do treningu i testu. GRUPA=id odtwarza stary (zawyżony) podział.
+GRUPA = os.environ.get("GRUPA", "oai")
+def grp(k): return meta.get(k, {}).get("oai", k) if GRUPA == "oai" else k
+def h15(s): return int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 15
+# w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
+test_first = {}
+for k in docs:
+    if h15(grp(k)): test_first.setdefault(grp(k), k)
+TEST_DOCS = set(test_first.values())
+XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
+TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
+rs = np.random.RandomState(1)
+for gi, k in enumerate(docs):
+    F = docs_f.pop(k); ya = docs_y.pop(k); pa = docs_p.pop(k)
+    is_te = h15(grp(k))
+    if is_te and k not in TEST_DOCS: continue
+    full = okno(wektor(F, pa))
+    y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
+    keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te)
+    XS.append(full[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
+    if AUG and not is_te and rs.rand() < AUG_FRAC:   # AUG=1: druga kopia dokumentu z losowym marginesem (model uczy się niezależności od kadru skanu)
+        a_, sy_ = rs.uniform(0.0, 0.12), rs.uniform(0.75, 1.0); ax_, sx_ = rs.uniform(0.0, 0.1), rs.uniform(0.8, 1.0)
+        XS.append(okno(wektor(margines(F, a_, min(sy_, 1 - a_), ax_, min(sx_, 1 - ax_)), pa))[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
+    if is_te:
+        XM.append(okno(wektor(margines(F), pa))[keep])
+        if len(PROBKA_P) < 3: PROBKA_P.append((pa, F))   # strażnik zgodności LineRoles.derive (pochodne.tsv)
+X = np.vstack(XS); Y = np.concatenate(YS); G = np.concatenate(GS); del XS, YS, GS
+XM = np.vstack(XM)
+role_used = [r for i, r in enumerate(ROLE) if (Y == i).sum() > 0]
+test_doc = {gi for gi, k in enumerate(docs) if k in TEST_DOCS}
+te = np.isin(G, list(test_doc)); tr = ~te
+n_oai = len({grp(k) for k in docs})
+print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
+
+zal = {}
+gtr = {grp(docs[g]) for g in set(G[tr].tolist())}; gte = {grp(docs[g]) for g in set(G[te].tolist())}
+oai_tr = {meta.get(docs[g], {}).get("oai", docs[g]) for g in set(G[tr].tolist())}; oai_te = {meta.get(docs[g], {}).get("oai", docs[g]) for g in set(G[te].tolist())}
+zal["C1_rozlacznosc_po_dokumentach"] = {"ok": not (oai_tr & oai_te), "grupa": GRUPA, "wspolne_oai_trening_test": len(oai_tr & oai_te),
+    "remedium": "podział po OAI (GRUPA=oai) — ta sama książka w obu częściach zawyża wynik" if oai_tr & oai_te else ""}
+zal["C2_tylko_czyste"] = {"ok": True, "odrzucone_brak_ponad_15": len(odrz_brak), "dok_niekompletne_lub_przeglad": len(stan) - len(ok_doc)}
+zal["C3_bez_ksiazek_oceny"] = {"ok": not kolizje, "kolizje": kolizje, "remedium": "usunięte z treningu; sprawdzić zbior_b.py" if kolizje else ""}
+cnt_tr = {r: int((Y[tr] == ROLE.index(r)).sum()) for r in role_used}; cnt_te = {r: int((Y[te] == ROLE.index(r)).sum()) for r in role_used}
+za_malo = [r for r in role_used if cnt_tr[r] < 1000 or cnt_te[r] < 200]
+zal["C4_licznosc_rol"] = {"ok": not za_malo, "trening": cnt_tr, "test": cnt_te, "za_malo": za_malo,
+                          "remedium": "więcej danych B dla tych ról (albo połączyć rolę)" if za_malo else ""}
+
+# wagi: rzadkie role ważniejsze (pierwiastek odwrotnej częstości), żeby model nie zbywał ich „tekstem”
+freq = np.bincount(Y[tr], minlength=len(ROLE)).astype(float)
+freq[0] /= TEKST_PROBKA   # rzeczywista częstość tekstu
+cw = np.where(freq > 0, (freq.max() / np.maximum(freq, 1)) ** 0.5, 0)
+SW = cw.copy(); SW[0] = cw[0] / TEKST_PROBKA   # waga wiersza w treningu (tekst z próbki)
+P = dict(objective="multiclass", num_class=len(ROLE), learning_rate=0.08, num_leaves=63, min_data_in_leaf=50,
+         feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=os.cpu_count())
+
+
+def train(idx, rounds=600):
+    ds = lgb.Dataset(X[idx], Y[idx], weight=SW[Y[idx]], free_raw_data=True)
+    dv = lgb.Dataset(X[te], Y[te], weight=cw[Y[te]], reference=ds)
+    return lgb.train(P, ds, rounds, valid_sets=[dv], callbacks=[lgb.early_stopping(40, verbose=False)])
+
+
+def evaluate(m):
+    pr = m.predict(X[te], num_iteration=m.best_iteration).argmax(1); yt = Y[te]
+    per = {}
+    for r in role_used:
+        c = ROLE.index(r); tp = int(((pr == c) & (yt == c)).sum()); fp = int(((pr == c) & (yt != c)).sum()); fn = int(((pr != c) & (yt == c)).sum())
+        p = tp / (tp + fp) if tp + fp else 0.0; rc = tp / (tp + fn) if tp + fn else 0.0
+        per[r] = {"P": round(p, 3), "R": round(rc, 3), "F1": round(2 * p * rc / (p + rc), 3) if p + rc else 0.0, "n": int((yt == c).sum())}
+    macro = round(float(np.mean([per[r]["F1"] for r in role_used])), 4)
+    return per, macro, pr
+
+
+# krzywa uczenia po dokumentach treningowych
+tr_docs = sorted(set(G[tr])); rng = np.random.RandomState(7); rng.shuffle(tr_docs)
+curve = []
+for frac in ((0.25, 0.5, 1.0) if os.environ.get("KRZYWA", "1") == "1" else (1.0,)):
+    sel = set(tr_docs[:max(1, int(len(tr_docs) * frac))]); idx = np.where(tr & np.isin(G, list(sel)))[0]
+    m = train(idx); per, macro, pr = evaluate(m)
+    curve.append({"frac": frac, "dok": len(sel), "wierszy": int(len(idx)), "makro_F1": macro, "iteracje": m.best_iteration})
+    print(f"krzywa {int(frac*100)}%: {len(sel)} dok., makro-F1 {macro}, iteracji {m.best_iteration}, {time.time()-t0:.0f} s", flush=True)
+wzrost = round(100 * (curve[-1]["makro_F1"] - curve[-2]["makro_F1"]), 2) if len(curve) > 1 else 0.0
+zal["C5_krzywa_uczenia"] = {"ok": True, "krzywa": curve, "wzrost_ostatni_krok_pkt": wzrost,
+                            "wniosek": "rośnie — więcej danych B pomoże" if wzrost > 1 else "wypłaszczona — dane nie są wąskim gardłem"}
+
+cm = np.zeros((len(role_used), len(role_used)), dtype=int)
+for a, b in zip(Y[te], pr):
+    if ROLE[a] in role_used and ROLE[b] in role_used: cm[role_used.index(ROLE[a]), role_used.index(ROLE[b])] += 1
+fn = [f"{n}" for n in range(NF)]
+fnames = cechy + [f"p_{c}" for c in cechy] + [f"n_{c}" for c in cechy]
+imp = sorted(zip(fnames, m.feature_importance("gain")), key=lambda x: -x[1])[:25]
+m.save_model(f"{O}/model.txt", num_iteration=m.best_iteration)
+open(f"{O}/roles.txt", "w").write(",".join(ROLE) + "\n")
+open(f"{O}/cechy.txt", "w").write(",".join(cechy) + "\n")
+if POCHODNE:   # strażnik zgodności cech pochodnych: strona, 58 cech bazowych, 8 pochodnych (float32 dokładnie)
+    with open(f"{O}/pochodne.tsv", "w") as pf:
+        for pa, F in PROBKA_P:
+            Dd = pochodne(F, pa)
+            for i in range(len(F)): pf.write(f"{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
+# próbka do strażnika zgodności Python↔Kotlin (LineRoles.kt): cechy (float32 dokładnie), klasa i surowe wyniki Pythona
+rsz = np.random.RandomState(3); ix = rsz.choice(np.where(te)[0], min(20000, int(te.sum())), replace=False)
+raw = m.predict(X[ix], num_iteration=m.best_iteration, raw_score=True)
+with open(f"{O}/zgodnosc.tsv", "w") as zf:
+    for a, r in zip(ix, raw):
+        zf.write(str(int(r.argmax())) + "\t" + " ".join(repr(float(v)) for v in r) + "\t" + " ".join(repr(float(v)) for v in X[a]) + "\n")
+# usuwanie pagin/numerów: precyzja i pełność przy progach pewności (błąd = usunięty prawdziwy tekst)
+pp = m.predict(X[te], num_iteration=m.best_iteration); yt = Y[te]
+drop = [ROLE.index(r) for r in ("pagina", "numer") if r in ROLE]
+progi = {}
+for th in (0.0, 0.5, 0.7, 0.9):
+    sel = np.isin(pp.argmax(1), drop) & (pp.max(1) >= th); tru = np.isin(yt, drop)
+    progi[str(th)] = {"P": round(float((sel & tru).sum() / max(1, sel.sum())), 4), "R": round(float((sel & tru).sum() / max(1, tru.sum())), 4),
+                      "usuniete_nie_pagina": int((sel & ~tru).sum()), "z_tego_tekst": int((sel & (yt == 0)).sum())}
+zal["C6_usuwanie_pagin"] = {"ok": True, "progi": progi}
+# C7: odporność na marginesy skanu (F1 pagina+numer na teście przesuniętym wobec zwykłego)
+def f1_pn(pred):
+    out = {}
+    for r in ("pagina", "numer"):
+        if r not in ROLE: continue
+        c = ROLE.index(r); tp = int(((pred == c) & (yt == c)).sum()); fp = int(((pred == c) & (yt != c)).sum()); fn_ = int(((pred != c) & (yt == c)).sum())
+        out[r] = round(2 * tp / max(1, 2 * tp + fp + fn_), 4)
+    return out
+f_n = f1_pn(pp.argmax(1)); f_m = f1_pn(m.predict(XM, num_iteration=m.best_iteration).argmax(1))
+spadek = round(100 * max(f_n[r] - f_m[r] for r in f_n), 2)
+zal["C7_marginesy"] = {"ok": spadek <= 3, "F1_zwykle": f_n, "F1_margines": f_m, "spadek_maks_pkt": spadek,
+                       "remedium": "cechy względem obszaru treści (POCHODNE=1, BEZ_ABS=1)" if spadek > 3 else ""}
+bad = [k for k, v in zal.items() if not v["ok"]]
+W = {"role": ROLE, "role_uzyte": role_used, "miary": per, "makro_F1": macro, "macierz": cm.tolist(), "zalozenia": zal,
+     "waznosc": [[n, round(float(g), 1)] for n, g in imp], "wynik": "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)}
+json.dump(W, open(f"{O}/wyniki.json", "w"), ensure_ascii=False, indent=1)
+print(f"\nstrażnik C: {W['wynik']}")
+for k, v in zal.items(): print(f"  {k}: {'✅' if v['ok'] else '❌'} {json.dumps({a: b for a, b in v.items() if a != 'ok'}, ensure_ascii=False)[:250]}")
+print("\nrola        P      R      F1     n")
+for r in role_used: print(f"{r:10s} {per[r]['P']:.3f}  {per[r]['R']:.3f}  {per[r]['F1']:.3f}  {per[r]['n']}")
+print("makro-F1", macro); print("macierz (wiersze = prawda):", role_used); [print(" ", r, list(c)) for r, c in zip(role_used, cm)]
+print("ważność:", ", ".join(f"{n}" for n, _ in imp[:15]))
+sys.exit(1 if bad else 0)

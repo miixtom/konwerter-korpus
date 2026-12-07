@@ -1,0 +1,48 @@
+name: Trening C (role wierszy)
+# Etap C planu struktury KonwerterPDF: LightGBM na danych B (wydanie struktura-b — same liczby, bez tekstu).
+# Uruchamiany pushem zmiany trening_c.conf na gałęzi ccr-* (sesja); warianty cech w macierzy niżej.
+# Wynik: artefakt z model.txt, cechy.txt, roles.txt, zgodnosc.tsv, pochodne.tsv, wyniki.json i dziennikiem
+# (strażnik C1–C7 w podsumowaniu; czerwono, gdy coś złamane — artefakt i tak powstaje).
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ 'trening_c.conf' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        wariant: [ "bez_abs", "aug" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Dane B (wydanie struktura-b)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pip install -q lightgbm numpy
+          mkdir -p dane_b
+          for i in 1 2 3; do gh release download struktura-b -R ${{ github.repository }} -p 'b_r*_s*.jsonl.gz' -p 'b_r*_s*.raport.json' -p 'b_r*_s*.meta.jsonl' -D dane_b --clobber && break; sleep 60; done
+          echo "plików: $(ls dane_b | wc -l), $(du -sh dane_b | cut -f1)" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Trening (${{ matrix.wariant }})
+        run: |
+          . ./trening_c.conf
+          case "${{ matrix.wariant }}" in
+            bez_abs) export POCHODNE=1 BEZ_ABS=1 ;;
+            aug) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ;;
+          esac
+          export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
+          set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e
+          mkdir -p wyj; cp wyj.log wyj/
+          { echo "### wariant ${{ matrix.wariant }} (kod $RC)"; echo '```'; grep -E "^dokument|strażnik|C[1-7]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          exit $RC
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-c-${{ matrix.wariant }}
+          path: wyj/
