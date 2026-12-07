@@ -1,0 +1,53 @@
+{
+ "zalozenia": {
+  "P5_kompletnosc": {
+   "ok": true,
+   "odrzucone": []
+  },
+  "P2_bez_duplikatow": {
+   "ok": true,
+   "usuniete": 0
+  },
+  "P1_rozlacznosc": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "P4_zrodla": {
+   "ok": false,
+   "dostarczone": {
+    "bn": "0/300",
+    "ia": "0/150",
+    "wl": "0/150"
+   },
+   "remedium": "źródła ['bn', 'ia', 'wl']: sprawdź log (HTTP 403/429 = blokada, „zapisano” przed czasem = mało kandydatów) — zwiększ CZAS lub NSHARD w pula.conf"
+  },
+  "P3_pokrycie_kategorii": {
+   "ok": false,
+   "braki": {
+    "skan_rzeczywisty": "0/40",
+    "rozkladowka": "0/10",
+    "wzory": "0/30",
+    "dwie_kolumny": "0/40",
+    "ilustracje": "0/40",
+    "tabele": "0/30",
+    "literatura": "0/60",
+    "ksiazka": "0/40",
+    "artykul": "0/60"
+   },
+   "remedium": "skan_rzeczywisty: więcej z ia (Internet Archive); rozkladowka: więcej z ia (skany rozkładówek) — lub skan_b.py ROZKLADOWKI; wzory: więcej z bn (artykuły ścisłe); dwie_kolumny: więcej z bn (artykuły); ilustracje: więcej z bn; tabele: więcej z bn; literatura: więcej z wl (Wolne Lektury); ksiazka: więcej z bn (books); artykul: więcej z bn (articles)"
+  }
+ },
+ "nowych": 0,
+ "bylo": 0,
+ "kategorie_glowne": {},
+ "kategorie_wszystkie": {},
+ "zrodla": {},
+ "jezyki": {},
+ "stron": 0,
+ "razem": 0,
+ "naruszone": [
+  "P4",
+  "P3"
+ ]
+}
