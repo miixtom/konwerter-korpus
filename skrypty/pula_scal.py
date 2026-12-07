@@ -19,7 +19,9 @@ EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn
 zf = os.environ.get("ZEBRANE")
 TRENING = set(l.strip() for l in open(zf) if l.strip()) if zf and os.path.exists(zf) else set()
 # minimalna liczność kategorii (losowanie warstwowe przeglądu ciągłego: ≥ 2 dokumenty z każdej na przebieg, bez powtórek przez tydzień)
-CEL = {"skan_rzeczywisty": 40, "rozkladowka": 10, "wzory": 30, "dwie_kolumny": 40, "ilustracje": 40, "tabele": 30,
+# rozkładówki: prawdziwych w otwartych źródłach prawie nie ma (przebieg 2: 2/600) — przegląd składa je z par stron
+# prawdziwych skanów (różne pochylenie połówek, cień grzbietu), więc ich pulą są skany (skan_rzeczywisty ≥ 40)
+CEL = {"skan_rzeczywisty": 40, "wzory": 30, "dwie_kolumny": 40, "ilustracje": 40, "tabele": 30,
        "literatura": 60, "ksiazka": 40, "artykul": 60}
 SKAD = {"skan_rzeczywisty": "ia (Internet Archive)", "rozkladowka": "ia (skany rozkładówek) — lub skan_b.py ROZKLADOWKI",
         "wzory": "bn (artykuły ścisłe)", "dwie_kolumny": "bn (artykuły)", "ilustracje": "bn", "tabele": "bn",
@@ -45,10 +47,10 @@ zle6 = [w["id"] for w in stare + nowe if w.get("jezyk") not in ("pl", "en") or (
 stare = [w for w in stare if w["id"] not in zle6]; nowe = [w for w in nowe if w["id"] not in zle6]
 # P2
 wsz, ids, shas, dup = [], set(), set(), []
-for w in stare + nowe:
+for w in nowe + stare:   # nowszy pomiar wygrywa (ZRODLO=odswiez: te same pliki z nowymi cechami)
     if w["id"] in ids or w["sha1"] in shas: dup.append(w["id"]); continue
     ids.add(w["id"]); shas.add(w["sha1"]); wsz.append(w)
-R["zalozenia"]["P2_bez_duplikatow"] = {"ok": True, "usuniete": len(dup)}   # duplikaty z nakładających się przebiegów to norma
+R["zalozenia"]["P2_bez_duplikatow"] = {"ok": True, "usuniete_lub_zastapione": len(dup)}   # duplikaty z nakładających się przebiegów to norma
 # P1
 kol = [w["id"] for w in wsz if w.get("oai") and (w["oai"] in EVAL or w["oai"] in TRENING)]
 wsz = [w for w in wsz if w["id"] not in kol]
@@ -56,7 +58,7 @@ R["zalozenia"]["P1_rozlacznosc"] = {"ok": not kol, "kolizje": kol,
                                      "remedium": "usunięte z puli (dokument był w ocenie lub treningu)" if kol else ""}
 if kol: bad.append("P1")
 # P4
-dal = Counter(w["zrodlo"] for w in nowe)
+dal = Counter("odswiez" if w.get("zrodlo_pomiaru") == "odswiez" else w["zrodlo"] for w in nowe)
 p4 = {z: f"{dal[z]}/{n}" for z, n in zam.items()}
 zle4 = [z for z, n in zam.items() if dal[z] < 0.5 * n]
 R["zalozenia"]["P4_zrodla"] = {"ok": not zle4, "dostarczone": p4,

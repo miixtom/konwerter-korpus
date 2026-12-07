@@ -22,8 +22,10 @@ jobs:
           python3 -c "
           import json
           m=[]
-          for zr,v in (('bn','$BN'),('wl','$WL'),('ia','$IA')):
+          for zr,v in (('bn','$BN'),('wl','$WL'),('ia','$IA'),('odswiez','$ODSWIEZ')):
+              if not v.strip(): continue
               nsh,n=map(int,v.split())
+              if nsh == 0: continue
               m+=[dict(zr=zr,sh=s,nsh=nsh,n=n) for s in range(nsh)]
           print('m='+json.dumps(m))" >> $GITHUB_OUTPUT
           # trening B do wykluczenia: wszystkie OAI z raportów i meta wydania struktura-b
@@ -49,7 +51,7 @@ jobs:
           set -o pipefail   # błąd pula.py = czerwone zadanie (r1 pul: brak numpy → 0 dokumentów, zadania „zielone”)
           pip install -q pdfplumber requests numpy pillow
           . ./pula.conf; mkdir -p part
-          echo "${{ matrix.z.zr }} ${{ matrix.z.n }}" > part/zamowienie.txt
+          [ "${{ matrix.z.zr }}" = odswiez ] || echo "${{ matrix.z.zr }} ${{ matrix.z.n }}" > part/zamowienie.txt   # odświeżenie nie jest zamówieniem źródła (P4)
           ZRODLO=${{ matrix.z.zr }} SHARD=${{ matrix.z.sh }} NSHARD=${{ matrix.z.nsh }} N=${{ matrix.z.n }} CZAS=$CZAS \
             ZEBRANE=zebrane.txt python3 skrypty/pula.py part/czesc.jsonl 2>&1 | grep -v REKORD | tail -60
       - uses: actions/upload-artifact@v4

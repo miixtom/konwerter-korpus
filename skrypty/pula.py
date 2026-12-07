@@ -53,11 +53,21 @@ def cechy(content):
                 if len(hl) >= 5 or len(p.rects) >= 12: tab += 1
                 ws = p.extract_words()
                 if len(ws) >= 150:
-                    xs = [(w["x0"] + w["x1"]) / 2 / W for w in ws]
-                    mid = sum(0.47 <= x <= 0.53 for x in xs); L = sum(x < 0.45 for x in xs); R = sum(x > 0.55 for x in xs)
-                    # słowa przechodzące przez środek strony — w składzie dwułamowym prawie ich nie ma
-                    cross = sum(w["x0"] / W < 0.49 and w["x1"] / W > 0.51 for w in ws)
-                    if mid < 0.02 * len(ws) and cross < 0.01 * len(ws) and L > 0.3 * len(ws) and R > 0.3 * len(ws): dwu += 1
+                    # 07.12 (przebieg 2: 1/600 dwułamowych — przerwa szukana dokładnie w środku, a marginesy lustrzane ją
+                    # przesuwają): pokrycie słowami w 200 pasach szerokości; przerwa = pas ≥ 1% szerokości w środkowych
+                    # 30%, przez który przechodzi < 1,5% słów, z ≥ 30% słów po każdej stronie
+                    cov = [0] * 200
+                    for w in ws:
+                        for b in range(max(0, int(w["x0"] / W * 200)), min(200, int(w["x1"] / W * 200) + 1)): cov[b] += 1
+                    best = None
+                    for b in range(70, 130):
+                        if cov[b] < 0.015 * len(ws) and (best is None or cov[b] < cov[best]): best = b
+                    if best is not None:
+                        a = b2 = best
+                        while a > 60 and cov[a - 1] < 0.015 * len(ws): a -= 1
+                        while b2 < 140 and cov[b2 + 1] < 0.015 * len(ws): b2 += 1
+                        L = sum((w["x1"] / W * 200) <= a + 1 for w in ws); R = sum((w["x0"] / W * 200) >= b2 - 1 for w in ws)
+                        if b2 - a + 1 >= 2 and L > 0.3 * len(ws) and R > 0.3 * len(ws): dwu += 1
             except Exception:
                 continue
         k = len(idx)
@@ -178,10 +188,24 @@ def ia(out):
             K.log(ZR, SHARD, made, w["kategoria"], w["cechy"]["stron"], "str.", w["tytul"][:60])
 
 
+def odswiez(out):
+    """Ponowny pomiar cech istniejących wpisów puli (po zmianie cech; ten sam plik — sha1 musi się zgadzać)."""
+    stare = [json.loads(l) for l in open(os.path.join(HERE, "..", "dane", "pula.jsonl")) if l.strip()]
+    for w in stare:
+        if int(hashlib.md5(w["id"].encode()).hexdigest(), 16) % NSH != SHARD or time.time() > T_END: continue
+        p = K.get(w["url"])
+        if p is None or hashlib.sha1(p.content).hexdigest() != w["sha1"]: K.log("odświeżenie: plik zmieniony/niedostępny", w["id"]); continue
+        c = cechy(p.content)
+        if c is None: continue
+        kat, pas = kategoria(c, w["zrodlo"], w.get("rodzaj", ""))
+        w2 = dict(w, cechy=c, kategoria=kat, kategorie=pas, jezyk=jezyk(p.content), zrodlo_pomiaru="odswiez")
+        out.append(w2); K.log(ZR, SHARD, len(out), w["id"], w["kategoria"], "→", kat)
+
+
 if __name__ == "__main__":
     out = []
     try:
-        {"bn": bn, "wl": wl, "ia": ia}[ZR](out)
+        {"bn": bn, "wl": wl, "ia": ia, "odswiez": odswiez}[ZR](out)
     finally:
         with open(sys.argv[1], "w") as f:
             for w in out: f.write(json.dumps(w, ensure_ascii=False) + "\n")
