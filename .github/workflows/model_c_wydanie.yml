@@ -1,0 +1,21 @@
+name: Model C do wydania (artefakty treningu → wydanie model-c)
+# Artefakty Actions (blob storage) są niedostępne z sesji; wydania tak. RUN w model_c.conf = id przebiegu trening_c.yml.
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ model_c.conf ]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./model_c.conf; R=${{ github.repository }}
+          gh run download $RUN -R $R -D art
+          gh release view model-c -R $R >/dev/null 2>&1 || gh release create model-c -R $R -t "Model C: role wierszy" -n "Modele LightGBM ról wierszy (liczby, bez tekstu) z przepływu trening_c.yml."
+          for d in art/*/; do n=$(basename $d); tar czf r${RUN}_$n.tar.gz -C art $n; gh release upload model-c r${RUN}_$n.tar.gz --clobber -R $R; done
+          ls -la *.tar.gz | tee -a $GITHUB_STEP_SUMMARY
