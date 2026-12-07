@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Miary skuteczności aplikacji (zestaw akceptacyjny, krok 2) dla jednego przebiegu harnessu: dokument × tryb × wersja.
+  SLOWNIK=pl_forms.txt python3 pomiar.py zadania.tsv >> wyniki.jsonl
+  (wiersz zadania: katalog wyniku harnessu, wzorzec.json albo -, id, tryb, wersja, kategoria, stron planu, język — tabulatory)
+Tryby: cyfrowy (oryginalny PDF z warstwą tekstu), skan (ten sam PDF zniszczony skan_b.py — prawda znana z warstwy tekstu),
+skan_rz (prawdziwy skan z Internet Archive — prawdy brak, miary zastępcze: słownik, pewność OCR).
+Zapisuje WYŁĄCZNIE liczby (bez treści dokumentów). Miary (0–1, wyżej = lepiej, poza czasem):
+  tekst_p / tekst_r / tekst_f1 — słowa wyniku vs słowa wzorca (wiersze bez pagin i numerów stron; worek słów ≥ 2 znaki),
+  nag_r / nag_p — nagłówki wzorca odnalezione wśród nagłówków EPUB (h1–h3) / nagłówki EPUB będące nagłówkami wzorca,
+  il_ref / il_wyn — ilustracje (grafiki stron wzorca) / obrazy w EPUB bez okładki; tab_ref / tab_wyn — tabele (pdfplumber) / <table>,
+  slownik — udział słów wyniku (≥ 3 litery) w słowniku form polskich (tylko dokumenty po polsku),
+  conf — średnia pewność OCR stron skanu, s_str — sekundy na stronę, stron_wyn — strony skanu przetworzone."""
+import sys, os, re, json, zipfile, html
+from collections import Counter
+
+TOK = re.compile(r"[^\W\d_]{2,}|\d+", re.U)
+toks = lambda t: [w.lower() for w in TOK.findall(t)]
+_forms = None
+def forms():
+    global _forms
+    if _forms is None:
+        SL = os.environ.get("SLOWNIK")
+        _forms = set(l.split()[0].lower() for l in open(SL, encoding="utf-8", errors="replace") if l.strip()) if SL and os.path.exists(SL) else set()
+    return _forms
+
+def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
+  NPLAN = int(NPLAN)
+  o = {"id": ID, "tryb": TRYB, "wersja": WER, "kategoria": KAT, "stron_plan": NPLAN}
+  st = json.load(open(f"{R}/status.json")) if os.path.exists(f"{R}/status.json") else {}
+  o["rc"] = st.get("rc", "brak"); o["s"] = st.get("s")
+  o["s_str"] = round(st["s"] / max(1, NPLAN), 2) if st.get("s") else None
+
+  # --- wynik: EPUB (kolejność spine; okładka i nawigacja pominięte)
+  nag, words, tabs, imgs = [], [], 0, 0
+  ep = f"{R}/wynik.epub"
+  if os.path.exists(ep):
+      z = zipfile.ZipFile(ep)
+      for n in sorted(x for x in z.namelist() if x.endswith(".xhtml") and "/text/" in x):
+          s = z.read(n).decode("utf-8", "replace")
+          tabs += s.count("<table"); imgs += len(re.findall(r"<img\b", s))
+          for h in re.findall(r"<h[1-3][^>]*>(.*?)</h[1-3]>", s, re.S):
+              t = html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
+              if t and t.lower() != "spis treści": nag.append(t)
+          body = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", s, flags=re.S)
+          words += toks(html.unescape(re.sub(r"<[^>]+>", " ", body)))
+  o["epub"] = os.path.exists(ep); o["slow_wyn"] = len(words); o["nag_wyn"] = len(nag); o["tab_wyn"] = tabs; o["il_wyn"] = imgs
+
+  # --- skan: pewność i liczba stron z dziennika harnessu
+  confs = [int(c) for c in re.findall(r"^p\d+: \d+ obszarów, conf (\d+)", open(f"{R}/skan0.log", errors="replace").read(), re.M)] \
+      if os.path.exists(f"{R}/skan0.log") else []
+  if TRYB != "cyfrowy":
+      o["stron_wyn"] = len(confs); o["conf"] = round(sum(confs) / len(confs) / 100, 3) if confs else None
+
+  # --- wzorzec (prawda z warstwy tekstu cyfrowego PDF)
+  if WZ != "-" and os.path.exists(WZ):
+      w = json.load(open(WZ))
+      ref, rnag = [], []
+      for pi, lines in enumerate(w["strony_wiersze"]):
+          prev = None
+          for l in lines:
+              if l["role"] in ("pagina", "numer"): continue
+              ref += toks(l["t"])
+              if l["role"] == "nag":
+                  if prev == "nag" and rnag: rnag[-1] += " " + l["t"]   # nagłówek w dwóch wierszach = jeden
+                  else: rnag.append(l["t"])
+              prev = l["role"]
+      rnag += [z["tytul"] for z in w.get("zakladki", []) if z.get("sprawdzona")]
+      a, b = Counter(words), Counter(ref); com = sum((a & b).values())
+      o["slow_ref"] = len(ref)
+      o["tekst_p"] = round(com / max(1, len(words)), 4); o["tekst_r"] = round(com / max(1, len(ref)), 4)
+      o["tekst_f1"] = round(2 * o["tekst_p"] * o["tekst_r"] / max(1e-9, o["tekst_p"] + o["tekst_r"]), 4)
+      from rapidfuzz import fuzz
+      norm = lambda t: " ".join(toks(t))
+      rn = list(dict.fromkeys(norm(t) for t in rnag if len(norm(t)) >= 3)); wn = [norm(t) for t in nag if norm(t)]
+      hit = lambda t, pool: any(fuzz.ratio(t, q) >= 85 or (len(t) >= 12 and fuzz.partial_ratio(t, q) >= 92) for q in pool)
+      o["nag_ref"] = len(rn)
+      o["nag_r"] = round(sum(hit(t, wn) for t in rn) / len(rn), 4) if rn else None
+      o["nag_p"] = round(sum(hit(t, rn) for t in wn) / len(wn), 4) if wn and rn else None
+      o["il_ref"] = sum(len(g) for g in w.get("strony_grafika", []))
+      tr = os.path.join(os.path.dirname(WZ), "tabele.txt")
+      if os.path.exists(tr): o["tab_ref"] = int(open(tr).read().strip() or 0)
+
+  # --- słownik (polski): niezależny od samooceny OCR
+  o["jezyk"] = JZ
+  if JZ == "pl" and words and forms():
+      ww = [x for x in words if len(x) >= 3 and not x.isdigit()]
+      o["slownik"] = round(sum(x in forms() for x in ww) / len(ww), 4) if ww else None
+  return o
+
+for l in open(sys.argv[1]):
+    a = l.rstrip("\n").split("\t")
+    if len(a) < 8: continue
+    try: print(json.dumps(miary(*a[:8]), ensure_ascii=False), flush=True)
+    except Exception as e:   # błąd miary nie gubi wiersza po cichu (M2: wykazany)
+        print(json.dumps({"id": a[2], "tryb": a[3], "wersja": a[4], "kategoria": a[5], "stron_plan": int(a[6]), "rc": "blad_miary",
+                          "blad": f"{type(e).__name__}: {e}"[:200]}, ensure_ascii=False), flush=True)
