@@ -6,7 +6,6 @@ oai:bibliotekanauki.pl:9707
 oai:bibliotekanauki.pl:2144319
 oai:bibliotekanauki.pl:7265
 oai:bibliotekanauki.pl:14109
-oai:bibliotekanauki.pl:28761774
 oai:bibliotekanauki.pl:18104687
 oai:bibliotekanauki.pl:6627
 oai:bibliotekanauki.pl:29433275
@@ -46,7 +45,6 @@ oai:bibliotekanauki.pl:1836345
 oai:bibliotekanauki.pl:13635
 oai:bibliotekanauki.pl:9839
 oai:bibliotekanauki.pl:8252
-oai:bibliotekanauki.pl:28407259
 oai:bibliotekanauki.pl:24203053
 oai:bibliotekanauki.pl:12731
 oai:bibliotekanauki.pl:949195
@@ -74,7 +72,6 @@ oai:bibliotekanauki.pl:10086213
 oai:bibliotekanauki.pl:9869
 oai:bibliotekanauki.pl:9525
 oai:bibliotekanauki.pl:8881
-oai:bibliotekanauki.pl:24202999
 oai:bibliotekanauki.pl:7657
 oai:bibliotekanauki.pl:9571
 oai:bibliotekanauki.pl:1449996
@@ -119,7 +116,6 @@ oai:bibliotekanauki.pl:2194960
 oai:bibliotekanauki.pl:2029746
 oai:bibliotekanauki.pl:6390
 oai:bibliotekanauki.pl:7804
-oai:bibliotekanauki.pl:1954618
 oai:bibliotekanauki.pl:9631
 oai:bibliotekanauki.pl:2030339
 oai:bibliotekanauki.pl:9819
@@ -129,7 +125,6 @@ oai:bibliotekanauki.pl:8590
 oai:bibliotekanauki.pl:12532
 oai:bibliotekanauki.pl:8267
 oai:bibliotekanauki.pl:8618
-oai:bibliotekanauki.pl:1991367
 oai:bibliotekanauki.pl:10584
 oai:bibliotekanauki.pl:949146
 oai:bibliotekanauki.pl:8980
@@ -246,7 +241,6 @@ oai:bibliotekanauki.pl:1178223
 oai:bibliotekanauki.pl:7263
 oai:bibliotekanauki.pl:9496
 oai:bibliotekanauki.pl:11992
-oai:bibliotekanauki.pl:2021076
 oai:bibliotekanauki.pl:9745099
 oai:bibliotekanauki.pl:8608
 oai:bibliotekanauki.pl:7695

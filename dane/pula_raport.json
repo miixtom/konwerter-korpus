@@ -6,7 +6,7 @@
   },
   "P2_bez_duplikatow": {
    "ok": true,
-   "usuniete": 1
+   "usuniete_lub_zastapione": 513
   },
   "P1_rozlacznosc": {
    "ok": true,
@@ -16,56 +16,87 @@
   "P4_zrodla": {
    "ok": true,
    "dostarczone": {
-    "bn": "300/300",
-    "ia": "150/150",
-    "wl": "150/150"
+    "ia": "90/90"
    },
    "remedium": ""
   },
   "P3_pokrycie_kategorii": {
-   "ok": false,
-   "braki": {
-    "rozkladowka": "2/10",
-    "dwie_kolumny": "1/40"
-   },
-   "remedium": "rozkladowka: więcej z ia (skany rozkładówek) — lub skan_b.py ROZKLADOWKI; dwie_kolumny: więcej z bn (artykuły)"
+   "ok": true,
+   "braki": {},
+   "remedium": ""
+  },
+  "P6_jezyk": {
+   "ok": true,
+   "usuniete": [
+    "BN-01670ac471",
+    "BN-08235516e0",
+    "BN-0b511dc399",
+    "BN-1309e4d591",
+    "BN-14abf9f7bf",
+    "BN-2878a3fc60",
+    "IA-041-zarecznego-1874-warstw-cenomanskich",
+    "IA-1921-USA-Archives-1921-02-00-Shadowland",
+    "IA-1921-USA-Archives-1921-12-00-Shadowland",
+    "IA-1922-USA-Archives-1922-04-00-Shadowland",
+    "IA-293dnirzadwros00januuoft",
+    "IA-29730520R.nlm.nih.gov",
+    "IA-3571400",
+    "IA-4769342",
+    "IA-abrahamlincoln1200koza",
+    "IA-abrahamlincolnsz00tarb",
+    "IA-abramowicz-cztery-wieki-drukarstwa-w-wilnie-1925_202605",
+    "IA-adammickiewiczww00tretuoft",
+    "IA-adampolpolonezki00ziok",
+    "IA-agenorhrabiagoou00ozis",
+    "IA-ahorvtokmagyarok00mazu",
+    "IA-akademiakijowsko00jabouoft",
+    "IA-akieliewicz-rzut-oka-na-starozytnosc-1885",
+    "IA-aktagrodzkieizie01galiuoft",
+    "IA-aktagrodzkieizie02galiuoft",
+    "IA-aktagrodzkieizie03galiuoft",
+    "IA-aktagrodzkieizie04galiuoft",
+    "IA-aktagrodzkieizie05galiuoft",
+    "IA-aktagrodzkieizie06galiuoft",
+    "IA-aktagrodzkieizie07galiuoft"
+   ],
+   "usunietych": 182,
+   "udzial_pl": 0.73,
+   "remedium": ""
   }
  },
- "nowych": 600,
- "bylo": 0,
+ "nowych": 689,
+ "bylo": 599,
  "kategorie_glowne": {
-  "ilustracje": 63,
-  "wzory": 60,
-  "tabele": 64,
   "skan_rzeczywisty": 154,
-  "artykul": 45,
-  "ksiazka": 63,
+  "ksiazka": 59,
+  "tabele": 61,
+  "artykul": 38,
+  "wzory": 60,
+  "ilustracje": 57,
+  "dwie_kolumny": 14,
   "literatura": 150
  },
  "kategorie_wszystkie": {
-  "ilustracje": 90,
-  "tabele": 127,
+  "skan_rzeczywisty": 154,
+  "ksiazka": 288,
+  "rozkladowka": 39,
+  "dwie_kolumny": 58,
+  "ilustracje": 94,
+  "tabele": 126,
   "artykul": 305,
   "wzory": 60,
-  "skan_rzeczywisty": 154,
-  "ksiazka": 294,
-  "rozkladowka": 2,
-  "dwie_kolumny": 1,
   "literatura": 150
  },
  "zrodla": {
-  "bn": 300,
   "ia": 149,
+  "bn": 294,
   "wl": 150
  },
  "jezyki": {
-  "pl": 346,
-  "en": 189,
-  "?": 64
+  "pl": 431,
+  "en": 162
  },
- "stron": 57266,
- "razem": 599,
- "naruszone": [
-  "P3"
- ]
+ "stron": 50857,
+ "razem": 593,
+ "naruszone": []
 }
