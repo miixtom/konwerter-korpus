@@ -111,6 +111,12 @@ m5 = {k: f"{len(kz[k])}/{NA}" for k in kp if len(kz[k]) < 0.8 * NA}
 R["zalozenia"]["M5_reprezentatywnosc"] = {"ok": not m5, "braki": m5,
     "remedium": "za mało zmierzonych w kategorii — usuń przyczyny M1/M2 albo zwiększ NA_KAT" if m5 else ""}
 if m5: bad.append("M5")
+# M6 rozłączność z treningiem (plan_info.json z kroku planu)
+pi = next(iter(glob.glob(f"{D}/**/plan_info.json", recursive=True)), None)
+pi = json.load(open(pi)) if pi else {"trening_znany": False, "wykluczone_z_treningu": []}
+R["zalozenia"]["M6_rozlacznosc_z_treningiem"] = {"ok": pi["trening_znany"], "wykluczone": pi["wykluczone_z_treningu"],
+    "remedium": "" if pi["trening_znany"] else "plan bez listy treningu B (zebrane.txt) — sprawdź krok planu pomiar.yml (wydanie struktura-b)"}
+if not pi["trening_znany"]: bad.append("M6")
 R["naruszone"] = bad; R["lista_do_naprawy"] = len(lista)
 
 with open(f"{OUT}/p{PR}.jsonl", "w") as f:

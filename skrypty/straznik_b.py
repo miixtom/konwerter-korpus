@@ -18,7 +18,9 @@ B, O, OUT = sys.argv[1:4]
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = set(l.split()[0] for l in open(os.path.join(HERE, "..", "dane", "ocena_bn.txt")) if l.strip())
 _pf = os.path.join(HERE, "..", "dane", "pula_bn.txt")   # pula akceptacyjna — też rozłączna z treningiem (Z2)
-if os.path.exists(_pf): EVAL |= set(l.split()[0] for l in open(_pf) if l.strip())
+# 07.12 (r18: gałąź struktura-b bez pula_bn.txt → dokument puli wszedł do treningu, strażnik milczał): brak listy = Z2 ❌
+BRAK_PULI = not os.path.exists(_pf)
+if not BRAK_PULI: EVAL |= set(l.split()[0] for l in open(_pf) if l.strip())
 NK, NA = int(os.environ.get("NK", "0")), int(os.environ.get("NA", "0"))
 metas = {os.path.basename(os.path.dirname(f)): json.load(open(f)) for f in glob.glob(f"{B}/docs/*/meta.json")}
 komp = {}
@@ -59,9 +61,12 @@ R["zalozenia"]["Z1_cale_dokumenty"] = {"ok": not niekompl, "niekompletne": nieko
 if niekompl: bad.append("Z1")
 # Z2
 kol = sorted(m["oai"] for m in metas.values() if m["oai"] in EVAL)
-R["zalozenia"]["Z2_rozlacznosc_z_ocena"] = {"ok": not kol, "kolizje": kol, "remedium": "dane przebiegu usunięte" if kol else ""}
+R["zalozenia"]["Z2_rozlacznosc_z_ocena"] = {"ok": not kol and not BRAK_PULI, "kolizje": kol, "brak_listy_puli": BRAK_PULI,
+    "remedium": ("dane przebiegu usunięte" if kol else "") + (" brak dane/pula_bn.txt na tej gałęzi — skopiuj z gałęzi ccr (pula.yml) "
+                "przed następną rundą" if BRAK_PULI else "")}
+if BRAK_PULI and "Z2" not in bad: bad.append("Z2")
 if kol:
-    bad.append("Z2")
+    if "Z2" not in bad: bad.append("Z2")
     for f in glob.glob(f"{O}/dane.jsonl.gz"): os.remove(f)
 # Z3
 nk = sum(1 for m in metas.values() if m["rodzaj"] == "books" and not m.get("z_kolejki"))

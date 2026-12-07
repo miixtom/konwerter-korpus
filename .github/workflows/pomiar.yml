@@ -16,12 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: p
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           set -a; . ./pomiar.conf; set +a
-          python3 skrypty/pomiar_plan.py dane/pula.jsonl plan.jsonl | tee -a $GITHUB_STEP_SUMMARY
+          # trening B (wszystkie OAI z raportów i meta wydania struktura-b) — M6: mierzymy tylko na niewidzianych
+          R=${{ github.repository }}; mkdir -p rap
+          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap || true
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
+          python3 skrypty/kolejka_b.py rap kolejka.jsonl | tail -2; [ -s zebrane.txt ] || rm -f zebrane.txt
+          ZEBRANE=zebrane.txt python3 skrypty/pomiar_plan.py dane/pula.jsonl plan.jsonl | tee -a $GITHUB_STEP_SUMMARY
           echo "shards=$(python3 -c "print(list(range($NSHARD)))")" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
-        with: { name: plan, path: plan.jsonl }
+        with: { name: plan, path: "plan.jsonl\nplan_info.json" }
   mierz:
     needs: plan
     runs-on: ubuntu-latest

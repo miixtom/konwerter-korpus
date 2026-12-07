@@ -7,6 +7,11 @@ import sys, os, json, hashlib
 from collections import defaultdict
 NA, PR, NS, MX = (int(os.environ[k]) for k in ("NA_KAT", "PRZEBIEG", "NSHARD", "MAXSTRON"))
 pula = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+# rozłączność z treningiem B (M6): dokument, który po zbudowaniu puli trafił do treningu (r18: 1), nie jest mierzony
+zf = os.environ.get("ZEBRANE"); TR = set(l.strip() for l in open(zf) if l.strip()) if zf and os.path.exists(zf) else None
+wyk = [w["id"] for w in pula if TR is not None and w.get("oai") in TR]
+pula = [w for w in pula if w["id"] not in wyk]
+json.dump({"trening_znany": TR is not None, "wykluczone_z_treningu": wyk}, open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "plan_info.json"), "w"))
 kat = defaultdict(list)
 for w in pula: kat[w["kategoria"]].append(w)
 plan = []
@@ -25,4 +30,5 @@ for p in sorted(plan, key=koszt, reverse=True):
     s = obc.index(min(obc)); p["shard"] = s; obc[s] += koszt(p)
 with open(sys.argv[2], "w") as f:
     for p in plan: f.write(json.dumps(p, ensure_ascii=False) + "\n")
+print(f"wykluczone (w treningu B): {len(wyk)}" + ("" if TR is not None else " — LISTA TRENINGU NIEZNANA (M6)"))
 print(f"plan: {len(plan)} dokumentów z {len(kat)} kategorii, stron {sum(p['stron_plan'] for p in plan)}, obciążenie shardów {min(obc)}–{max(obc)}")

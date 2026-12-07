@@ -11,7 +11,6 @@ oai:bibliotekanauki.pl:6627
 oai:bibliotekanauki.pl:29433275
 oai:bibliotekanauki.pl:13487
 oai:bibliotekanauki.pl:2098327
-oai:bibliotekanauki.pl:2013461
 oai:bibliotekanauki.pl:7409
 oai:bibliotekanauki.pl:16539243
 oai:bibliotekanauki.pl:9867
