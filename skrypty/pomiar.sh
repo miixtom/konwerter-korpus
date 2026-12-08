@@ -57,7 +57,7 @@ print(n)" $d/c.pdf > $d/ilustracje.txt 2>/dev/null || rm -f $d/ilustracje.txt
   else cp $d/c.pdf $O/d_skan_rz/$ID/$ID.pdf; fi
 done < $O/moje.tsv
 export PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx TABMODE=k INVGATE=on \
-  WORKERS=1 KSTD=$H/kc/kotlinc/lib/kotlin-stdlib.jar
+  OMP_THREAD_LIMIT=1 WORKERS=1 KSTD=$H/kc/kotlinc/lib/kotlin-stdlib.jar
 [ -f $O/brak_narzedzi.txt ] || for v in $WERSJE; do for t in cyfrowy skan skan_rz; do
   [ -n "$(ls $O/d_$t 2>/dev/null)" ] || continue
   echo "harness $v $t start $(date -u +%T)"
