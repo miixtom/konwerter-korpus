@@ -112,6 +112,26 @@ R["zalozenia"]["M4_czas"] = {"ok": not wolniej, "wolniej": wolniej,
     "remedium": "profil czasu stron ([czas] w skan0.log) w obu wersjach — co nowego kosztuje" if wolniej else ""}
 if wolniej: bad.append("M4")
 for x in wolniej: lista.append({"rodzaj": "M4 czas", "wersja": NOWA, "dok": "-", "kategoria": x.split("/")[0], "tryb": x.split("/")[1].split(":")[0], "co": x})
+# M8 nagłówki (pomiar p4: M3 patrzył tylko na tekst F1 — spadek nag_r literatury/skan 0,684 → 0,577 przeszedł bez echa):
+# średnia par dokumentów z nagłówkami we wzorcu; kategoria −2 pkt R albo P → naruszone, dokumenty ±0,1 na liście
+m8, m8p = [], []
+if STARA:
+    for (v, k, t), rs in grp.items():
+        if v != NOWA: continue
+        for m in ("nag_r", "nag_p"):
+            par = [(W.get((x["id"], t, STARA)), x) for x in rs if x.get("nag_ref", 0) > 0]
+            par = [(a, b) for a, b in par if a and a.get("rc") == 0 and a.get(m) is not None and b.get(m) is not None]
+            if not par: continue
+            d = statistics.mean(b[m] - a[m] for a, b in par)
+            if d < -0.02: m8.append(f"{k}/{t}: {m} {d * 100:+.1f} pkt ({len(par)} dok.)")
+            for a, b in par:
+                dd = b[m] - a[m]
+                if dd <= -0.1: lista.append({"rodzaj": "M8 nagłówki", "wersja": NOWA, "dok": b["id"], "kategoria": k, "tryb": t,
+                                             "co": f"{m} {a[m]:.3f} → {b[m]:.3f} (nag. wyn {a.get('nag_wyn')} → {b.get('nag_wyn')}, wzorzec {b.get('nag_ref')})"})
+                elif dd >= 0.1: m8p.append(f"{b['id']} {k}/{t}: {m} {a[m]:.3f} → {b[m]:.3f}")
+R["zalozenia"]["M8_naglowki"] = {"ok": not m8, "kategorie": m8, "dokumenty": sum(1 for x in lista if x["rodzaj"] == "M8 nagłówki"), "poprawy": m8p[:30],
+    "remedium": "lista do naprawy (M8): porównaj nagłówki obu wersji na dokumencie (harness, spis.tsv/EPUB) — łączenie/dzielenie tytułów, progi stopnia pisma" if m8 else ""}
+if m8: bad.append("M8")
 # M5
 kz = defaultdict(set)
 for r in wyn:
