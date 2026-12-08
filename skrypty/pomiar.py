@@ -15,7 +15,17 @@ import sys, os, re, json, zipfile, html
 from collections import Counter
 
 TOK = re.compile(r"[^\W\d_]{2,}|\d+", re.U)
-toks = lambda t: [w.lower() for w in TOK.findall(t)]
+# 1.47: ta sama normalizacja co Norm.t aplikacji, po obu stronach (inaczej poprawka „bęǳie” → „będzie” wygląda jak błąd):
+# dwuznaki-ligatury Unicode, ligatury f-*, kapitaliki i cyfry nautyczne Adobe (U+F721–F7FF = Latin-1 + 0xF700)
+_LIG = {"ǳ": "dz", "ǲ": "Dz", "Ǳ": "DZ", "ǆ": "dż", "ǅ": "Dż", "Ǆ": "DŻ", "ĳ": "ij", "Ĳ": "IJ", "ǉ": "lj", "ǈ": "Lj", "Ǉ": "LJ",
+        "ǌ": "nj", "ǋ": "Nj", "Ǌ": "NJ", "ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl", "ﬅ": "st", "ﬆ": "st"}
+def _pua(c):
+    b = chr(ord(c) - 0xF700)
+    return b.upper() if b.isalpha() else b if b.isdigit() or b in "!$&?¡¢¿" else c
+def norm_znaki(t):
+    t = re.sub("[\uF721-\uF7FF]", lambda m: _pua(m.group()), t)
+    return re.sub("|".join(_LIG), lambda m: _LIG[m.group()], t)
+toks = lambda t: [w.lower() for w in TOK.findall(norm_znaki(t))]
 _forms = None
 def forms():
     global _forms
@@ -77,7 +87,7 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
           prev = None
           # wyraz podzielony na końcu wiersza („Dąbrow-” / „skiego”) — aplikacja go skleja; wzorzec też (inaczej P i R spadają
           # sztucznie: p1 literatura). Złożenia z dywizem („polsko-niemiecki”) też sklejone — błąd pomijalny
-          ref += toks(cid_fix(re.sub(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)", r"\1\2", "\n".join(l["t"] for l in lines if l["role"] not in ("pagina", "numer")))))
+          ref += toks(cid_fix(norm_znaki(re.sub(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)", r"\1\2", "\n".join(l["t"] for l in lines if l["role"] not in ("pagina", "numer"))))))
           for l in lines:
               if l["role"] in ("pagina", "numer"): continue
               if l["role"] == "nag":

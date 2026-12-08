@@ -61,7 +61,7 @@ export PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx 
 [ -f $O/brak_narzedzi.txt ] || for v in $WERSJE; do for t in cyfrowy skan skan_rz; do
   [ -n "$(ls $O/d_$t 2>/dev/null)" ] || continue
   echo "harness $v $t start $(date -u +%T)"
-  KDOCS=$O/d_$t KRUN=$O/run_$t OCRC=$O/ocr_${v}_$t LAYCACHE=$O/ocr_${v}_$t/lay TABCACHE=$O/ocr_${v}_$t/tab HOUT=hout$v ROLEMODEL=$H/role$v \
+  KDOCS=$O/d_$t KRUN=$O/run_$t OCRC=$O/ocr_${v}_$t LAYCACHE=$O/ocr_${v}_$t/lay TABCACHE=$O/ocr_${v}_$t/tab HOUT=hout$v ROLEMODEL=$H/role$v env $( [ -d $H/port/v$v ] && echo PTOOLS=$H/port/v$v HOUT=hout ) \
     timeout ${MIN}m python3 $H/korpus/run_k.py v$v 2>&1 | tail -30
 done; done
 : > $O/zadania.tsv
