@@ -1,4 +1,4 @@
-# Lista do naprawy — pomiar przebieg 3 (wersja 147 vs 146, 2026-12-08 02:54 UTC)
+# Lista do naprawy — pomiar przebieg 3 (wersja 147 vs 146, 2026-12-08 03:51 UTC)
 
 Naruszone: M1. Pozycji: 0.
 
@@ -10,7 +10,7 @@ Naruszone: M1. Pozycji: 0.
 - WL-druzbacka-wiersze-swiatowe-skargi-kilku-dam literatura/cyfrowy: tekst_f1 0.885 → 0.966
 - WL-poskromienie-zlosnicy literatura/cyfrowy: tekst_f1 0.852 → 0.988
 - WL-verhaeren-wychodzcy literatura/cyfrowy: tekst_f1 0.895 → 0.995
-- WL-galczynski-poezja-drozeje literatura/cyfrowy: tekst_f1 0.865 → 0.966
+- WL-galczynski-poezja-drozeje literatura/cyfrowy: tekst_f1 0.865 → 0.965
 - WL-kafka-proces literatura/cyfrowy: tekst_f1 0.879 → 0.999
 - WL-z-chalupy literatura/cyfrowy: tekst_f1 0.894 → 0.990
 - WL-nalkowska-medaliony literatura/cyfrowy: tekst_f1 0.885 → 0.997
