@@ -41,8 +41,15 @@ jobs:
           bash skrypty/wydanie_b.sh pobierz $R rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
+          # plan D (09.12): wagi wyboru ukierunkowanego z ostatniego treningu C i pomiaru (gałąź CELE_Z); CELE w b.conf wygrywa
+          if [ -n "$CELE_Z" ] && [ -z "$CELE" ] && git fetch -q origin "$CELE_Z"; then
+            mkdir -p cz/tc cz/pm; git archive FETCH_HEAD dane/trening_c dane/pomiar 2>/dev/null | tar x -C cz 2>/dev/null || true
+            python3 skrypty/cele_b.py cz/dane/trening_c cz/dane/pomiar > cele.txt 2> cele_why.txt || true
+            { echo "### wagi wyboru (cele_b.py)"; cat cele.txt cele_why.txt; } >> $GITHUB_STEP_SUMMARY
+          fi
+          touch cele.txt
       - uses: actions/upload-artifact@v4
-        with: { name: kolejka, path: "kolejka.jsonl\nzebrane.txt" }
+        with: { name: kolejka, path: "kolejka.jsonl\nzebrane.txt\ncele.txt" }
   b:
     needs: plan
     runs-on: ubuntu-latest
@@ -75,7 +82,7 @@ jobs:
         with: { name: kolejka }
       - name: Książki i artykuły (Biblioteka Nauki, bez zestawu oceny)
         run: |
-          set -a; . ./b.conf; set +a
+          set -a; . ./b.conf; [ -z "$CELE" ] && [ -s cele.txt ] && . ./cele.txt; set +a; echo "CELE=$CELE NADMIAR=${NADMIAR:-1}"
           ZEBRANE=zebrane.txt KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: set -a; . ./b.conf; set +a; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN   # set -a: ROZKLADOWKI/MARGINESY dla skan_b.py
