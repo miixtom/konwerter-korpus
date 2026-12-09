@@ -1,0 +1,147 @@
+{
+ "zalozenia": {
+  "Z1_cale_dokumenty": {
+   "ok": false,
+   "niekompletne": [
+    "T100b07_pl 0/230",
+    "T100b08_pl 0/219"
+   ],
+   "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi)"
+  },
+  "Z2_rozlacznosc_z_ocena": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "Z3_plan_wyboru": {
+   "ok": false,
+   "ksiazki": "8/8",
+   "artykuly": "0/30",
+   "remedium": "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"
+  },
+  "Z4_etykiety": {
+   "ok": false,
+   "do_przegladu": [
+    {
+     "id": "T100b02_pl",
+     "brak_proc": 19.2,
+     "przyczyny": {
+      "inne": 1649,
+      "bez_wzorca": 10
+     }
+    },
+    {
+     "id": "T100b05_pl",
+     "brak_proc": 37.9,
+     "przyczyny": {
+      "bez_wzorca": 13,
+      "inne": 3414
+     }
+    }
+   ],
+   "remedium": "sprawdzić warstwę tekstu i skalę stron dokumentu"
+  }
+ },
+ "kolejka": [
+  {
+   "oai": "oai:bibliotekanauki.pl:1963550",
+   "zrodlo": "https://bibliotekanauki.pl/books/1963550.pdf",
+   "rodzaj": "books",
+   "stron": 230,
+   "jezyk": "pl",
+   "tytul": "Edukacja w zakresie bezpieczeństwa i obronności w ujęciu procesowym",
+   "licencja": "CC BY-NC-ND: Creative Commons Uznanie autorstwa - Użycie niekomercyjne - Bez utworów zależnych 3.0 PL https://creativecommons.org/licenses/by-nc-nd/3.0/pl/legalcode CC BY-NC-ND: Creative Commons Uznan",
+   "wydawca": "uniwersytet komisji edukacji narodowej w krakowie",
+   "shard": 0
+  },
+  {
+   "oai": "oai:bibliotekanauki.pl:1788308",
+   "zrodlo": "https://bibliotekanauki.pl/books/1788308.pdf",
+   "rodzaj": "books",
+   "stron": 219,
+   "jezyk": "pl",
+   "tytul": "Azja i Afryka: religie - kultury - języki",
+   "licencja": "CC BY-SA: Creative Commons Uznanie autorstwa - Na tych samych warunkach 3.0 PL https://creativecommons.org/licenses/by-sa/3.0/pl/legalcode CC BY-SA: Creative Commons Uznanie autorstwa - Na tych samych",
+   "wydawca": "uniwersytet warszawski. wydział orientalistyczny",
+   "shard": 0
+  }
+ ],
+ "odrzucone": [],
+ "przeglad": [
+  {
+   "id": "T100b02_pl",
+   "brak_proc": 19.2,
+   "przyczyny": {
+    "inne": 1649,
+    "bez_wzorca": 10
+   }
+  },
+  {
+   "id": "T100b05_pl",
+   "brak_proc": 37.9,
+   "przyczyny": {
+    "bez_wzorca": 13,
+    "inne": 3414
+   }
+  }
+ ],
+ "dokumenty": {
+  "T100b01_pl": {
+   "oai": "oai:bibliotekanauki.pl:2091073",
+   "stron": 172,
+   "stron_ocr": 172,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b02_pl": {
+   "oai": "oai:bibliotekanauki.pl:2191881",
+   "stron": 227,
+   "stron_ocr": 227,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b03_pl": {
+   "oai": "oai:bibliotekanauki.pl:2191194",
+   "stron": 158,
+   "stron_ocr": 158,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b04_pl": {
+   "oai": "oai:bibliotekanauki.pl:2082095",
+   "stron": 183,
+   "stron_ocr": 183,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b05_pl": {
+   "oai": "oai:bibliotekanauki.pl:1623158",
+   "stron": 195,
+   "stron_ocr": 195,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b06_pl": {
+   "oai": "oai:bibliotekanauki.pl:2232501",
+   "stron": 156,
+   "stron_ocr": 156,
+   "stan": "kompletny",
+   "z_kolejki": false
+  },
+  "T100b07_pl": {
+   "oai": "oai:bibliotekanauki.pl:1963550",
+   "stron": 230,
+   "stron_ocr": 0,
+   "stan": "niekompletny",
+   "z_kolejki": false
+  },
+  "T100b08_pl": {
+   "oai": "oai:bibliotekanauki.pl:1788308",
+   "stron": 219,
+   "stron_ocr": 0,
+   "stan": "niekompletny",
+   "z_kolejki": false
+  }
+ },
+ "wynik": "ZŁAMANE: Z1, Z3, Z4"
+}
