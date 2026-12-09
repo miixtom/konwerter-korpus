@@ -22,7 +22,7 @@ for d in $B/docs/*/; do ID=$(basename $d)
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
   TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on OMP_THREAD_LIMIT=1 WORKERS=${HWORKERS:-3} KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
-echo "harness start: $(date -u +%T), rdzeni $(nproc), pamięć $(free -g | awk '/Mem/{print $2}') GB"
+echo "harness start: $(date -u +%T), rdzeni $(nproc --all) (nproc liczy OMP_THREAD_LIMIT), pamięć $(free -g | awk '/Mem/{print $2}') GB"
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
 echo "harness koniec: $(date -u +%T)"
 # diagnostyka czasu (bez treści dokumentów): kroki przebiegu z czasem i czasy OCR stron
