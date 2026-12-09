@@ -129,6 +129,9 @@ TEST_DOCS = set(test_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
 TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
 rs = np.random.RandomState(1)
+# 09.12: kopie jednego OAI w treningu ≤ KOPII (r20–r21: ta sama książka w 4–19 przebiegach rundy — 54% stron r21; bez
+# limitu 11 książek ważyłoby jak setki). Kolejne kopie to te same strony z innym zniszczeniem — 3 wystarczą jako augmentacja
+KOPII = int(os.environ.get("KOPII", "3")); kopie = collections.Counter(); poza_kopie = 0
 for gi, k in enumerate(docs):
     F = docs_f.pop(k); ya = docs_y.pop(k); pa = docs_p.pop(k)
     is_te = h15(grp(k))
@@ -141,6 +144,9 @@ for gi, k in enumerate(docs):
         # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
         if meta.get(k, {}).get("profil") is None or grp(k) in test_first: continue
         is_te = False
+    if not is_te:
+        kopie[grp(k)] += 1
+        if kopie[grp(k)] > KOPII: poza_kopie += 1; continue
     full = okno(wektor(F, pa))
     y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
     keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te)
@@ -157,6 +163,7 @@ role_used = [r for i, r in enumerate(ROLE) if (Y == i).sum() > 0]
 test_doc = {gi for gi, k in enumerate(docs) if k in TEST_DOCS}
 te = np.isin(G, list(test_doc)); tr = ~te
 n_oai = len({grp(k) for k in docs})
+print(f"kopie OAI w treningu ≤ {KOPII}: pominięto {poza_kopie} dokumentów", flush=True)
 print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
 zal = {}
@@ -168,6 +175,9 @@ zal["C2_tylko_czyste"] = {"ok": True, "odrzucone_brak_ponad_15": len(odrz_brak),
 n_dln = sum(1 for g in set(G[tr].tolist()) if docs[g].startswith("D"))
 zal["C5_doclaynet"] = {"ok": not (set(G[te].tolist()) & {g for g, k in enumerate(docs) if k.startswith("D")}), "dokumentow_w_treningu": n_dln,
     "wlaczone": DLN_T, "remedium": ""}
+# C8 (09.12): kopie jednego OAI w treningu ograniczone (widoczne: ile dokumentów odcięto) — powtórki rund to Z11 strażnika B
+zal["C8_kopie_oai"] = {"ok": True, "limit": KOPII, "pominieto_dokumentow": poza_kopie,
+    "najwiecej_kopii_przed_limitem": max(kopie.values()) if kopie else 0, "remedium": ""}
 zal["C3_bez_ksiazek_oceny"] = {"ok": not kolizje, "kolizje": kolizje, "remedium": "usunięte z treningu; sprawdzić zbior_b.py" if kolizje else ""}
 cnt_tr = {r: int((Y[tr] == ROLE.index(r)).sum()) for r in role_used}; cnt_te = {r: int((Y[te] == ROLE.index(r)).sum()) for r in role_used}
 za_malo = [r for r in role_used if cnt_tr[r] < 1000 or cnt_te[r] < 200]
