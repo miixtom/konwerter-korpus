@@ -34,11 +34,17 @@ w.write(sys.argv[2])" $d/full.pdf $d/c.pdf $N 2>/dev/null || { echo -e "$ID\tprz
     cp $d/c.pdf $O/d_cyfrowy/$ID/$ID.pdf
     WZ_FIGURY=1 python3 $S/wzorzec.py $d/c.pdf $d/wz.json > /dev/null 2>&1 || echo -e "$ID\twzorzec" >> $O/braki.tsv
     timeout 600 python3 -c "
-import sys, pdfplumber
-n = 0
+import sys, json, pdfplumber
+n = 0; tabs = []   # 09.12: też zawartość tabel (wiersze komórek) — wzorzec miary TEDS (OmniDocBench)
 with pdfplumber.open(sys.argv[1]) as pdf:
-    for pg in pdf.pages: n += sum(1 for t in pg.find_tables() if len(t.rows) >= 2 and len(t.rows[0].cells) >= 2)
-print(n)" $d/c.pdf > $d/tabele.txt 2>/dev/null || rm -f $d/tabele.txt
+    for pg in pdf.pages:
+        for t in pg.find_tables():
+            if len(t.rows) >= 2 and len(t.rows[0].cells) >= 2:
+                n += 1
+                try: tabs.append(t.extract())
+                except Exception: tabs.append(None)
+json.dump(tabs, open(sys.argv[2], 'w'), ensure_ascii=False)
+print(n)" $d/c.pdf $d/tabele.json > $d/tabele.txt 2>/dev/null || rm -f $d/tabele.txt $d/tabele.json
     # ilustracje wzorca: obrazy ≥ 3% strony (bez powtórzeń na stronie; grafika wektorowa poza miarą — p2: strony_grafika
     # wzorca liczy każdą kreskę, tysiące „ilustracji”)
     timeout 600 python3 -c "

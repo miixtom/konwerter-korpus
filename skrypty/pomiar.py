@@ -10,7 +10,11 @@ dokumenty na wolnych licencjach). Miary (0–1, wyżej = lepiej, poza czasem):
   nag_r / nag_p — nagłówki wzorca odnalezione wśród nagłówków EPUB (h1–h3) / nagłówki EPUB będące nagłówkami wzorca,
   il_ref / il_wyn — ilustracje (grafiki stron wzorca) / obrazy w EPUB bez okładki; tab_ref / tab_wyn — tabele (pdfplumber) / <table>,
   slownik — udział słów wyniku (≥ 3 litery) w słowniku form polskich (tylko dokumenty po polsku),
-  conf — średnia pewność OCR stron skanu, s_str — sekundy na stronę, stron_wyn — strony skanu przetworzone."""
+  conf — średnia pewność OCR stron skanu, s_str — sekundy na stronę, stron_wyn — strony skanu przetworzone,
+  ned — kolejność czytania: 1 − znormalizowana odległość edycyjna ciągów słów wyniku i wzorca (OmniDocBench; F1 worka
+    słów nie widzi przestawień kolumn/akapitów; przypisy przeniesione na koniec rozdziału też obniżają — porównanie wersji),
+  teds / teds_s — tabele: średnio po tabelach wzorca (pdfplumber) najlepsze dopasowanie <table> z EPUB wg TEDS (z treścią /
+    sama struktura; PubTabNet/OmniDocBench, pakiet table-recognition-metric); tabela nieodnaleziona = 0."""
 import sys, os, re, json, zipfile, html
 from collections import Counter
 
@@ -50,6 +54,44 @@ def cid_fix(t):
         t = t.replace(f"(cid:{code})", _cidmap[code])
     return t
 
+def ned(a, b, cap=20000):
+  """1 − odległość edycyjna ciągów słów / dłuższy (rapidfuzz, ciągi dowolnych symboli); długie dokumenty — początek"""
+  from rapidfuzz.distance import Levenshtein
+  a, b = a[:cap], b[:cap]
+  return round(1 - Levenshtein.distance(a, b) / max(1, len(a), len(b)), 4) if (a or b) else None
+
+
+def _tab_html(rows):
+  e = lambda c: html.escape(re.sub(r"\s+", " ", c or "").strip())
+  return "<html><body><table>" + "".join("<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in rows) + "</table></body></html>"
+
+
+def teds(ref_tabs, pred_html, max_cells=600):
+  """średnio po tabelach wzorca: najlepsze TEDS wśród tabel wyniku (każda użyta raz); brak = 0"""
+  if not ref_tabs: return None, None
+  try:
+      from table_recognition_metric import TEDS
+  except ImportError:
+      return None, None
+  T, TS = TEDS(), TEDS(structure_only=True)
+  preds = [f"<html><body>{h}</body></html>" for h in pred_html if h.count("<td") + h.count("<th") <= max_cells]
+  used, sc, scs = set(), [], []
+  for r in ref_tabs:
+      if sum(len(x) for x in r) > max_cells: continue
+      g = _tab_html(r); best, bi, bs = 0.0, None, 0.0
+      for i, p in enumerate(preds):
+          if i in used: continue
+          try: v = T(p, g)
+          except Exception: continue
+          if v > best: best, bi = v, i
+      if bi is not None:
+          used.add(bi)
+          try: bs = TS(preds[bi], g)
+          except Exception: bs = 0.0
+      sc.append(best); scs.append(bs)
+  return (round(sum(sc) / len(sc), 4), round(sum(scs) / len(scs), 4)) if sc else (None, None)
+
+
 def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
   _cidmap.clear()
   NPLAN = int(NPLAN)
@@ -59,13 +101,13 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
   o["s_str"] = round(st["s"] / max(1, NPLAN), 2) if st.get("s") else None
 
   # --- wynik: EPUB (kolejność spine; okładka i nawigacja pominięte)
-  nag, words, tabs, imgs = [], [], 0, 0
+  nag, words, tabs, imgs, thtml = [], [], 0, 0, []
   ep = f"{R}/wynik.epub"
   if os.path.exists(ep):
       z = zipfile.ZipFile(ep)
       for n in sorted(x for x in z.namelist() if x.endswith(".xhtml") and "/text/" in x):
           s = z.read(n).decode("utf-8", "replace")
-          tabs += s.count("<table"); imgs += len(re.findall(r"<img\b", s))
+          tabs += s.count("<table"); imgs += len(re.findall(r"<img\b", s)); thtml += re.findall(r"<table\b.*?</table>", s, re.S)
           for h in re.findall(r"<h[1-3][^>]*>(.*?)</h[1-3]>", s, re.S):
               t = html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
               if t and t.lower() != "spis treści": nag.append(t)
@@ -112,6 +154,10 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
       o["il_ref"] = int(open(ir).read().strip() or 0) if os.path.exists(ir) else None
       tr = os.path.join(os.path.dirname(WZ), "tabele.txt")
       if os.path.exists(tr): o["tab_ref"] = int(open(tr).read().strip() or 0)
+      o["ned"] = ned(words, ref)
+      tj = os.path.join(os.path.dirname(WZ), "tabele.json")
+      if os.path.exists(tj):
+          o["teds"], o["teds_s"] = teds([t for t in json.load(open(tj)) if t], thtml)
 
   # --- słownik (polski): niezależny od samooceny OCR
   o["jezyk"] = JZ

@@ -34,7 +34,7 @@ wyn = list(W.values())
 braki = {i: b for i, b in braki.items() if not any(k[0] == i and r.get("rc") != "brak" for k, r in W.items())}
 # miara główna trybu: z prawdą (cyfrowy, skan) — zgodność tekstu; prawdziwy skan — słownik (po polsku), inaczej pewność OCR
 GL = {"cyfrowy": "tekst_f1", "skan": "tekst_f1", "skan_rz": "slownik"}
-MIARY = ["tekst_f1", "tekst_p", "tekst_r", "nag_r", "nag_p", "slownik", "conf", "s_str"]
+MIARY = ["tekst_f1", "tekst_p", "tekst_r", "nag_r", "nag_p", "slownik", "conf", "s_str", "ned", "teds", "teds_s"]
 R = {"przebieg": PR, "wersje": WER, "data": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"), "zalozenia": {}}
 bad, lista = [], []
 
@@ -132,6 +132,24 @@ if STARA:
 R["zalozenia"]["M8_naglowki"] = {"ok": not m8, "kategorie": m8, "dokumenty": sum(1 for x in lista if x["rodzaj"] == "M8 nagłówki"), "poprawy": m8p[:30],
     "remedium": "lista do naprawy (M8): porównaj nagłówki obu wersji na dokumencie (harness, spis.tsv/EPUB) — łączenie/dzielenie tytułów, progi stopnia pisma" if m8 else ""}
 if m8: bad.append("M8")
+# M9 kolejność czytania i tabele (09.12, miary OmniDocBench: ned, teds): jak M8 — kategoria −2 pkt → naruszone
+m9, m9p = [], []
+if STARA:
+    for (v, k, t), rs in grp.items():
+        if v != NOWA: continue
+        for m in ("ned", "teds"):
+            par = [(W.get((x["id"], t, STARA)), x) for x in rs]
+            par = [(a, b) for a, b in par if a and a.get("rc") == 0 and a.get(m) is not None and b.get(m) is not None]
+            if not par: continue
+            d = statistics.mean(b[m] - a[m] for a, b in par)
+            if d < -0.02: m9.append(f"{k}/{t}: {m} {d * 100:+.1f} pkt ({len(par)} dok.)")
+            for a, b in par:
+                dd = b[m] - a[m]
+                if dd <= -0.1: lista.append({"rodzaj": "M9 " + m, "wersja": NOWA, "dok": b["id"], "kategoria": k, "tryb": t, "co": f"{m} {a[m]:.3f} → {b[m]:.3f}"})
+                elif dd >= 0.1: m9p.append(f"{b['id']} {k}/{t}: {m} {a[m]:.3f} → {b[m]:.3f}")
+R["zalozenia"]["M9_kolejnosc_tabele"] = {"ok": not m9, "kategorie": m9, "poprawy": m9p[:30],
+    "remedium": "lista do naprawy (M9): ned — kolejność kolumn/akapitów/przypisów w EPUB; teds — wykrycie i komórki tabel (harness, ten dokument)" if m9 else ""}
+if m9: bad.append("M9")
 # M5
 kz = defaultdict(set)
 for r in wyn:
@@ -161,10 +179,11 @@ md = [f"## Pomiar skuteczności — przebieg {PR}, wersje {' → '.join(WER)} ({
       "| założenie | ok | szczegóły |", "|---|---|---|"]
 for k, v in R["zalozenia"].items():
     md.append(f"| {k} | {'✅' if v['ok'] else '❌'} | {json.dumps({a: b for a, b in v.items() if a != 'ok' and b}, ensure_ascii=False)[:400]} |")
-md += ["", "| kategoria | tryb | wersja | dok. | tekst F1 | nagłówki R/P | słownik | conf | s/str | tabele wyn/ref | ilustracje wyn/ref |",
-       "|---|---|---|---|---|---|---|---|---|---|---|"]
+md += ["", "| kategoria | tryb | wersja | dok. | tekst F1 | kolejność NED | nagłówki R/P | tabele TEDS (struktura) | słownik | conf | s/str | tabele wyn/ref | ilustracje wyn/ref |",
+       "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 for x in sorted(trend, key=lambda x: (x["kategoria"], x["tryb"], x["wersja"])):
-    md.append(f"| {x['kategoria']} | {x['tryb']} | {x['wersja']} | {x['dok']} | {f1(x['tekst_f1'])} | {f1(x['nag_r'])}/{f1(x['nag_p'])} | "
+    md.append(f"| {x['kategoria']} | {x['tryb']} | {x['wersja']} | {x['dok']} | {f1(x['tekst_f1'])} | {f1(x.get('ned'))} | {f1(x['nag_r'])}/{f1(x['nag_p'])} | "
+              f"{f1(x.get('teds'))} ({f1(x.get('teds_s'))}) | "
               f"{f1(x['slownik'])} | {f1(x['conf'])} | {x['s_str'] or '–'} | {x['tab_wyn/ref']} | {x['il_wyn/ref']} |")
 L = [f"# Lista do naprawy — pomiar przebieg {PR} (wersja {NOWA}{' vs ' + STARA if STARA else ''}, {R['data']} UTC)", "",
      f"Naruszone: {', '.join(bad) or 'brak'}. Pozycji: {len(lista)}.", "", "| rodzaj | dokument | kategoria | tryb | co |", "|---|---|---|---|---|"]
