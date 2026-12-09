@@ -85,7 +85,7 @@ jobs:
         run: |
           set -a; . ./b.conf; [ -z "$CELE" ] && [ -s cele.txt ] && . ./cele.txt; set +a; echo "CELE=$CELE NADMIAR=${NADMIAR:-1}"
           # DocLayNet (plan D, b.conf DLN = stron na przebieg): ręczne ramki ról; strony liczą się do budżetu przebiegu
-          if [ "${DLN:-0}" -gt 0 ]; then BUDZET=$((BUDZET - DLN)); python3 skrypty/dln_b.py pobierz b $SH $DLN 2>&1 | tail -5 || echo "DocLayNet: BŁĄD (Z8 wykaże)"; fi
+          if [ "${DLN:-0}" -gt 0 ]; then BUDZET=$((BUDZET - DLN)); ZEBRANE=zebrane.txt python3 skrypty/dln_b.py pobierz b $SH $DLN 2>&1 | tail -5 || echo "DocLayNet: BŁĄD (Z8 wykaże)"; fi
           ZEBRANE=zebrane.txt KOLEJKA=kolejka.jsonl OUT=b SHARD=$SH CZAS=50 python3 skrypty/zbior_b.py 2>&1 | grep -v REKORD | tail -40; ls b/docs | wc -l
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: set -a; . ./b.conf; set +a; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN   # set -a: ROZKLADOWKI/MARGINESY dla skan_b.py

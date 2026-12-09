@@ -32,7 +32,19 @@ def pobierz(B, shard, stron):
     # pliki train są ułożone po kategorii dokumentu (r20: przebiegi 0–6 same ustawy, 7–17 instrukcje) — stała losowa
     # permutacja plików: każda runda ma przekrój kategorii; 72 pliki = ~3,6 rundy po 20 przebiegów bez powtórki
     perm = list(range(72)); __import__("random").Random(72).shuffle(perm)
-    nr = perm[(runda * nsh + shard) % 72]
+    # 09.12 (r21 Z5: 6/20 przebiegów powtórzyło dokumenty r20 — permutacja trafiała w pliki już pobrane, a dokumenty
+    # brane od początku pliku): najpierw pliki jeszcze nieużyte (wg zebrane.txt: dln:train-NNNNN:hash:c0), w kolejności
+    # permutacji od miejsca rundy; dokumenty już zebrane (hash nazwy, w dowolnym pliku) pomijane
+    seen_f, seen_h = set(), set()
+    zf = os.environ.get("ZEBRANE", "zebrane.txt")
+    if os.path.exists(zf):
+        for l in open(zf):
+            c = l.strip().split(":")
+            if len(c) >= 3 and c[0] == "dln": seen_f.add(int(c[1].split("-")[1])); seen_h.add(c[2])
+    st = (runda * nsh) % 72; rot = perm[st:] + perm[:st]
+    order = [f for f in rot if f not in seen_f] + [f for f in rot if f in seen_f]
+    nr = order[shard % 72]
+    print(f"DocLayNet: zebrane wcześniej {len(seen_h)} dokumentów z {len(seen_f)} plików; plik train-{nr:05d}" + (" (już użyty)" if nr in seen_f else ""))
     src = f"/tmp/dln_{nr}.parquet"
     if not os.path.exists(src):
         subprocess.run(["curl", "-sSL", "--retry", "4", "--retry-delay", "20", "-o", src, HF.format(nr)], check=True)
@@ -43,7 +55,9 @@ def pobierz(B, shard, stron):
             if not any(c.get("text", "").strip() for cl in (r["pdf_cells"] or []) for c in cl): continue
             r.pop("pdf_cells"); md = r["metadata"]; docs[md["original_filename"]].append(r)
     made = 0; info = []
+    pomin = 0
     for fn, rows in docs.items():
+        if hashlib.sha1(fn.encode()).hexdigest()[:6] in seen_h: pomin += 1; continue
         rows.sort(key=lambda r: r["metadata"]["page_no"])
         for c0 in range(0, len(rows), MAXS):
             part = rows[c0:c0 + MAXS]
@@ -69,7 +83,7 @@ def pobierz(B, shard, stron):
             used += len(ok); made += 1; info.append((ID, md["doc_category"], len(ok)))
         if used >= stron: break
     os.remove(src)
-    print(f"DocLayNet: plik train-{nr:05d}, dokumentów {made}, stron {used}/{stron}:", Counter(c for _, c, _ in info))
+    print(f"DocLayNet: plik train-{nr:05d}, dokumentów {made} (pominięte zebrane wcześniej: {pomin}), stron {used}/{stron}:", Counter(c for _, c, _ in info))
 
 
 PAGENUM = re.compile(r"^[\[\(\-–—\s]*(\d{1,4}|[ivxlcdm]{1,6})[\]\)\-–—\s]*$", re.I)
