@@ -40,6 +40,8 @@ jobs:
           echo "### Z6 ✅ wydanie: $N plików, miejsce na $((3 * W)) nowych" >> $GITHUB_STEP_SUMMARY
           bash skrypty/wydanie_b.sh pobierz $R rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
+          # 09.12: pełna runda budowana od nowa — jej wcześniejsze pliki (anulowany start r22) nie tworzą kolejki ani „zebranych”
+          [ -z "$SHARDS" ] && { echo "pomijam pliki bieżącej rundy: $(ls rap | grep -c "^b_r${RUNDA}_")"; rm -f rap/b_r${RUNDA}_*; }
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
           # plan D (09.12): wagi wyboru ukierunkowanego z ostatniego treningu C i pomiaru (gałąź CELE_Z); CELE w b.conf wygrywa
           if [ -n "$CELE_Z" ] && [ -z "$CELE" ] && git fetch -q origin "$CELE_Z"; then
