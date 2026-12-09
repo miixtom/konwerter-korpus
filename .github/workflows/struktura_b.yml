@@ -90,7 +90,7 @@ jobs:
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: set -a; . ./b.conf; set +a; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN   # set -a: ROZKLADOWKI/MARGINESY dla skan_b.py
       - name: Wynik do wydania struktura-b
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           set -a; . ./b.conf; set +a; R=${{ github.repository }}
           gh release view struktura-b -R $R >/dev/null 2>&1 || gh release create struktura-b -R $R -t "Struktura B: dane ról wierszy" -n "Cechy wierszy OCR + rola (bez tekstu). Etap B planu struktury KonwerterPDF." || true
@@ -101,11 +101,11 @@ jobs:
           OK=0; for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && { OK=1; break; }; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
           [ $OK = 1 ] || { echo "### WYSYŁKA ❌ $F — plików w wydaniu: $(bash skrypty/wydanie_b.sh licz $R) (limit 1000) — remedium: wydanie_b.sh scal, potem SHARDS z tym przebiegiem" | tee -a $GITHUB_STEP_SUMMARY; echo 1 > straznik.rc; }
       - name: Strażnik założeń (czerwono, gdy coś złamane — szczegóły i remedium w podsumowaniu)
-        if: always()
+        if: ${{ !cancelled() }}
         run: exit $(cat straznik.rc 2>/dev/null || echo 1)
   podsumowanie:
     needs: b
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
@@ -131,7 +131,7 @@ jobs:
           if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: $REM" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
           echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport" >> $GITHUB_STEP_SUMMARY
       - name: Następna runda (AUTO — rundy bez udziału sesji, ze strażnikiem)
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           set -a; . ./b.conf; set +a
           [ "${AUTO:-0}" = "1" ] || { echo "AUTO wyłączone"; exit 0; }
