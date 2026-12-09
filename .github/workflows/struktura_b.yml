@@ -68,6 +68,7 @@ jobs:
       - name: Narzędzia
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
+          echo "JOB_T0=$(date +%s)" >> $GITHUB_ENV   # etap_b.sh: harness nie dłużej niż zostało do limitu zadania (timeout-minutes)
           sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy pyarrow
           R=${{ github.repository }}
