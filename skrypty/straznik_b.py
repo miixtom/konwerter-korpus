@@ -80,7 +80,8 @@ poczatek = [o["kind"] for o in oai if o.get("start") != "losowy"]
 rem3 = ("" if z3 else ("pobieranie zaczęło od początku listy OAI (" + ", ".join(poczatek) + ") — źródło tam wyczerpane: OAI_START=losowy w b.conf; "
         "jeśli ustawione — serwer odrzucił token startingId (dziennik: START OAI) → zbiory OAI (set) albo inne źródło")
         if poczatek else "mniej dokumentów w budżecie stron albo w czasie pobierania — przyczynę podaje „odrzuty” (główny powód → "
-                         "pdf_niepobrany: serwer/CI; budzet_stron: BUDZET; limit_czasu: CZAS/OKNO; wydawca_oceny/limit_3_na_zrodlo: większe okno n_want·15)")
+                         "pdf_niepobrany: serwer/CI; budzet_stron: BUDZET; limit_czasu: CZAS/OKNO; wydawca_oceny/limit_3_na_zrodlo: większe okno n_want·15; "
+                         "mało kandydatów książek przy rozłącznym podziale (09.12: ~11 wolnych książek BN na rundę) → inne źródło książek)")
 R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykuly": f"{na}/{NAc}", "stron": f"{st_przeb}/{PL.get('budzet')}", "kolejka_stron": PL["kolejka_stron"],
     "start_oai": {o["kind"]: o.get("startingId") if o.get("start") == "losowy" else "początek" for o in oai},
     "odrzuty": PL.get("odrzuty", {}), "remedium": rem3}

@@ -74,7 +74,7 @@ def harvest(kind, want, skip_pub=frozenset()):
     # 08.12 (r18: 0 nowych dokumentów — okno ~15 min czytało zawsze początek listy, zebrany w r1–r17; `from` bezużyteczne,
     # wszystkie rekordy mają jeden datestamp): OAI_START=losowy — każdy przebieg zaczyna w innym miejscu listy przez token
     # wznowienia ze `startingId` (Biblioteka Nauki: niepodpisany JWT; nieudokumentowane → pusta odpowiedź/błąd = zwykły
-    # start i wpis START w dzienniku i w HARVEST_INFO dla strażnika Z3). Własne okno przebiegu → filtr SHARD zbędny.
+    # start i wpis START w dzienniku i w HARVEST_INFO dla strażnika Z3). Filtr SHARD (md5 % NSHARD) i tak obowiązuje (09.12).
     own = os.environ.get("OAI_START") == "losowy"
     info = {"kind": kind, "start": "poczatek", "startingId": None, "proby": 0}
     if own:
@@ -100,7 +100,9 @@ def harvest(kind, want, skip_pub=frozenset()):
             if not rec.tag.endswith("}record"): continue
             if shown < 2: log("REKORD", ET.tostring(rec, encoding="unicode")[:2500]); shown += 1
             ident = next((e.text for e in rec.iter() if e.tag.endswith("}identifier") and e.text and "oai:" in e.text), None)
-            if not ident or ident in SKIP or (not own and int(hashlib.md5(ident.encode()).hexdigest(), 16) % NSH != SHARD): continue
+            # 09.12 (r20–r21: okna losowego startu zbiegały się — rzadkie wolne książki — i 11 książek trafiło do 4–19 przebiegów
+            # rundy: 61% stron r21 to powtórki): rozłączny podział rekordów między przebiegi zawsze, także przy własnym oknie
+            if not ident or ident in SKIP or int(hashlib.md5(ident.encode()).hexdigest(), 16) % NSH != SHARD: continue
             # 09.12 (r19: 0 książek w 20/20 przebiegach — ~50% okna to wydawca zestawu oceny, okno 90 kandydatów kończyło się na
             # pominięciach): wydawca z rekordu (dc:publisher) odsiewany tutaj, okno liczy tylko dopuszczalnych
             pub = next((e.text.strip().lower() for e in rec.iter() if e.tag.endswith("}publisher") and e.text), "")

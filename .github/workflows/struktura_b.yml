@@ -121,6 +121,8 @@ jobs:
             [ $N -lt $RUNDA ] && gh release download struktura-b-arch -R $R -p "b_r${N}.dane.tar" -D dat 2>/dev/null || true
             [ -f dat/b_r${N}.dane.tar ] && { (cd dat && tar xkf b_r${N}.dane.tar 2>/dev/null; true); rm -f dat/b_r${N}.dane.tar; }; done
           python3 skrypty/rozklad_b.py rap $RUNDA dat | tee -a $GITHUB_STEP_SUMMARY || true; rm -rf dat
+          # Z11 (09.12): przebiegi rundy rozłączne (r21: 54% stron to te same książki w kilku przebiegach)
+          python3 skrypty/duble_b.py rap $RUNDA | tee -a $GITHUB_STEP_SUMMARY || true
           # Z0: każdy przebieg rundy ma raport — brak raportu to utrata po cichu; remedium: SHARDS z brakującymi w b.conf
           set -a; . ./b.conf; set +a
           S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; BRAK=""
