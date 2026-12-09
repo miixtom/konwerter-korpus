@@ -12,7 +12,7 @@ Założenia i remedia:
      bez warstwy tekstu — to rola „ilustracja”, nie brak; runda 5: 81/84 niedopasowanych wierszy próby Kolei) → inaczej stan „do_przegladu”: poza
      treningiem, wraca w kolejce do ponownego etykietowania (drugi raz > 15% → odrzucony z powodem).
 Raport: JSON + tabela w podsumowaniu przebiegu (GITHUB_STEP_SUMMARY)."""
-import sys, os, json, re, ast, glob
+import statistics, sys, os, json, re, ast, glob
 
 B, O, OUT = sys.argv[1:4]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,13 +49,15 @@ for ID, m in sorted(metas.items()):
     if st == "kompletny": continue
     if not os.path.exists(_bn) and (not os.path.exists(f"{O}/sk/docs/{ID}/{ID}.pdf") or not os.path.exists(f"{O}/wz/{ID}.json")):
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": "błąd przygotowania (wzorzec albo skan)"})
+    elif m.get("rodzaj") == "doclaynet":   # strony DocLayNet nie wracają w kolejce — następny przebieg bierze inny plik
+        R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"DocLayNet niekompletny ({L}/{N} str.) — nie ponawiamy"})
     elif m.get("proba", 1) >= 3:
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"trzeci raz niekompletny ({L}/{N} str.) — za długi na przebieg"})
     else:
         R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard", "proba") if k in m})
     niekompl.append(f"{ID} {L}/{N}")
 R["zalozenia"]["Z1_cale_dokumenty"] = {"ok": not niekompl, "niekompletne": niekompl,
-    "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi)" if niekompl else ""}
+    "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi; DocLayNet — bez ponowienia)" if niekompl else ""}
 if niekompl: bad.append("Z1")
 # Z2
 kol = sorted(m["oai"] for m in metas.values() if m["oai"] in EVAL)
@@ -109,6 +111,24 @@ z7 = aug_all == 0 or len(aug_bad) <= 0.1 * aug_all
 R["zalozenia"]["Z7_augraphy"] = {"ok": z7, "stron_augraphy": aug_all, "odrzucone": aug_bad[:10], "ile_odrzuconych": len(aug_bad),
     "remedium": "" if z7 else "potok Augraphy odrzucany — sprawdź wersję augraphy w CI (pip) i powód w <skan>.json; strony poszły z własnym zniszczeniem"}
 if not z7: bad.append("Z7")
+# Z8 (09.12, plan D) DocLayNet: zaplanowane strony pobrane (≥ 90% DLN z b.conf) i ramki klas pokrywają wiersze pdfminera
+#    (sonda 2: mediana 1,000) — dokument z pokryciem < 0,8 (inny układ współrzędnych/obrócona strona) poza danymi
+DLN = int(os.environ.get("DLN", "0") or 0)
+dl = {ID: m for ID, m in metas.items() if m.get("rodzaj") == "doclaynet"}
+if DLN or dl:
+    st8 = sum(m["stron"] for m in dl.values()); pok = {}
+    for ID in dl:
+        try: pok[ID] = json.load(open(f"{O}/wz/{ID}.json")).get("dln_pokrycie", 0)
+        except Exception: pass
+    slabe = sorted(ID for ID, v in pok.items() if v < 0.8)
+    for ID in slabe:
+        if ID in R["dokumenty"]: R["dokumenty"][ID]["stan"] = "do_przegladu"
+    z8 = st8 >= 0.9 * DLN and not slabe
+    R["zalozenia"]["Z8_doclaynet"] = {"ok": z8, "stron": f"{st8}/{DLN}", "dokumentow": len(dl),
+        "pokrycie_mediana": round(statistics.median(pok.values()), 3) if pok else None, "slabe_pokrycie": slabe,
+        "remedium": "" if z8 else ("mniej stron: dziennik kroku zbioru (DocLayNet: …) — pobieranie z huggingface.co albo plik z mniejszą liczbą stron; " if st8 < 0.9 * DLN else "")
+                    + ("dokumenty ze słabym pokryciem poza danymi — sprawdź układ współrzędnych (dln_b.py, sonda 2)" if slabe else "")}
+    if not z8: bad.append("Z8")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)
 lines = [f"### Strażnik założeń: {R['wynik']}", "", "| założenie | stan | szczegóły | remedium |", "|---|---|---|---|"]

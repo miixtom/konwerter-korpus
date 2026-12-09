@@ -53,7 +53,7 @@ def main():
     if kq and os.path.exists(kq):
         for i, ln in enumerate(open(kq)):
             q = json.loads(ln)
-            if q.get("shard") != SHARD or q["oai"] in WYKL or used + q["stron"] > BUDZET: continue
+            if q.get("shard") != SHARD or q.get("rodzaj") == "doclaynet" or q["oai"] in WYKL or used + q["stron"] > BUDZET: continue
             r = K.get(q["zrodlo"])
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
             m = dict(q); m["z_kolejki"] = True
