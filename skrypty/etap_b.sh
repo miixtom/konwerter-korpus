@@ -23,8 +23,23 @@ done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
   TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on OMP_THREAD_LIMIT=1 WORKERS=${HWORKERS:-3} KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
 echo "harness start: $(date -u +%T), rdzeni $(nproc --all) (nproc liczy OMP_THREAD_LIMIT), pamięć $(free -g | awk '/Mem/{print $2}') GB"
+T0=$SECONDS
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
 echo "harness koniec: $(date -u +%T)"
+# 09.12 (r19: ~9% dokumentów niekompletnych mimo zapasu czasu — ScanHarness w trwałej JVM (BATCH) kończył po 1 stronie z rc=0,
+# stderr wsadu idzie do /dev/null): niekompletne raz jeszcze osobnym procesem (BATCH=0, 1 wątek — błąd trafia do skan0.log)
+stron() { python3 -c "import json,os;f='$O/sk/docs/$1/$1.json';print(len(json.load(open(f))) if os.path.exists(f) else json.load(open('$B/docs/$1/meta.json'))['stron'])"; }
+RETRY=""
+for d in $B/docs/*/; do ID=$(basename $d); [ -f $O/sk/docs/$ID/$ID.pdf ] || continue
+  L=$(find $O/run/b/$ID/work/scan -maxdepth 1 -name "*.lines" 2>/dev/null | wc -l); [ "$L" -lt "$(stron $ID)" ] && RETRY="$RETRY $ID"; done
+ZOST=$(( MIN - (SECONDS - T0) / 60 - 5 ))
+if [ -n "$RETRY" ] && [ $ZOST -gt 10 ]; then
+  echo "ponowienie niekompletnych (BATCH=0, 1 wątek, $ZOST min):$RETRY"
+  BATCH=0 WORKERS=1 timeout ${ZOST}m python3 /home/claude/korpus/run_k.py b $RETRY | tail -20 || true
+  for ID in $RETRY; do L=$(find $O/run/b/$ID/work/scan -maxdepth 1 -name "*.lines" 2>/dev/null | wc -l)
+    echo "== ponowiony $ID: $L / $(stron $ID) stron; błędy skan0.log:"; grep -aiE "exception|error|memory|killed|caused by" $O/run/b/$ID/skan0.log 2>/dev/null | sort | uniq -c | head -6; done
+  echo "ponowienie koniec: $(date -u +%T)"
+fi
 # diagnostyka czasu (bez treści dokumentów): kroki przebiegu z czasem i czasy OCR stron
 for d in $O/run/b/*/; do echo "== $(basename $d)"; grep -E "^\$|^\[|[0-9]+ s\b" $d/przebieg.log 2>/dev/null | grep -v "^\$ pdftoppm" | cut -c1-140 | sed -E 's|/home/[^ ]*/||g' | tail -25
   grep -h "^\[czas\]" $d/skan*.log 2>/dev/null; grep -hoE "^p[0-9]+: [0-9]+ obszarów, conf [0-9]+, [0-9]+ ms" $d/skan*.log 2>/dev/null | head -8; done
