@@ -114,6 +114,12 @@ jobs:
           bash skrypty/wydanie_b.sh pobierz $R rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
+          # Z9 (09.12): rozkład ról rundy vs 5 poprzednich (wybór ukierunkowany i DocLayNet nie mogą po cichu przekrzywić danych)
+          set -a; . ./b.conf; set +a; mkdir -p dat
+          for N in $(seq $((RUNDA-5)) $RUNDA); do gh release download struktura-b -R $R -p "b_r${N}_s*.jsonl.gz" -D dat 2>/dev/null || true
+            [ $N -lt $RUNDA ] && gh release download struktura-b-arch -R $R -p "b_r${N}.dane.tar" -D dat 2>/dev/null || true
+            [ -f dat/b_r${N}.dane.tar ] && { (cd dat && tar xkf b_r${N}.dane.tar 2>/dev/null; true); rm -f dat/b_r${N}.dane.tar; }; done
+          python3 skrypty/rozklad_b.py rap $RUNDA dat | tee -a $GITHUB_STEP_SUMMARY || true; rm -rf dat
           # Z0: każdy przebieg rundy ma raport — brak raportu to utrata po cichu; remedium: SHARDS z brakującymi w b.conf
           set -a; . ./b.conf; set +a
           S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; BRAK=""
