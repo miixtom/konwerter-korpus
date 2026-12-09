@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [ "bez_abs", "aug", "bez_abs_dln" ]   # bez_abs_dln: + DocLayNet (r20+) tylko w treningu — przyjęcie, gdy makro-F1 testu BN nie spada
+        wariant: [ "bez_abs", "aug", "aug_kopie" ]   # aug_kopie: bez limitu kopii OAI (KOPII=999) — porównanie z limitem 3 na tych samych danych
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,11 +36,12 @@ jobs:
             bez_abs) export POCHODNE=1 BEZ_ABS=1 ;;
             aug) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ;;
             bez_abs_dln) export POCHODNE=1 BEZ_ABS=1 DLN_TRENING=1 ;;
+            aug_kopie) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KOPII=999 ;;
           esac
           export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
           set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e
           mkdir -p wyj; cp wyj.log wyj/
-          { echo "### wariant ${{ matrix.wariant }} (kod $RC)"; echo '```'; grep -E "^dokument|strażnik|C[1-7]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo "### wariant ${{ matrix.wariant }} (kod $RC)"; echo '```'; grep -E "^dokument|^kopie|strażnik|C[1-8]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $RC
       - name: Wyniki ról do repo (pętla zamknięta planu D — cele_b.py ustala wagi wyboru następnej rundy B)
         if: success()
