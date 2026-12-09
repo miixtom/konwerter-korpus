@@ -51,6 +51,7 @@ def get(url, **kw):
 
 
 HARVEST_INFO = []
+HARVEST_SKIP = {}   # rodzaj → rekordów pominiętych przy przeglądaniu (wydawca zestawu oceny)
 
 
 def make_token(prefix, starting_id):
@@ -60,7 +61,7 @@ def make_token(prefix, starting_id):
     return enc({"typ": "JWT", "alg": "none"}) + "." + enc({"metadataPrefix": prefix, "startingId": int(starting_id)}) + "."
 
 
-def harvest(kind, want):
+def harvest(kind, want, skip_pub=frozenset()):
     """OAI-PMH ListRecords → [(id, tytuł, język, licencja, [url pdf], źródło)]"""
     base = f"https://bibliotekanauki.pl/api/oai/{kind}"
     out = []; tok = None; shown = 0; pages = 0
@@ -100,6 +101,10 @@ def harvest(kind, want):
             if shown < 2: log("REKORD", ET.tostring(rec, encoding="unicode")[:2500]); shown += 1
             ident = next((e.text for e in rec.iter() if e.tag.endswith("}identifier") and e.text and "oai:" in e.text), None)
             if not ident or ident in SKIP or (not own and int(hashlib.md5(ident.encode()).hexdigest(), 16) % NSH != SHARD): continue
+            # 09.12 (r19: 0 książek w 20/20 przebiegach — ~50% okna to wydawca zestawu oceny, okno 90 kandydatów kończyło się na
+            # pominięciach): wydawca z rekordu (dc:publisher) odsiewany tutaj, okno liczy tylko dopuszczalnych
+            pub = next((e.text.strip().lower() for e in rec.iter() if e.tag.endswith("}publisher") and e.text), "")
+            if pub and pub in skip_pub: HARVEST_SKIP[kind] = HARVEST_SKIP.get(kind, 0) + 1; continue
             title = next((e.text for e in rec.iter() if e.tag.endswith("}title") and e.text), "")
             langs = [e.text.strip().lower() for e in rec.iter() if e.tag.endswith("}language") and e.text]
             lic = " ".join((e.attrib.get("uri", "") + " " + (e.text or "")) for e in rec.iter()
@@ -111,11 +116,12 @@ def harvest(kind, want):
                     if v.startswith("http") and (e.tag.endswith("}file") or ".pdf" in v.lower() or "/files/" in v or "download" in v.lower()):
                         urls.append(v)
             src = next((e.text for e in rec.iter() if (e.tag.endswith("}source") or e.tag.endswith("}citationTitle")) and e.text), "")
-            if urls: out.append(dict(id=ident, title=title.strip()[:200], lang=langs, lic=lic.strip()[:200], urls=list(dict.fromkeys(urls)), src=(src or "")[:120], kind=kind))
+            if urls: out.append(dict(id=ident, title=title.strip()[:200], lang=langs, lic=lic.strip()[:200], urls=list(dict.fromkeys(urls)), src=(src or "")[:120], kind=kind, pub=pub))
         t = root.find(".//{http://www.openarchives.org/OAI/2.0/}resumptionToken")
         tok = t.text if t is not None and t.text else None
         if not tok: break
-    log(kind, "rekordów z plikami:", len(out), "stron OAI:", pages)
+    info["pominieto_wydawca_oceny"] = HARVEST_SKIP.get(kind, 0); info["kandydatow"] = len(out)
+    log(kind, "rekordów z plikami:", len(out), "stron OAI:", pages, "| pominięte (wydawca oceny):", HARVEST_SKIP.get(kind, 0))
     return out
 
 

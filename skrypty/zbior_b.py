@@ -4,6 +4,7 @@ wierszy. Rozłączne z zestawem OCENY: pomija identyfikatory OAI z dane/ocena_bn
 (dc:publisher z GetRecord). Wybór: PDF z warstwą tekstu (≥ 60% próbnych stron z ≥ 400 znakami), książki 30–MAXK stron,
 artykuły 4–MAXA stron, ≤ 3 pozycje tego samego wydawcy/czasopisma na przebieg, kolejność deterministyczna (SHARD/NSHARD).
   OUT=b SHARD=0 NSHARD=20 NK=6 NA=20 python3 zbior_b.py  →  b/docs/<ID>/<ID>.pdf + meta.json"""
+from collections import Counter
 import os, sys, re, io, json, random, hashlib, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("CZAS", "60")
@@ -29,6 +30,9 @@ def publisher(oai, kind="books"):
     r = K.get(f"https://bibliotekanauki.pl/api/oai/{kind}", params={"verb": "GetRecord", "identifier": oai, "metadataPrefix": "oai_dc"})
     m = re.search(r"<dc:publisher[^>]*>([^<]+)</dc:publisher>", r.text) if r is not None else None
     return m.group(1).strip().lower() if m else ""
+
+
+ODRZ = {}
 
 
 def main():
@@ -66,7 +70,8 @@ def main():
     for kind, n_want, lo, hi, cap in (("articles", na_cel, 4, MAXA, min(BUDZET, used + BUDZET_A * wolne)), ("books", nk_cel, 30, MAXK, BUDZET)):
         # własne okno zbierania na rodzaj (runda 3: kolejka + artykuły zjadły wspólne okno → książek 0 w 18/20 przebiegów)
         K.T_END = time.time() + min(1800, 24 * int(os.environ.get("CZAS", "60"))) + int(os.environ.get("OKNO", "900"))
-        cands = K.harvest(kind, n_want * 15) if n_want > 0 else []
+        cands = K.harvest(kind, n_want * 15, ev_pub if kind == "books" else frozenset()) if n_want > 0 else []
+        odrz = Counter()   # 09.12: powody odrzucenia kandydatów → plan.json → strażnik Z3 (r19: 0 książek bez śladu dlaczego)
         cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
         per_src = {}; made = 0; pula_k = []
         # 09.12 wybór ukierunkowany (plan D; idea active learning/OLALA): najpierw do NADMIAR × cel kandydatów spełniających
@@ -74,24 +79,26 @@ def main():
         # do budżetu stron. NADMIAR=1 = stary wybór (kolejność losowa)
         nadmiar = float(os.environ.get("NADMIAR", "1"))
         for c in cands:
-            if len(pula_k) >= max(n_want, round(n_want * nadmiar)) or time.time() > K.T_END: break
-            if c["id"] in WYKL or c["id"] in done_ids: continue
-            pub = publisher(c["id"], kind) if kind == "books" else (c["src"] or "").lower()
-            if kind == "books" and pub and pub in ev_pub: K.log("pomijam (wydawca oceny)", pub[:40]); continue
+            if len(pula_k) >= max(n_want, round(n_want * nadmiar)): break
+            if time.time() > K.T_END: odrz["limit_czasu"] += 1; break
+            if c["id"] in WYKL or c["id"] in done_ids: odrz["wykluczony_lub_zebrany"] += 1; continue
+            pub = (c.get("pub") or publisher(c["id"], kind)) if kind == "books" else (c["src"] or "").lower()
+            if kind == "books" and pub and pub in ev_pub: odrz["wydawca_oceny"] += 1; continue
             s = pub or c["src"] or c["id"]
-            if per_src.get(s, 0) >= 3: continue
+            if per_src.get(s, 0) >= 3: odrz["limit_3_na_zrodlo"] += 1; continue
             url = next((u for u in c["urls"] if ".pdf" in u.lower()), c["urls"][0])
             r = K.get(url)
-            if r is None or not r.content.startswith(b"%PDF") or len(r.content) > 80_000_000: continue
+            if r is None or not r.content.startswith(b"%PDF"): odrz["pdf_niepobrany" if r is None else "nie_pdf"] += 1; continue
+            if len(r.content) > 80_000_000: odrz["pdf_ponad_80MB"] += 1; continue
             try:
                 d = pypdf.PdfReader(io.BytesIO(r.content)); n = len(d.pages)
-            except Exception: continue
-            if not lo <= n <= hi: continue
-            if used + n > cap: K.log("pomijam (budżet stron)", kind, n); continue   # nie zaczynać, czego nie skończymy
+            except Exception: odrz["pdf_uszkodzony"] += 1; continue
+            if not lo <= n <= hi: odrz[f"stron_poza_{lo}-{hi}"] += 1; continue
+            if used + n > cap: odrz["budzet_stron"] += 1; continue   # nie zaczynać, czego nie skończymy
             probe = sorted(random.Random(n).sample(range(n), min(10, n)))
             try: chars = [len((d.pages[i].extract_text() or "").strip()) for i in probe]
-            except Exception: continue
-            if sum(x >= 400 for x in chars) < 0.6 * len(probe): continue
+            except Exception: odrz["tekst_blad"] += 1; continue
+            if sum(x >= 400 for x in chars) < 0.6 * len(probe): odrz["bez_warstwy_tekstu"] += 1; continue
             t = " ".join((d.pages[i].extract_text() or "") for i in probe[:6]).lower()
             lang = "pl" if len(re.findall(r"[ąęłńśźżó]", t)) > 0.008 * max(1, len(t)) else "en"
             per_src[s] = per_src.get(s, 0) + 1
@@ -110,10 +117,11 @@ def main():
                                               wydawca=pub or c["src"], shard=SHARD, profil=pr, wynik_profilu=sc))
             K.log(made, ID, n, "str.", f"profil {sc}", c["title"][:60])
         if nadmiar > 1: K.log(kind, "kandydatów z profilem:", len(pula_k), "wyniki:", sorted(round(x[0], 2) for x in pula_k)[::-1][:20])
-        K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET)
+        K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET, "| kandydatów:", len(cands), "| odrzuty:", dict(odrz))
+        ODRZ[kind] = dict(odrz, kandydatow=len(cands))
         if made < n_want: K.log(f"UWAGA {kind}: {made}/{n_want} — strażnik (Z3) wykaże brak")
     # 08.12: skąd zaczęło się pobieranie (losowe miejsce listy OAI czy początek) — strażnik Z3 rozróżnia wyczerpane źródło
-    pl = json.load(open(f"{OUT}/plan.json")); pl["oai"] = K.HARVEST_INFO; json.dump(pl, open(f"{OUT}/plan.json", "w"))
+    pl = json.load(open(f"{OUT}/plan.json")); pl["oai"] = K.HARVEST_INFO; pl["odrzuty"] = ODRZ; json.dump(pl, open(f"{OUT}/plan.json", "w"))
 
 
 if __name__ == "__main__":
