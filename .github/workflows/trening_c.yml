@@ -9,7 +9,7 @@ on:
     paths: [ 'trening_c.conf' ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   c:
     runs-on: ubuntu-latest
@@ -41,6 +41,14 @@ jobs:
           mkdir -p wyj; cp wyj.log wyj/
           { echo "### wariant ${{ matrix.wariant }} (kod $RC)"; echo '```'; grep -E "^dokument|strażnik|C[1-7]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $RC
+      - name: Wyniki ról do repo (pętla zamknięta planu D — cele_b.py ustala wagi wyboru następnej rundy B)
+        if: success()
+        run: |
+          mkdir -p dane/trening_c
+          python3 -c "import json,sys;d=json.load(open('wyj/wyniki.json'));json.dump({k:d[k] for k in ('role_uzyte','miary','makro_F1','zalozenia','wynik') if k in d},open(sys.argv[1],'w'),ensure_ascii=False,indent=1)" dane/trening_c/${{ matrix.wariant }}.json
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/trening_c; git commit -qm "AUTO: trening C ${{ matrix.wariant }} — wyniki ról" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep $((15 * i)); done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
