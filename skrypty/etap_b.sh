@@ -23,6 +23,10 @@ done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
   TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on OMP_THREAD_LIMIT=1 WORKERS=${HWORKERS:-3} KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
 echo "harness start: $(date -u +%T), rdzeni $(nproc --all) (nproc liczy OMP_THREAD_LIMIT), pamięć $(free -g | awk '/Mem/{print $2}') GB"
+# 09.12 (r20: zbiór z NADMIAR/DocLayNet do ~70 min): harness + ponowienie mieszczą się w limicie zadania (340 min) z zapasem
+# 30 min na cechy, etykiety, strażnika i wysyłkę — inaczej zadanie ginie bez raportu (Z0)
+if [ -n "${JOB_T0:-}" ]; then LIM=$(( (JOB_T0 + ${JOB_MIN:-340} * 60 - $(date +%s)) / 60 - 30 ))
+  [ $LIM -lt $MIN ] && { echo "MIN $MIN → $LIM min (limit zadania)"; MIN=$LIM; }; fi
 T0=$SECONDS
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
 echo "harness koniec: $(date -u +%T)"
