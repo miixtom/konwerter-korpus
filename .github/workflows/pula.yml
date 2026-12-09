@@ -30,7 +30,7 @@ jobs:
           print('m='+json.dumps(m))" >> $GITHUB_OUTPUT
           # trening B do wykluczenia: wszystkie OAI z raportów i meta wydania struktura-b
           R=${{ github.repository }}; mkdir -p rap
-          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap || true
+          bash skrypty/wydanie_b.sh pobierz $R rap || true
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tail -3; wc -l zebrane.txt
       - uses: actions/upload-artifact@v4

@@ -27,7 +27,7 @@ jobs:
         run: |
           pip install -q lightgbm numpy
           mkdir -p dane_b
-          for i in 1 2 3; do gh release download struktura-b -R ${{ github.repository }} -p 'b_r*_s*.jsonl.gz' -p 'b_r*_s*.raport.json' -p 'b_r*_s*.meta.jsonl' -D dane_b --clobber && break; sleep 60; done
+          bash skrypty/wydanie_b.sh pobierz ${{ github.repository }} dane_b dane   # luzem i z archiwów rund (limit 1000 plików wydania)
           echo "plików: $(ls dane_b | wc -l), $(du -sh dane_b | cut -f1)" | tee -a $GITHUB_STEP_SUMMARY
       - name: Trening (${{ matrix.wariant }})
         run: |
