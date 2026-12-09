@@ -46,7 +46,11 @@ if [ -n "$RETRY" ] && [ $ZOST -gt 10 ]; then
 fi
 # 09.12: błędy stron ScanHarness (harness łapie wyjątek strony jak aplikacja; r19–r20 urywały ~15% dokumentów) — zbiorczo
 B_ST=$(cat $O/run/b/*/skan0.log 2>/dev/null | grep -ac "^BŁĄD STRONY" || true)
-if [ "${B_ST:-0}" -gt 0 ]; then echo "BŁĘDY STRON: $B_ST"; cat $O/run/b/*/skan0.log | grep -a -A6 "^BŁĄD STRONY" | grep -av "^--" | sed -E 's/p[0-9]{3}\.png/pNNN.png/; s/Index [0-9]+ out of bounds for length [0-9]+/Index … length …/' | sort | uniq -c | sort -rn | head -14; fi
+: > $O/bledy_stron.tsv   # Z10 strażnika: dokument, błędów stron, pierwszy wyjątek
+for d in $O/run/b/*/; do n=$(grep -ac "^BŁĄD STRONY" $d/skan0.log 2>/dev/null || true)
+  if [ "${n:-0}" -gt 0 ]; then printf "%s\t%s\t%s\n" "$(basename $d)" "$n" "$(grep -a -m1 "^BŁĄD STRONY" $d/skan0.log | sed -E 's/^BŁĄD STRONY [^:]*: //; s/[0-9]+/N/g' | cut -c1-120)" >> $O/bledy_stron.tsv; fi; done
+if [ "${B_ST:-0}" -gt 0 ]; then echo "BŁĘDY STRON: $B_ST (wyjątki):"; cut -f3 $O/bledy_stron.tsv | sort | uniq -c | sort -rn | head -6
+  echo "pierwszy stos (kolejność ramek):"; cat $O/run/b/*/skan0.log | grep -a -m1 -A12 "^BŁĄD STRONY" | head -13 | sed -E 's/p[0-9]{3}\.png/pNNN.png/'; fi
 # diagnostyka czasu (bez treści dokumentów): kroki przebiegu z czasem i czasy OCR stron
 for d in $O/run/b/*/; do echo "== $(basename $d)"; grep -E "^\$|^\[|[0-9]+ s\b" $d/przebieg.log 2>/dev/null | grep -v "^\$ pdftoppm" | cut -c1-140 | sed -E 's|/home/[^ ]*/||g' | tail -25
   grep -h "^\[czas\]" $d/skan*.log 2>/dev/null; grep -hoE "^p[0-9]+: [0-9]+ obszarów, conf [0-9]+, [0-9]+ ms" $d/skan*.log 2>/dev/null | head -8; done

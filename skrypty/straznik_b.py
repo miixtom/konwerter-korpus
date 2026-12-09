@@ -136,6 +136,18 @@ if DLN or dl:
                        if all(json.load(open(f"{O}/wz/{i}.json")).get("dln_wierszy", 1) == 0 for i in slabe if os.path.exists(f"{O}/wz/{i}.json"))
                        else "sprawdź układ współrzędnych (dln_b.py, sonda 2)") if slabe else "")}
     if not z8: bad.append("Z8")
+# Z10 (09.12, 1.48.2) błędy stron harnessu: wyjątek analizy strony (aplikacja czyta wtedy stronę dawnym trybem —
+#    gorszy układ, użytkownik nie widzi przyczyny). r19–r21: ArrayIndexOutOfBounds w ~15% dokumentów. Każdy błąd widoczny.
+bst = []
+if os.path.exists(f"{O}/bledy_stron.tsv"):
+    for ln in open(f"{O}/bledy_stron.tsv"):
+        c = ln.rstrip("\n").split("\t")
+        if len(c) >= 2 and c[1].isdigit(): bst.append((c[0], int(c[1]), c[2] if len(c) > 2 else ""))
+z10 = not bst
+R["zalozenia"]["Z10_bledy_stron"] = {"ok": z10, "dokumentow": len(bst), "stron": sum(n for _, n, _ in bst),
+    "wyjatki": sorted({w for _, _, w in bst})[:4], "przyklady": [i for i, _, _ in bst[:5]],
+    "remedium": "" if z10 else "stos w dzienniku kroku etapu („BŁĘDY STRON”) → poprawka w ScanLayout (granice), test w TestV148, nowa paczka narzedzia-b; dokumenty wracają w kolejce (Z1)"}
+if not z10: bad.append("Z10")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)
 lines = [f"### Strażnik założeń: {R['wynik']}", "", "| założenie | stan | szczegóły | remedium |", "|---|---|---|---|"]
