@@ -1,0 +1,29 @@
+name: Sonda źródeł danych (plan D — DocLayNet; tylko metadane)
+# Użytkownik 09.12: „Rób przez CI” — huggingface.co niedostępny z sesji; sonda zapisuje listę plików, kartę i schemat.
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ sonda.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -a; . ./sonda.conf; set +a; mkdir -p dane/sonda; O=dane/sonda/wynik.txt; : > $O
+          for ds in $HF; do
+            echo "=== $ds" >> $O
+            curl -sS "https://huggingface.co/api/datasets/$ds/tree/main?recursive=1" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for x in d[:300]: print(x.get('type'), x.get('path'), x.get('size') or '')" >> $O 2>&1 || true
+            curl -sSL "https://huggingface.co/datasets/$ds/raw/main/README.md" | head -150 >> $O 2>&1 || true
+            curl -sS "https://datasets-server.huggingface.co/info?dataset=$ds" | head -c 4000 >> $O 2>&1 || true; echo >> $O
+          done
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/sonda; git commit -qm "AUTO: sonda źródeł" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 15; done
