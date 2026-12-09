@@ -95,6 +95,8 @@ def main():
             K.log(made, ID, n, "str.", c["title"][:70])
         K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET)
         if made < n_want: K.log(f"UWAGA {kind}: {made}/{n_want} — strażnik (Z3) wykaże brak")
+    # 08.12: skąd zaczęło się pobieranie (losowe miejsce listy OAI czy początek) — strażnik Z3 rozróżnia wyczerpane źródło
+    pl = json.load(open(f"{OUT}/plan.json")); pl["oai"] = K.HARVEST_INFO; json.dump(pl, open(f"{OUT}/plan.json", "w"))
 
 
 if __name__ == "__main__":

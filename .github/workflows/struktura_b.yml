@@ -32,7 +32,13 @@ jobs:
           set -a; . ./b.conf; set +a
           echo "shards=$(python3 -c "import json,os;s=os.environ.get('SHARDS','').split();print(json.dumps([int(x) for x in s] if s else list(range($NSHARD))))")" >> $GITHUB_OUTPUT; cat b.conf
           R=${{ github.repository }}; mkdir -p rap
-          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap || true
+          # Z6 (08.12, r18: wydanie pełne — 1000 plików — wysyłka 422 w 14/20 przebiegach): pliki starych rund → archiwa
+          # po rundzie; po scaleniu musi zostać miejsce na 3 pliki każdego przebiegu, inaczej STOP przed startem
+          bash skrypty/wydanie_b.sh scal $R $RUNDA | tee -a $GITHUB_STEP_SUMMARY
+          N=$(bash skrypty/wydanie_b.sh licz $R); W=$(python3 -c "import os;s=os.environ.get('SHARDS','').split();print(len(s) if s else $NSHARD)")
+          if [ $((N + 3 * W)) -gt 1000 ]; then echo "### Z6 ❌ wydanie struktura-b: $N plików + $((3 * W)) nowych > 1000 (limit GitHub) — remedium: scal rundy (wydanie_b.sh scal) albo nowe wydanie" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
+          echo "### Z6 ✅ wydanie: $N plików, miejsce na $((3 * W)) nowych" >> $GITHUB_STEP_SUMMARY
+          bash skrypty/wydanie_b.sh pobierz $R rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true   # korekty raportów mają pierwszeństwo
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
@@ -56,7 +62,7 @@ jobs:
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
-          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy
           R=${{ github.repository }}
           id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
           gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
@@ -82,7 +88,8 @@ jobs:
           ZEBRANE=zebrane.txt python3 skrypty/straznik_b.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
           for m in b/docs/*/meta.json; do [ -f "$m" ] && { cat $m; echo; }; done > $P.meta.jsonl   # pusty przebieg (bez kolejki) też oddaje raport
           F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
-          for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && break; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
+          OK=0; for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && { OK=1; break; }; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
+          [ $OK = 1 ] || { echo "### WYSYŁKA ❌ $F — plików w wydaniu: $(bash skrypty/wydanie_b.sh licz $R) (limit 1000) — remedium: wydanie_b.sh scal, potem SHARDS z tym przebiegiem" | tee -a $GITHUB_STEP_SUMMARY; echo 1 > straznik.rc; }
       - name: Strażnik założeń (czerwono, gdy coś złamane — szczegóły i remedium w podsumowaniu)
         if: always()
         run: exit $(cat straznik.rc 2>/dev/null || echo 1)
@@ -95,14 +102,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           R=${{ github.repository }}; mkdir -p rap
-          gh release download struktura-b -R $R -p '*.raport.json' -p '*.meta.jsonl' -D rap
+          bash skrypty/wydanie_b.sh pobierz $R rap
           cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
           python3 skrypty/kolejka_b.py rap kolejka.jsonl | tee -a $GITHUB_STEP_SUMMARY
           # Z0: każdy przebieg rundy ma raport — brak raportu to utrata po cichu; remedium: SHARDS z brakującymi w b.conf
           set -a; . ./b.conf; set +a
           S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; BRAK=""
           for s in $S; do [ -f rap/b_r${RUNDA}_s$s.raport.json ] || BRAK="$BRAK $s"; done
-          if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: w b.conf SHARDS=\"$BRAK\" i ponowny push" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
+          NW=$(bash skrypty/wydanie_b.sh licz $R); REM="w b.conf SHARDS=\"$BRAK\" i ponowny push"; [ "$NW" -ge 990 ] && REM="wydanie pełne ($NW plików, limit 1000) — najpierw wydanie_b.sh scal, potem $REM"
+          if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: $REM" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
           echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport" >> $GITHUB_STEP_SUMMARY
       - name: Następna runda (AUTO — rundy bez udziału sesji, ze strażnikiem)
         if: always()

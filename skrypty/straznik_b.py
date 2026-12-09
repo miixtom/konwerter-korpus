@@ -69,8 +69,14 @@ na = sum(1 for m in metas.values() if m["rodzaj"] == "articles" and not m.get("z
 PL = json.load(open(f"{B}/plan.json")) if os.path.exists(f"{B}/plan.json") else {"nk_cel": NK, "na_cel": NA, "kolejka_stron": 0}
 NKc, NAc = PL["nk_cel"], PL["na_cel"]
 z3 = nk >= NKc and na >= NAc
+# 08.12 (r18): źródło czytane od początku listy = wyczerpane (same zebrane) — inne remedium niż limit czasu/budżetu
+oai = PL.get("oai", [])
+poczatek = [o["kind"] for o in oai if o.get("start") != "losowy"]
+rem3 = ("" if z3 else ("pobieranie zaczęło od początku listy OAI (" + ", ".join(poczatek) + ") — źródło tam wyczerpane: OAI_START=losowy w b.conf; "
+        "jeśli ustawione — serwer odrzucił token startingId (dziennik: START OAI) → zbiory OAI (set) albo inne źródło")
+        if poczatek else "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD")
 R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykuly": f"{na}/{NAc}", "kolejka_stron": PL["kolejka_stron"],
-    "remedium": "" if z3 else "mniej dokumentów w budżecie stron albo w czasie pobierania — kolejna runda / większy NSHARD"}
+    "start_oai": {o["kind"]: o.get("startingId") if o.get("start") == "losowy" else "początek" for o in oai}, "remedium": rem3}
 if not z3: bad.append("Z3")
 # Z4
 for ID, (n, br, b) in et.items():
@@ -90,6 +96,19 @@ R["zalozenia"]["Z5_nowe_dokumenty"] = {"ok": ZEB is not None and not pow_, "powt
     "remedium": ("brak zebrane.txt — plan musi go przekazać (kolejka_b.py)" if ZEB is None else
                  "powtórki z poprzednich rund — trening łączy je po OAI (jedno wystąpienie w teście); sprawdzić ZEBRANE w zbior_b.py") if (ZEB is None or pow_) else ""}
 if ZEB is None or pow_: bad.append("Z5")
+# Z7 (09.12) zniszczenia Augraphy wykonane: udział stron, na których potok odrzucono (błąd/zmiana rozmiaru) ≤ 10%
+aug_all, aug_bad = 0, []
+for f in glob.glob(f"{O}/sk/docs/*/*.json"):
+    try: sm = json.load(open(f))
+    except Exception: continue
+    for pg, pp in sm.items():
+        if "augraphy" in pp:
+            aug_all += 1
+            if isinstance(pp["augraphy"], str): aug_bad.append(f"{os.path.basename(f)[:-5]}:{pg} {pp['augraphy']}")
+z7 = aug_all == 0 or len(aug_bad) <= 0.1 * aug_all
+R["zalozenia"]["Z7_augraphy"] = {"ok": z7, "stron_augraphy": aug_all, "odrzucone": aug_bad[:10], "ile_odrzuconych": len(aug_bad),
+    "remedium": "" if z7 else "potok Augraphy odrzucany — sprawdź wersję augraphy w CI (pip) i powód w <skan>.json; strony poszły z własnym zniszczeniem"}
+if not z7: bad.append("Z7")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)
 lines = [f"### Strażnik założeń: {R['wynik']}", "", "| założenie | stan | szczegóły | remedium |", "|---|---|---|---|"]
