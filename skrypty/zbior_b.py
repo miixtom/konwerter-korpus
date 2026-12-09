@@ -8,6 +8,7 @@ import os, sys, re, io, json, random, hashlib, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("CZAS", "60")
 import k5_pobierz as K
+import cechy_b
 import pypdf
 
 OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
@@ -67,9 +68,13 @@ def main():
         K.T_END = time.time() + min(1800, 24 * int(os.environ.get("CZAS", "60"))) + int(os.environ.get("OKNO", "900"))
         cands = K.harvest(kind, n_want * 15) if n_want > 0 else []
         cands.sort(key=lambda c: hashlib.md5((RUNDA + c["id"]).encode()).hexdigest())
-        per_src = {}; made = 0
+        per_src = {}; made = 0; pula_k = []
+        # 09.12 wybór ukierunkowany (plan D; idea active learning/OLALA): najpierw do NADMIAR × cel kandydatów spełniających
+        # warunki (strony, tekst, budżet pojedynczo), potem zapis wg profilu (cechy_b: role słabe w modelu — CELE w b.conf),
+        # do budżetu stron. NADMIAR=1 = stary wybór (kolejność losowa)
+        nadmiar = float(os.environ.get("NADMIAR", "1"))
         for c in cands:
-            if made >= n_want: break
+            if len(pula_k) >= max(n_want, round(n_want * nadmiar)) or time.time() > K.T_END: break
             if c["id"] in WYKL or c["id"] in done_ids: continue
             pub = publisher(c["id"], kind) if kind == "books" else (c["src"] or "").lower()
             if kind == "books" and pub and pub in ev_pub: K.log("pomijam (wydawca oceny)", pub[:40]); continue
@@ -89,10 +94,22 @@ def main():
             if sum(x >= 400 for x in chars) < 0.6 * len(probe): continue
             t = " ".join((d.pages[i].extract_text() or "") for i in probe[:6]).lower()
             lang = "pl" if len(re.findall(r"[ąęłńśźżó]", t)) > 0.008 * max(1, len(t)) else "en"
-            per_src[s] = per_src.get(s, 0) + 1; made += 1
+            per_src[s] = per_src.get(s, 0) + 1
+            pr = None
+            if nadmiar > 1:
+                try: pr = cechy_b.profil(r.content)
+                except Exception: pr = None
+            pula_k.append((cechy_b.wynik(pr) if pr else 0.0, len(pula_k), c, r.content, n, lang, url, pub, pr))
+        # zapis: najwyższy wynik profilu najpierw (przy NADMIAR=1 kolejność pobrania), do celu i budżetu stron
+        for sc, _, c, content, n, lang, url, pub, pr in sorted(pula_k, key=lambda x: (-x[0], x[1])):
+            if made >= n_want: break
+            if used + n > cap: continue
+            made += 1
             ID = f"T{RUNDA}{SHARD:02d}{kind[0]}{made:02d}_{lang}"
-            save(kind, r.content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url, wydawca=pub or c["src"], shard=SHARD))
-            K.log(made, ID, n, "str.", c["title"][:70])
+            save(kind, content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url,
+                                              wydawca=pub or c["src"], shard=SHARD, profil=pr, wynik_profilu=sc))
+            K.log(made, ID, n, "str.", f"profil {sc}", c["title"][:60])
+        if nadmiar > 1: K.log(kind, "kandydatów z profilem:", len(pula_k), "wyniki:", sorted(round(x[0], 2) for x in pula_k)[::-1][:20])
         K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET)
         if made < n_want: K.log(f"UWAGA {kind}: {made}/{n_want} — strażnik (Z3) wykaże brak")
     # 08.12: skąd zaczęło się pobieranie (losowe miejsce listy OAI czy początek) — strażnik Z3 rozróżnia wyczerpane źródło
