@@ -29,14 +29,19 @@ MAXS = int(os.environ.get("DLN_MAXS", "40"))
 def pobierz(B, shard, stron):
     import pyarrow.parquet as pq, pypdf
     runda = int(os.environ.get("RUNDA", "0")); nsh = int(os.environ.get("NSHARD", "20"))
-    nr = (runda * nsh + shard) % 72   # każdy przebieg rundy inny plik; 72 pliki = ~3,6 rundy po 20 przebiegów bez powtórki
+    # pliki train są ułożone po kategorii dokumentu (r20: przebiegi 0–6 same ustawy, 7–17 instrukcje) — stała losowa
+    # permutacja plików: każda runda ma przekrój kategorii; 72 pliki = ~3,6 rundy po 20 przebiegów bez powtórki
+    perm = list(range(72)); __import__("random").Random(72).shuffle(perm)
+    nr = perm[(runda * nsh + shard) % 72]
     src = f"/tmp/dln_{nr}.parquet"
     if not os.path.exists(src):
         subprocess.run(["curl", "-sSL", "--retry", "4", "--retry-delay", "20", "-o", src, HF.format(nr)], check=True)
     pf = pq.ParquetFile(src); docs = defaultdict(list); used = 0
     for rg in range(pf.num_row_groups):
-        for r in pf.read_row_group(rg, columns=["bboxes", "category_id", "metadata", "pdf"]).to_pylist():
-            md = r["metadata"]; docs[md["original_filename"]].append(r)
+        for r in pf.read_row_group(rg, columns=["bboxes", "category_id", "metadata", "pdf", "pdf_cells"]).to_pylist():
+            # strona bez komórek tekstu PDF (r20 s18: patenty — tekst jako grafika, 0 wierszy pdfminera) nie da etykiet
+            if not any(c.get("text", "").strip() for cl in (r["pdf_cells"] or []) for c in cl): continue
+            r.pop("pdf_cells"); md = r["metadata"]; docs[md["original_filename"]].append(r)
     made = 0; info = []
     for fn, rows in docs.items():
         rows.sort(key=lambda r: r["metadata"]["page_no"])
@@ -116,7 +121,7 @@ def wzorzec(d, dst, sdir):
     ptext = [WZ.norm(" ".join(l["t"] for l in p["lines"])) for p in P]
     spis = WZ.printed_toc(P, ptext)
     json.dump({"pdf": f"{d}/{ID}.pdf", "strony": len(P), "body": body, "zakladki": [], "spis": spis, "zrodlo": "doclaynet",
-               "dln_pokrycie": round(hit / max(1, tot), 4),
+               "dln_pokrycie": round(hit / max(1, tot), 4), "dln_wierszy": tot,
                "strony_wiersze": [[{k: l[k] for k in ("t", "role", "lvl", "sz", "b", "top", "bot", "x0", "x1") if k in l} for l in p["lines"]] for p in P],
                "strony_wym": [[round(p["w"], 1), round(p["h"], 1)] for p in P],
                "strony_grafika": [p.get("grafika", []) for p in P]}, open(dst, "w"), ensure_ascii=False)

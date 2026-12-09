@@ -122,7 +122,9 @@ def h15(s): return int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 15
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
 for k in docs:
-    if h15(grp(k)) and not k.startswith("D"): test_first.setdefault(grp(k), k)   # DocLayNet nigdy w teście
+    # DocLayNet i dokumenty wyboru ukierunkowanego (meta „profil”, od r20 — Z9: nag3 ×4) nigdy w teście: test zostaje typowy
+    # i porównywalny z wcześniejszymi modelami; w treningu są
+    if h15(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
 TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
@@ -135,7 +137,10 @@ for gi, k in enumerate(docs):
     if k.startswith("D"):
         if not DLN_T: continue
         is_te = False
-    if is_te and k not in TEST_DOCS: continue
+    if is_te and k not in TEST_DOCS:
+        # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
+        if meta.get(k, {}).get("profil") is None or grp(k) in test_first: continue
+        is_te = False
     full = okno(wektor(F, pa))
     y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
     keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te)

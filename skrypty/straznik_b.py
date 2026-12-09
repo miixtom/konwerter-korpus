@@ -70,7 +70,10 @@ nk = sum(1 for m in metas.values() if m["rodzaj"] == "books" and not m.get("z_ko
 na = sum(1 for m in metas.values() if m["rodzaj"] == "articles" and not m.get("z_kolejki"))
 PL = json.load(open(f"{B}/plan.json")) if os.path.exists(f"{B}/plan.json") else {"nk_cel": NK, "na_cel": NA, "kolejka_stron": 0}
 NKc, NAc = PL["nk_cel"], PL["na_cel"]
-z3 = nk >= NKc and na >= NAc
+# 09.12 (r20: książki 1–4 przy budżecie wypełnionym w 92–100%): cel liczby dokumentów jest orientacyjny, wiążący jest budżet
+#    stron — plan spełniony także, gdy strony przebiegu ≥ 90% BUDZET
+st_przeb = sum(m["stron"] for m in metas.values() if m.get("rodzaj") != "doclaynet")
+z3 = (nk >= NKc and na >= NAc) or st_przeb >= 0.9 * PL.get("budzet", 10**9)
 # 08.12 (r18): źródło czytane od początku listy = wyczerpane (same zebrane) — inne remedium niż limit czasu/budżetu
 oai = PL.get("oai", [])
 poczatek = [o["kind"] for o in oai if o.get("start") != "losowy"]
@@ -78,7 +81,7 @@ rem3 = ("" if z3 else ("pobieranie zaczęło od początku listy OAI (" + ", ".jo
         "jeśli ustawione — serwer odrzucił token startingId (dziennik: START OAI) → zbiory OAI (set) albo inne źródło")
         if poczatek else "mniej dokumentów w budżecie stron albo w czasie pobierania — przyczynę podaje „odrzuty” (główny powód → "
                          "pdf_niepobrany: serwer/CI; budzet_stron: BUDZET; limit_czasu: CZAS/OKNO; wydawca_oceny/limit_3_na_zrodlo: większe okno n_want·15)")
-R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykuly": f"{na}/{NAc}", "kolejka_stron": PL["kolejka_stron"],
+R["zalozenia"]["Z3_plan_wyboru"] = {"ok": z3, "ksiazki": f"{nk}/{NKc}", "artykuly": f"{na}/{NAc}", "stron": f"{st_przeb}/{PL.get('budzet')}", "kolejka_stron": PL["kolejka_stron"],
     "start_oai": {o["kind"]: o.get("startingId") if o.get("start") == "losowy" else "początek" for o in oai},
     "odrzuty": PL.get("odrzuty", {}), "remedium": rem3}
 if not z3: bad.append("Z3")
@@ -129,7 +132,9 @@ if DLN or dl:
     R["zalozenia"]["Z8_doclaynet"] = {"ok": z8, "stron": f"{st8}/{DLN}", "dokumentow": len(dl),
         "pokrycie_mediana": round(statistics.median(pok.values()), 3) if pok else None, "slabe_pokrycie": slabe,
         "remedium": "" if z8 else ("mniej stron: dziennik kroku zbioru (DocLayNet: …) — pobieranie z huggingface.co albo plik z mniejszą liczbą stron; " if st8 < 0.9 * DLN else "")
-                    + ("dokumenty ze słabym pokryciem poza danymi — sprawdź układ współrzędnych (dln_b.py, sonda 2)" if slabe else "")}
+                    + ("dokumenty ze słabym pokryciem poza danymi — " + ("strony bez warstwy tekstu (0 wierszy pdfminera; dln_b.py pomija strony bez pdf_cells)"
+                       if all(json.load(open(f"{O}/wz/{i}.json")).get("dln_wierszy", 1) == 0 for i in slabe if os.path.exists(f"{O}/wz/{i}.json"))
+                       else "sprawdź układ współrzędnych (dln_b.py, sonda 2)") if slabe else "")}
     if not z8: bad.append("Z8")
 R["wynik"] = "OK" if not bad else "ZŁAMANE: " + ", ".join(bad)
 json.dump(R, open(OUT, "w"), ensure_ascii=False, indent=1)

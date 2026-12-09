@@ -44,6 +44,9 @@ if [ -n "$RETRY" ] && [ $ZOST -gt 10 ]; then
     echo "== ponowiony $ID: $L / $(stron $ID) stron; błędy skan0.log:"; grep -aiE "exception|error|memory|killed|caused by" $O/run/b/$ID/skan0.log 2>/dev/null | sort | uniq -c | head -6; done
   echo "ponowienie koniec: $(date -u +%T)"
 fi
+# 09.12: błędy stron ScanHarness (harness łapie wyjątek strony jak aplikacja; r19–r20 urywały ~15% dokumentów) — zbiorczo
+B_ST=$(cat $O/run/b/*/skan0.log 2>/dev/null | grep -ac "^BŁĄD STRONY" || true)
+if [ "${B_ST:-0}" -gt 0 ]; then echo "BŁĘDY STRON: $B_ST"; cat $O/run/b/*/skan0.log | grep -a -A6 "^BŁĄD STRONY" | grep -av "^--" | sed -E 's/p[0-9]{3}\.png/pNNN.png/; s/Index [0-9]+ out of bounds for length [0-9]+/Index … length …/' | sort | uniq -c | sort -rn | head -14; fi
 # diagnostyka czasu (bez treści dokumentów): kroki przebiegu z czasem i czasy OCR stron
 for d in $O/run/b/*/; do echo "== $(basename $d)"; grep -E "^\$|^\[|[0-9]+ s\b" $d/przebieg.log 2>/dev/null | grep -v "^\$ pdftoppm" | cut -c1-140 | sed -E 's|/home/[^ ]*/||g' | tail -25
   grep -h "^\[czas\]" $d/skan*.log 2>/dev/null; grep -hoE "^p[0-9]+: [0-9]+ obszarów, conf [0-9]+, [0-9]+ ms" $d/skan*.log 2>/dev/null | head -8; done
