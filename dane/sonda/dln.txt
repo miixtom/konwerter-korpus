@@ -1,0 +1,35 @@
+schemat: ['image', 'bboxes', 'category_id', 'segmentation', 'area', 'pdf_cells', 'metadata', 'pdf', 'modalities'] grup wierszy: 9 wierszy: 833
+
+--- przykład 1: md={"coco_height": 1025, "coco_width": 1025, "collection": "german_laws", "doc_category": "laws_and_regulations", "image_id": 3811, "num_pages": 17, "original_height": 841.88898, "original_width": 595.27502, "page_hash": "ce1caf0ca340581617805819c3f0e57e85402e4ba5eac4db6be8a52396fd890a", "page_no": 5}
+  strona pdfminer w,h: 595.3 841.9 | ramki: [('Page-header', [481, 14, 456, 27]), ('Section-header', [87, 84, 522, 19]), ('Section-header', [87, 294, 614, 19]), ('Section-header', [87, 447, 539, 19])]
+  komórki: [('Ein Service des Bundesminister', [481, 14, 456, 15], 8.0), ('sowie des Bundesamts für Justi', [546, 26, 392, 15], 8.0), ('§ 10 Risikotragfähigkeitsinfor', [87, 84, 522, 19], 10.0)]
+  wiersze: [('Ein Service des Bundesminister', 279.2, 16.4, 544.3, 24.4), ('sowie des Bundesamts für Justi', 316.9, 26.0, 544.3, 34.0), ('§ 10\xa0Risikotragfähigkeitsinfor', 50.5, 74.6, 353.9, 84.6), ('(1) Kreditinstitute haben die ', 50.5, 97.6, 558.5, 107.6)]
+  pokrycie wariantów: {'xywh_rozciag': '41/41', 'xywh_kwadrat': '39/41', 'xywh_orig': '41/41', 'xyxy_rozciag': '0/41', 'xyxy_kwadrat': '0/41', 'xyxy_orig': '0/41'}
+
+--- przykład 2: md={"coco_height": 1025, "coco_width": 1025, "collection": "german_laws", "doc_category": "laws_and_regulations", "image_id": 3812, "num_pages": 78, "original_height": 841.88898, "original_width": 595.27502, "page_hash": "ac77df7dd05820f3c2d58f957f5d41df66a15f24a4579b082ea3c51ce91db225", "page_no": 41}
+  strona pdfminer w,h: 595.3 841.9 | ramki: [('Page-header', [481, 14, 456, 27]), ('Table', [86, 77, 894, 889]), ('Page-footer', [472, 993, 114, 15])]
+  komórki: [('Ein Service des Bundesminister', [481, 14, 456, 15], 8.0), ('sowie des Bundesamts für Justi', [546, 26, 392, 15], 8.0), ('Jahresbeitrag je', [841, 78, 103, 16], 8.434000015258789), ('Bezugseinheit', [846, 91, 92, 16], 8.434000015258789)]
+  wiersze: [('Ein Service des Bundesminister', 279.2, 16.4, 544.3, 24.4), ('sowie des Bundesamts für Justi', 316.9, 26.0, 544.3, 34.0), ('Funkdienst/', 130.1, 82.4, 174.4, 90.8), ('Funkanwendung', 120.9, 92.5, 183.6, 100.9)]
+  pokrycie wariantów: {'xywh_rozciag': '146/146', 'xywh_kwadrat': '146/146', 'xywh_orig': '146/146', 'xyxy_rozciag': '110/146', 'xyxy_kwadrat': '130/146', 'xyxy_orig': '110/146'}
+
+--- przykład 3: md={"coco_height": 1025, "coco_width": 1025, "collection": "german_laws", "doc_category": "laws_and_regulations", "image_id": 3813, "num_pages": 2, "original_height": 841.88898, "original_width": 595.27502, "page_hash": "8ba84c5085b7502b8a253d5ec429690884bfbc742a41f72a9462aec9511ffa09", "page_no": 0}
+  strona pdfminer w,h: 595.3 841.9 | ramki: [('Page-header', [481, 14, 456, 27]), ('Title', [87, 84, 829, 72]), ('Section-header', [87, 278, 72, 19]), ('Section-header', [87, 331, 258, 19])]
+  komórki: [('Ein Service des Bundesminister', [481, 14, 456, 15], 8.0), ('sowie des Bundesamts für Justi', [546, 26, 392, 15], 8.0), ('Verordnung über Kreuzungsanlag', [87, 84, 645, 29], 15.0), ('Bundesfernstraßen (Bundesferns', [87, 106, 829, 29], 15.0)]
+  wiersze: [('Ein Service des Bundesminister', 279.2, 16.4, 544.3, 24.4), ('sowie des Bundesamts für Justi', 316.9, 26.0, 544.3, 34.0), ('Verordnung über Kreuzungsanlag', 50.5, 77.5, 425.2, 92.5), ('Bundesfernstraßen (Bundesferns', 50.5, 95.5, 531.8, 110.5)]
+  pokrycie wariantów: {'xywh_rozciag': '41/41', 'xywh_kwadrat': '37/41', 'xywh_orig': '41/41', 'xyxy_rozciag': '0/41', 'xyxy_kwadrat': '0/41', 'xyxy_orig': '0/41'}
+
+--- przykład 4: md={"coco_height": 1025, "coco_width": 1025, "collection": "german_laws", "doc_category": "laws_and_regulations", "image_id": 3814, "num_pages": 24, "original_height": 841.88898, "original_width": 595.27502, "page_hash": "d8518f797ab26dca556300e74a687a7c4b3472763678550116cf1b9f0327ad2f", "page_no": 1}
+  strona pdfminer w,h: 595.3 841.9 | ramki: [('Page-header', [481, 14, 456, 27]), ('List-item', [90, 74, 816, 34]), ('List-item', [90, 109, 447, 19]), ('List-item', [90, 164, 372, 19])]
+  komórki: [('Ein Service des Bundesminister', [481, 14, 456, 15], 8.0), ('sowie des Bundesamts für Justi', [546, 26, 392, 15], 8.0), ('2.', [90, 74, 11, 19], 10.0), ('berufsprofilgebende Fertigkeit', [105, 74, 655, 19], 10.0)]
+  wiersze: [('Ein Service des Bundesminister', 279.2, 16.4, 544.3, 24.4), ('sowie des Bundesamts für Justi', 316.9, 26.0, 544.3, 34.0), ('2.\xa0\xa0 berufsprofilgebende Ferti', 52.5, 66.5, 441.4, 76.5), ('Karosserieinstandhaltungstechn', 72.5, 78.5, 526.7, 88.5)]
+  pokrycie wariantów: {'xywh_rozciag': '54/54', 'xywh_kwadrat': '53/54', 'xywh_orig': '54/54', 'xyxy_rozciag': '0/54', 'xyxy_kwadrat': '0/54', 'xyxy_orig': '0/54'}
+
+stron: 300, statusy: {}
+najlepszy wariant: {'xywh_rozciag': 300}
+pokrycie wierszy ramkami: mediana 1.000, p10 1.000, < 0.8: 2
+klasy ramek: {'Text': 1416, 'List-item': 942, 'Section-header': 581, 'Page-footer': 292, 'Table': 160, 'Caption': 76, 'Picture': 73, 'Page-header': 69, 'Title': 10}
+klasy wierszy: {'Table': 15842, 'Text': 5697, 'List-item': 1941, 'Section-header': 697, 'Picture': 412, 'Page-footer': 362, 'Page-header': 126, 'Caption': 80, 'brak_ramki': 53, 'Title': 27}
+kategorie dok.: {'laws_and_regulations': 94, 'manuals': 206}
+język (znaki): {'de': 42, 'inne': 258}
+fonty w komórkach: {'z_fontem': 300}
+stron na dokument (w próbce): {1: 4, 2: 3, 3: 2, 4: 1, 5: 1, 7: 1, 8: 1, 11: 1, 20: 1, 52: 1, 177: 1} dokumentów: 17
