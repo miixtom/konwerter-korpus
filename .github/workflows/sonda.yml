@@ -1,4 +1,4 @@
-name: Sonda źródeł danych (plan D — DocLayNet; tylko metadane)
+name: Sonda źródeł danych (plan D — DocLayNet)
 # Użytkownik 09.12: „Rób przez CI” — huggingface.co niedostępny z sesji; sonda zapisuje listę plików, kartę i schemat.
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           set -a; . ./sonda.conf; set +a; mkdir -p dane/sonda; O=dane/sonda/wynik.txt; : > $O
-          for ds in $HF; do
+          for ds in ${HF:-}; do
             echo "=== $ds" >> $O
             curl -sS "https://huggingface.co/api/datasets/$ds/tree/main?recursive=1" | python3 -c "
           import json,sys
@@ -24,6 +24,13 @@ jobs:
             curl -sSL "https://huggingface.co/datasets/$ds/raw/main/README.md" | head -150 >> $O 2>&1 || true
             curl -sS "https://datasets-server.huggingface.co/info?dataset=$ds" | head -c 4000 >> $O 2>&1 || true; echo >> $O
           done
+          # DLN_PLIK: jeden plik parquet DocLayNet v1.2 → czy ramki klas przenoszą się na wiersze pdfminera (dln_sonda.py)
+          if [ -n "${DLN_PLIK:-}" ]; then
+            pip install -q pdfminer.six pypdf pyarrow
+            curl -sSL --retry 3 -o /tmp/dln.parquet "https://huggingface.co/datasets/docling-project/DocLayNet-v1.2/resolve/main/$DLN_PLIK"
+            ls -l /tmp/dln.parquet; python3 skrypty/dln_sonda.py /tmp/dln.parquet dane/sonda/dln.txt ${DLN_STRON:-300} || echo "BŁĄD sondy" >> dane/sonda/dln.txt
+            cat dane/sonda/dln.txt | tail -30
+          fi
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dane/sonda; git commit -qm "AUTO: sonda źródeł" || exit 0
           for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 15; done

@@ -11,9 +11,12 @@
 set -e
 CMD=$1; R=$2; TAG=struktura-b; ARCH=struktura-b-arch
 HERE=$(cd "$(dirname "$0")" && pwd); ODT=$HERE/../dane/odtworzone_b
-lista() {  # nazwa<TAB>id<TAB>rozmiar plików wydania $1 → $2
-  local id p=1 k; : > $2; id=$(gh api repos/$R/releases/tags/$1 --jq .id 2>/dev/null) || return 0
-  while :; do k=$(gh api "repos/$R/releases/$id/assets?per_page=100&page=$p" --jq '.[]|[.name,(.id|tostring),(.size|tostring)]|@tsv' | tee -a $2 | wc -l); [ "$k" -lt 100 ] && break; p=$((p + 1)); done; }
+lista() {  # nazwa<TAB>id<TAB>rozmiar plików wydania $1 → $2; przejściowy błąd API (r19: HTTP 502) → 3 próby, potem błąd
+  local id p=1 k i out; : > $2; id=$(gh api repos/$R/releases/tags/$1 --jq .id 2>/dev/null) || return 0   # brak wydania = pusta lista
+  while :; do
+    for i in 1 2 3 4; do out=$(gh api "repos/$R/releases/$id/assets?per_page=100&page=$p" --jq '.[]|[.name,(.id|tostring),(.size|tostring)]|@tsv') && break
+      [ $i = 4 ] && { echo "BŁĄD: lista wydania $1 (strona $p) niedostępna — nic nie usuwam" >&2; return 1; }; sleep $((20 * i)); done
+    [ -n "$out" ] && echo "$out" >> $2; k=$(printf '%s' "$out" | grep -c . || true); [ "$k" -lt 100 ] && break; p=$((p + 1)); done; }
 case $CMD in
 licz) lista $TAG /tmp/wyd_l.tsv; wc -l < /tmp/wyd_l.tsv ;;
 pobierz)
@@ -49,9 +52,12 @@ scal)
     lista $ARCH /tmp/wyd_a.tsv
     for t in $F; do b=$(basename $t); sz=$(stat -c %s $t)
       awk -F'\t' -v n=$b -v s=$sz '$1==n && $3==s {f=1} END {exit !f}' /tmp/wyd_a.tsv || { echo "BŁĄD r$N: $b nie dotarł do $ARCH (rozmiar $sz) — nic nie usuwam"; exit 1; }; done
+    for t in $F; do tar tf $t; done > $T/zaw.txt
     for f in $(cut -f1 $T/luzem.tsv); do case $f in *.tar) continue;; esac
-      grep -qx "$f" <(for t in $F; do tar tf $t; done) || { echo "BŁĄD r$N: $f poza archiwum — nic nie usuwam"; exit 1; }; done
-    while IFS=$'\t' read -r nm aid sz; do gh api -X DELETE repos/$R/releases/assets/$aid >/dev/null; done < $T/luzem.tsv
+      grep -qx "$f" $T/zaw.txt || { echo "BŁĄD r$N: $f poza archiwum — nic nie usuwam"; exit 1; }; done
+    # usuwanie dopiero po kontroli; przejściowy błąd API: 3 próby, potem plik zostaje luzem (następne scalanie dokończy)
+    while IFS=$'\t' read -r nm aid sz; do for i in 1 2 3 4; do gh api -X DELETE repos/$R/releases/assets/$aid >/dev/null 2>&1 && break
+      [ $i = 4 ] && echo "UWAGA r$N: $nm nie usunięty (zostaje luzem, ma kopię w $ARCH)"; sleep $((15 * i)); done; done < $T/luzem.tsv
     echo "r$N: $(wc -l < $T/luzem.tsv) plików z $TAG → $(echo $F | wc -w) archiwa w $ARCH"; rm -rf $T
   done
   lista $TAG /tmp/wyd_l.tsv; echo "plików w $TAG po scaleniu: $(wc -l < /tmp/wyd_l.tsv)" ;;
