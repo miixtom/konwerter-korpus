@@ -22,7 +22,7 @@ for f in sorted(glob.glob(f"{D}/*.raport.json")):
         elif ID in przeg:
             stat["do_przegladu"] += 1; m = meta.get(ID)
             pr = m.get("proba", 2 if m.get("z_kolejki") else 1) - (1 if ID in bez_proby else 0) if m else 0
-            if m and pr >= 3: odrz.add(m["oai"])     # trzecia nieudana próba — odrzucony z powodem
+            if m and (pr >= 3 or m.get("rodzaj") == "doclaynet"): odrz.add(m["oai"])   # DocLayNet nie wraca w kolejce     # trzecia nieudana próba — odrzucony z powodem
             elif m:
                 q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m}
                 q[m["oai"]]["proba"] = pr + 1

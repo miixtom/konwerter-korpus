@@ -45,6 +45,7 @@ kolizje = sorted(ID for ID in ok_doc if meta.get(ID, {}).get("oai") in EVAL)
 # ---- wczytanie (tylko pliki z raportem; dane bez raportu — np. próby r0 — pomijane); dokument od razu do numpy
 # (lista list floatów dla ~9 mln wierszy nie mieści się w pamięci)
 ROLE = ["tekst", "nag1", "nag2", "nag3", "pagina", "numer", "spis", "lista", "podpis", "ilustracja"]
+DLN_T = os.environ.get("DLN_TRENING", "0") == "1"
 POMIN = set(os.environ.get("POMIN_ROLE", "").split(","))   # np. ilustracja — dopóki nie ma jej we wszystkich dokumentach
 ROLE = [r for r in ROLE if r not in POMIN]
 RUNDY = os.environ.get("RUNDY")   # np. "1-8": tylko te rundy (odtworzenie C4 przy innym podziale)
@@ -121,7 +122,7 @@ def h15(s): return int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 15
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
 for k in docs:
-    if h15(grp(k)): test_first.setdefault(grp(k), k)
+    if h15(grp(k)) and not k.startswith("D"): test_first.setdefault(grp(k), k)   # DocLayNet nigdy w teście
 TEST_DOCS = set(test_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
 TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
@@ -129,6 +130,11 @@ rs = np.random.RandomState(1)
 for gi, k in enumerate(docs):
     F = docs_f.pop(k); ya = docs_y.pop(k); pa = docs_p.pop(k)
     is_te = h15(grp(k))
+    # DocLayNet (ID „D…”, plan D): tylko w treningu i tylko z DLN_TRENING=1 — test zostaje z Biblioteki Nauki, więc wynik
+    # porównywalny z poprzednimi modelami (wariant z/bez DLN = ocena, czy obce dokumenty pomagają książkom)
+    if k.startswith("D"):
+        if not DLN_T: continue
+        is_te = False
     if is_te and k not in TEST_DOCS: continue
     full = okno(wektor(F, pa))
     y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
@@ -154,6 +160,9 @@ oai_tr = {meta.get(docs[g], {}).get("oai", docs[g]) for g in set(G[tr].tolist())
 zal["C1_rozlacznosc_po_dokumentach"] = {"ok": not (oai_tr & oai_te), "grupa": GRUPA, "wspolne_oai_trening_test": len(oai_tr & oai_te),
     "remedium": "podział po OAI (GRUPA=oai) — ta sama książka w obu częściach zawyża wynik" if oai_tr & oai_te else ""}
 zal["C2_tylko_czyste"] = {"ok": True, "odrzucone_brak_ponad_15": len(odrz_brak), "dok_niekompletne_lub_przeglad": len(stan) - len(ok_doc)}
+n_dln = sum(1 for g in set(G[tr].tolist()) if docs[g].startswith("D"))
+zal["C5_doclaynet"] = {"ok": not (set(G[te].tolist()) & {g for g, k in enumerate(docs) if k.startswith("D")}), "dokumentow_w_treningu": n_dln,
+    "wlaczone": DLN_T, "remedium": ""}
 zal["C3_bez_ksiazek_oceny"] = {"ok": not kolizje, "kolizje": kolizje, "remedium": "usunięte z treningu; sprawdzić zbior_b.py" if kolizje else ""}
 cnt_tr = {r: int((Y[tr] == ROLE.index(r)).sum()) for r in role_used}; cnt_te = {r: int((Y[te] == ROLE.index(r)).sum()) for r in role_used}
 za_malo = [r for r in role_used if cnt_tr[r] < 1000 or cnt_te[r] < 200]

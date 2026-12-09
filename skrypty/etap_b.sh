@@ -2,7 +2,8 @@
 # Etap B planu struktury (jeden przebieg/shard): książki z b/docs → wzorzec ról z cyfrowego PDF → skan ze zniszczeniem →
 # harness aplikacji (LINEDUMP=1: wiersze OCR) → cechy (Cechy.kt = kod aplikacji) → etykiety po geometrii.
 #   bash etap_b.sh <katalog b> <wyjście> <minuty na harness>
-# WORKERS=1: dwa harnessy naraz na 4 rdzeniach to 100–250 s/stronę zamiast 3–10 s (próba 03.12).
+# WORKERS=1: dwa harnessy naraz na 4 rdzeniach to 100–250 s/stronę zamiast 3–10 s (próba 03.12) — przyczyna (08.12):
+# Tesseract/OpenMP bierze wszystkie rdzenie na każdy proces. OMP_THREAD_LIMIT=1 → 3 dokumenty równolegle.
 # Wymaga narzędzi w /home/claude (port/tools/hout+dout, apk/assets, kc, lay, korpus/run_k.py, struktura/*.py).
 set -u
 shopt -s nullglob   # przebieg bez dokumentów (np. sama kolejka, pusta) — pętle puste, raport i tak powstaje (runda 6: Z0)
@@ -14,11 +15,13 @@ BRAK=""; for f in /home/claude/port/tools/hout/PortKt.class /home/claude/korpus/
   /home/claude/lay/pp1.py /home/claude/kc/kotlinc/lib/kotlin-stdlib.jar $A/tessdata $A/dict; do [ -e $f ] || BRAK="$BRAK ${f#/home/claude/}"; done
 if [ -n "$BRAK" ]; then echo "BRAK NARZĘDZI:$BRAK"; echo "$BRAK" > $O/brak_narzedzi.txt; exit 0; fi
 for d in $B/docs/*/; do ID=$(basename $d)
-  WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
+  # DocLayNet (dln_b.py, plan D): role z ręcznych ramek zamiast reguł wzorzec.py — ten sam format wzorca dla etykiety.py
+  if [ -f $d/dln.json ]; then python3 $(dirname $0)/dln_b.py wzorzec $d $O/wz/$ID.json $S | tail -1 || continue
+  else WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue; fi
   mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
-  TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on WORKERS=1 KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
+  TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$O/ocrc/tab TABMODE=k INVGATE=on OMP_THREAD_LIMIT=1 WORKERS=${HWORKERS:-3} KSTD=/home/claude/kc/kotlinc/lib/kotlin-stdlib.jar LINEDUMP=1 KEEPWORK=1
 echo "harness start: $(date -u +%T), rdzeni $(nproc), pamięć $(free -g | awk '/Mem/{print $2}') GB"
 timeout ${MIN}m python3 /home/claude/korpus/run_k.py b | tail -40 || true
 echo "harness koniec: $(date -u +%T)"
