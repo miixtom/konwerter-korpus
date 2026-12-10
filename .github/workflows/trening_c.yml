@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [ "bez_abs", "aug", "orakul0", "orakul" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
+        wariant: [ "bez_abs", "aug", "orakul0", "orakul", "kreska0", "kreska" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
         fold: [ 0, 1, 2 ]               # 10.12 S2: FOLDY=3 w trening_c.conf → 3 rozłączne testy (eksperymenty); domyślnie tylko 0
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +51,8 @@ jobs:
             aug_kopie) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KOPII=999 ;;
             orakul0) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ORAKUL_TYLKO=1 ;;   # E1: te same dokumenty bez typografii
             orakul) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ORAKUL_TYLKO=1 ORAKUL=1 ;;   # E1: + pogrubienie/stopień z PDF
+            kreska0) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KRESKA_TYLKO=1 ;;   # E1b: dokumenty z grubością kreski, bez niej
+            kreska) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KRESKA_TYLKO=1 KRESKA=1 ;;   # E1b: + grubość kreski z obrazu
           esac
           export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
           set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e

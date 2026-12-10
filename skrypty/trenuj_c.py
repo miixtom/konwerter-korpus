@@ -70,18 +70,28 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
 docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all()))
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
-NF0 = next(iter(docs_f.values())).shape[1]
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
         "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",
         "cols", "col", "chars", "words", "upper", "digits", "alpha", "starts_digit", "numbering", "num_depth",
         "roman", "bullet", "bullet_o", "lower_start", "ends_dot", "ends_colon", "ends_digit", "leader", "only_num", "caption",
         "rep_pages", "rep_edge", "edge_top", "edge_bot", "toc_sim", "toc_page", "pg_frac", "pg_lines", "same_x_prev", "same_x_next",
         "prev_ends_digit", "next_ends_digit", "prev_bullet", "next_bullet", "short_vs_reg", "allcaps_words", "x_left_reg", "dash_start"]
-assert len(BAZA) == NF0, f"cech w danych {NF0}, nazw {len(BAZA)} — LineFeatures.NAMES się zmieniło?"
+# 10.12 (audyt, E1): grubość kreski — rundy od r25 (harness z Stroke.kt); starsze dane bez tych kolumn → NaN. Do modelu tylko
+#    z KRESKA=1 (aplikacja liczy je dopiero po wdrożeniu Stroke w ConvertService — inaczej dostałaby NaN zamiast wartości)
+KRESKA_N = ["stroke_rel", "stroke_h", "ink_rel"]
+NB0 = len(BAZA); BAZA = BAZA + KRESKA_N
+for k in list(docs_f):
+    a = docs_f[k]
+    assert a.shape[1] in (NB0, len(BAZA)), f"cech w danych {a.shape[1]}, nazw {NB0}/{len(BAZA)} — LineFeatures.NAMES się zmieniło?"
+    if a.shape[1] < len(BAZA): docs_f[k] = np.hstack([a, np.full((a.shape[0], len(BAZA) - a.shape[1]), np.nan, dtype=np.float32)])
+NF0 = len(BAZA)
+KRESKA = os.environ.get("KRESKA", "0") == "1"; KRESKA_TYLKO = os.environ.get("KRESKA_TYLKO", "0") == "1"
+if KRESKA_TYLKO:   # porównanie kreska0/kreska na tych samych dokumentach (z pomiarem grubości kreski)
+    docs = [k for k in docs if not np.isnan(docs_f[k][:, NB0]).all()]
 POCH = ["r_y0", "r_y1", "r_x0", "r_x1", "gap_top_lh", "gap_bot_lh", "rank_top", "rank_bot"]
 AUG = os.environ.get("AUG", "0") == "1"; AUG_FRAC = float(os.environ.get("AUG_FRAC", "1")); POCHODNE = os.environ.get("POCHODNE", "0") == "1"; BEZ_ABS = os.environ.get("BEZ_ABS", "0") == "1"
 ABS = ["y0", "y1", "x0", "x1", "edge_top", "edge_bot"]
-KEEP = [i for i, n in enumerate(BAZA) if not (BEZ_ABS and n in ABS)]
+KEEP = [i for i, n in enumerate(BAZA) if not (BEZ_ABS and n in ABS) and (KRESKA or n not in KRESKA_N)]
 cechy = [BAZA[i] for i in KEEP] + (POCH if POCHODNE else [])
 NF = len(cechy)
 
@@ -130,7 +140,7 @@ def kosz(s): return (int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 + 25 * F
 def h15(s): return kosz(s) < 15
 # 10.12 E1: r23–r24 to prawie same dokumenty wyboru ukierunkowanego (profil) → test 3 dok. Przy ORAKUL_TYLKO=1 (porównanie
 #    dwóch ramion na tych samych dokumentach) profil dopuszczony do testu/walidacji; zwykły trening bez zmian
-TEST_PROFIL = os.environ.get("TEST_PROFIL", "1" if os.environ.get("ORAKUL_TYLKO") == "1" else "0") == "1"
+TEST_PROFIL = os.environ.get("TEST_PROFIL", "1" if "1" in (os.environ.get("ORAKUL_TYLKO"), os.environ.get("KRESKA_TYLKO")) else "0") == "1"
 def bez_profilu(k): return TEST_PROFIL or meta.get(k, {}).get("profil") is None
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
@@ -195,7 +205,7 @@ wal_doc = {gi for gi, k in enumerate(docs) if k in WAL_DOCS}
 wa = np.isin(G, list(wal_doc)); tr = ~te & ~wa
 n_oai = len({grp(k) for k in docs})
 print(f"kopie OAI w treningu ≤ {KOPII}: pominięto {poza_kopie} dokumentów", flush=True)
-print(f"konfiguracja: ORAKUL {int(ORAKUL)}/{int(ORAKUL_TYLKO)}, FOLD {FOLD}, SZYBKO {int(SZYBKO)}, TEKST_PROBKA {TEKST_PROBKA}, ITER maks. {os.environ.get('ITER', '2000')}", flush=True)
+print(f"konfiguracja: KRESKA {int(KRESKA)}/{int(KRESKA_TYLKO)}, ORAKUL {int(ORAKUL)}/{int(ORAKUL_TYLKO)}, FOLD {FOLD}, SZYBKO {int(SZYBKO)}, TEKST_PROBKA {TEKST_PROBKA}, ITER maks. {os.environ.get('ITER', '2000')}", flush=True)
 print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, walidacja {wa.sum()} w {len(wal_doc)} dok., test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
 if os.environ.get("ZRZUT"):   # 10.12: macierz cech do pomiarów szybkości/parametrów (bez ponownego czytania danych B)
@@ -329,13 +339,13 @@ if POCHODNE:   # strażnik zgodności cech pochodnych: dokument, strona, 58 cech
     with open(f"{O}/pochodne.tsv", "w") as pf:
         for di, (pa, F) in enumerate(PROBKA_P):
             Dd = pochodne(F, pa)
-            for i in range(len(F)): pf.write(f"{di}\t{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
+            for i in range(len(F)): pf.write(f"{di}\t{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i][:NB0]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
 # próbka do strażnika zgodności Python↔Kotlin (LineRoles.kt): cechy (float32 dokładnie), klasa i surowe wyniki Pythona
 rsz = np.random.RandomState(3); ix = rsz.choice(np.where(te)[0], min(20000, int(te.sum())), replace=False)
 raw = m.predict(X[ix], num_iteration=m.best_iteration, raw_score=True)
 with open(f"{O}/zgodnosc.tsv", "w") as zf:
     for a, r in zip(ix, raw):
-        zf.write(str(int(r.argmax())) + "\t" + " ".join(repr(float(v)) for v in r) + "\t" + " ".join(repr(float(v)) for v in X[a]) + "\n")
+        zf.write(str(int(r.argmax())) + "\t" + " ".join(repr(float(v)) for v in r) + "\t" + " ".join("NaN" if np.isnan(v) else repr(float(v)) for v in X[a]) + "\n")   # Kotlin toDouble: „NaN”, nie „nan”
 # usuwanie pagin/numerów: precyzja i pełność przy progach pewności (błąd = usunięty prawdziwy tekst)
 pp = m.predict(X[te], num_iteration=m.best_iteration); yt = Y[te]
 drop = [ROLE.index(r) for r in ("pagina", "numer") if r in ROLE]
