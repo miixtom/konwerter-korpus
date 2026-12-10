@@ -53,17 +53,22 @@ def runda_ok(f):
     if not RUNDY: return True
     a, b = map(int, RUNDY.split("-")); r = int(os.path.basename(f).split("_")[1][1:]); return a <= r <= b
 cur = collections.defaultdict(list)
-docs_y, docs_f, docs_p = {}, {}, {}
+docs_y, docs_f, docs_p, docs_o = {}, {}, {}, {}
+# 10.12 E1 test górnej granicy: ORAKUL=1 dokłada typografię wzorca z cyfrowego PDF (etykiety.py „ob” pogrubienie, „osz”
+#    stopień/tekst; wiersz + sąsiedzi) — NIE dla aplikacji, tylko miara, ile dałaby cecha pogrubienia. ORAKUL_TYLKO=1: tylko
+#    dokumenty z tymi polami (rundy od r23) — oba ramiona porównania (ORAKUL=0/1) na tych samych dokumentach
+ORAKUL = os.environ.get("ORAKUL", "0") == "1"; ORAKUL_TYLKO = os.environ.get("ORAKUL_TYLKO", "0") == "1"
 for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
     if os.path.basename(f).replace(".jsonl.gz", ".raport.json") not in rap or not runda_ok(f): continue
     cur.clear()
     for l in gzip.open(f, "rt"):
         d = json.loads(l)
-        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"])))   # v: strona modelu (rozkładówka → 2 połówki)
+        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"]), d.get("ob", np.nan), d.get("osz", np.nan)))   # v: strona modelu (rozkładówka → 2 połówki)
     for k, v in cur.items():
         docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
+        docs_o[k] = np.array([[a[3], a[4]] for a in v], dtype=np.float32)
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
-docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje)
+docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all()))
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
 NF0 = next(iter(docs_f.values())).shape[1]
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
@@ -118,7 +123,11 @@ def okno(V):
 # powtórek) — podział po ID wpuszczał tę samą książkę do treningu i testu. GRUPA=id odtwarza stary (zawyżony) podział.
 GRUPA = os.environ.get("GRUPA", "oai")
 def grp(k): return meta.get(k, {}).get("oai", k) if GRUPA == "oai" else k
-def h15(s): return int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 15
+# 10.12 FOLD (S2): obrót koszyków o 25·FOLD — FOLD=0 = dotychczasowy podział; FOLD 0/1/2 mają rozłączne testy i walidacje
+#    (test [0,15)/[75,90)/[50,65), walidacja [15,25)/[90,100)/[65,75)) — średnia z 3 testów zmniejsza szum porównań (~±1 pkt)
+FOLD = int(os.environ.get("FOLD", "0"))
+def kosz(s): return (int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 + 25 * FOLD) % 100
+def h15(s): return kosz(s) < 15
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
 for k in docs:
@@ -128,13 +137,16 @@ for k in docs:
 TEST_DOCS = set(test_first.values())
 # 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
 # lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
-def hwal(s): return 15 <= int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 25
+def hwal(s): return 15 <= kosz(s) < 25
 wal_first = {}
 for k in docs:
     if hwal(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: wal_first.setdefault(grp(k), k)
 WAL_DOCS = set(wal_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
-TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
+# 10.12 SZYBKO=1 (S2): konfiguracja do eksperymentów — ~16 min zamiast ~70, wynik ~1 pkt niższy, ranking pomysłów; zwycięzcę
+#    potwierdza trening pełny. Pomiar bench_c (CI 48461950681): tekst 12% = 3,32 s/it. wobec 6,78 przy 35%, F1 bez straty
+SZYBKO = os.environ.get("SZYBKO", "0") == "1"
+TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.12"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
 rs = np.random.RandomState(1)
 # 09.12: kopie jednego OAI w treningu ≤ KOPII (r20–r21: ta sama książka w 4–19 przebiegach rundy — 54% stron r21; bez
 # limitu 11 książek ważyłoby jak setki). Kolejne kopie to te same strony z innym zniszczeniem — 3 wystarczą jako augmentacja
@@ -158,15 +170,17 @@ for gi, k in enumerate(docs):
     if not is_te and not is_wal:
         kopie[grp(k)] += 1
         if kopie[grp(k)] > KOPII: poza_kopie += 1; continue
-    full = okno(wektor(F, pa))
+    Ok = okno(docs_o.pop(k))
+    def ork(V): return np.hstack([V, Ok]) if ORAKUL else V
+    full = ork(okno(wektor(F, pa)))
     y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
     keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te | is_wal)
     XS.append(full[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
     if AUG and not is_te and not is_wal and rs.rand() < AUG_FRAC:   # AUG=1: druga kopia dokumentu z losowym marginesem (model uczy się niezależności od kadru skanu)
         a_, sy_ = rs.uniform(0.0, 0.12), rs.uniform(0.75, 1.0); ax_, sx_ = rs.uniform(0.0, 0.1), rs.uniform(0.8, 1.0)
-        XS.append(okno(wektor(margines(F, a_, min(sy_, 1 - a_), ax_, min(sx_, 1 - ax_)), pa))[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
+        XS.append(ork(okno(wektor(margines(F, a_, min(sy_, 1 - a_), ax_, min(sx_, 1 - ax_)), pa)))[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
     if is_te:
-        XM.append(okno(wektor(margines(F), pa))[keep])
+        XM.append(ork(okno(wektor(margines(F), pa)))[keep])
         if len(PROBKA_P) < 3: PROBKA_P.append((pa, F))   # strażnik zgodności LineRoles.derive (pochodne.tsv)
 X = np.vstack(XS); Y = np.concatenate(YS); G = np.concatenate(GS); del XS, YS, GS
 XM = np.vstack(XM)
@@ -177,6 +191,7 @@ wal_doc = {gi for gi, k in enumerate(docs) if k in WAL_DOCS}
 wa = np.isin(G, list(wal_doc)); tr = ~te & ~wa
 n_oai = len({grp(k) for k in docs})
 print(f"kopie OAI w treningu ≤ {KOPII}: pominięto {poza_kopie} dokumentów", flush=True)
+print(f"konfiguracja: ORAKUL {int(ORAKUL)}/{int(ORAKUL_TYLKO)}, FOLD {FOLD}, SZYBKO {int(SZYBKO)}, TEKST_PROBKA {TEKST_PROBKA}, ITER maks. {os.environ.get('ITER', '2000')}", flush=True)
 print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, walidacja {wa.sum()} w {len(wal_doc)} dok., test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
 if os.environ.get("ZRZUT"):   # 10.12: macierz cech do pomiarów szybkości/parametrów (bez ponownego czytania danych B)
@@ -207,6 +222,7 @@ cw = np.where(freq > 0, (freq.max() / np.maximum(freq, 1)) ** 0.5, 0)
 SW = cw.copy(); SW[0] = cw[0] / TEKST_PROBKA   # waga wiersza w treningu (tekst z próbki)
 P = dict(objective="multiclass", num_class=len(ROLE), learning_rate=0.08, num_leaves=63, min_data_in_leaf=50,
          feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=os.cpu_count())
+if SZYBKO: P.update(learning_rate=0.2, bagging_fraction=0.5, max_bin=63)
 
 
 def makro(pred, yt):
@@ -223,7 +239,7 @@ def f_makro(preds, data):
     return "makro_F1", makro(np.asarray(preds).reshape(len(data.get_label()), -1).argmax(1), data.get_label().astype(int)), True
 
 
-def train(idx, rounds=int(os.environ.get("ITER", "800"))):
+def train(idx, rounds=int(os.environ.get("ITER", "2000"))):
     ds = lgb.Dataset(X[idx], Y[idx], weight=SW[Y[idx]], free_raw_data=True)
     dv = lgb.Dataset(X[wa], Y[wa], reference=ds)   # 10.12: walidacja, nie test
     return lgb.train(dict(P, metric="None"), ds, rounds, valid_sets=[dv], feval=f_makro,

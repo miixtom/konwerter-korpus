@@ -17,42 +17,56 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [ "bez_abs", "aug" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
+        wariant: [ "bez_abs", "aug", "orakul0", "orakul" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
+        fold: [ 0, 1, 2 ]               # 10.12 S2: FOLDY=3 w trening_c.conf → 3 rozłączne testy (eksperymenty); domyślnie tylko 0
     steps:
       - uses: actions/checkout@v4
+      - name: Plan (FOLDY, SZYBKO z trening_c.conf)
+        run: |
+          set -a; . ./trening_c.conf; set +a
+          # 10.12: WARIANTY w trening_c.conf (domyślnie „bez_abs aug”) — pozostałe zadania macierzy kończą się od razu
+          if [ "${{ matrix.fold }}" -ge "${FOLDY:-1}" ] || ! echo " ${WARIANTY:-bez_abs aug} " | grep -q " ${{ matrix.wariant }} "; then echo "BIEG=0" >> $GITHUB_ENV; echo "pominięty: fold ${{ matrix.fold }} (FOLDY=${FOLDY:-1}), wariant ${{ matrix.wariant }} (WARIANTY=${WARIANTY:-bez_abs aug})"; else echo "BIEG=1" >> $GITHUB_ENV; fi
+          # eksperymenty (SZYBKO=1 albo fold > 0) nie nadpisują wyników ról, z których cele_b.py ustala wagi rund B
+          if [ "${SZYBKO:-0}" = 1 ] || [ "${{ matrix.fold }}" != 0 ] || [ "${{ matrix.wariant }}" != aug -a "${{ matrix.wariant }}" != bez_abs ]; then echo "WYN=dane/trening_c/eksp/${{ matrix.wariant }}-f${{ matrix.fold }}.json" >> $GITHUB_ENV
+          else echo "WYN=dane/trening_c/${{ matrix.wariant }}.json" >> $GITHUB_ENV; fi
       - uses: actions/setup-python@v5
+        if: env.BIEG == '1'
         with: { python-version: '3.12' }
       - name: Dane B (wydanie struktura-b)
+        if: env.BIEG == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           pip install -q lightgbm numpy
           mkdir -p dane_b
           bash skrypty/wydanie_b.sh pobierz ${{ github.repository }} dane_b dane   # luzem i z archiwów rund (limit 1000 plików wydania)
           echo "plików: $(ls dane_b | wc -l), $(du -sh dane_b | cut -f1)" | tee -a $GITHUB_STEP_SUMMARY
-      - name: Trening (${{ matrix.wariant }})
+      - name: Trening (${{ matrix.wariant }}, fold ${{ matrix.fold }})
+        if: env.BIEG == '1'
         run: |
-          . ./trening_c.conf
+          set -a; . ./trening_c.conf; set +a; export FOLD=${{ matrix.fold }}
           case "${{ matrix.wariant }}" in
             bez_abs) export POCHODNE=1 BEZ_ABS=1 ;;
             aug) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ;;
             bez_abs_dln) export POCHODNE=1 BEZ_ABS=1 DLN_TRENING=1 ;;
             aug_kopie) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KOPII=999 ;;
+            orakul0) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ORAKUL_TYLKO=1 ;;   # E1: te same dokumenty bez typografii
+            orakul) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ORAKUL_TYLKO=1 ORAKUL=1 ;;   # E1: + pogrubienie/stopień z PDF
           esac
           export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
           set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e
           mkdir -p wyj; cp wyj.log wyj/
-          { echo "### wariant ${{ matrix.wariant }} (kod $RC)"; echo '```'; grep -E "^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo "### wariant ${{ matrix.wariant }} fold ${{ matrix.fold }} (kod $RC)"; echo '```'; grep -E "^konfiguracja|^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $RC
       - name: Wyniki ról do repo (pętla zamknięta planu D — cele_b.py ustala wagi wyboru następnej rundy B)
-        if: success()
+        if: success() && env.BIEG == '1'
         run: |
-          mkdir -p dane/trening_c
-          python3 -c "import json,sys;d=json.load(open('wyj/wyniki.json'));json.dump({k:d[k] for k in ('role_uzyte','miary','makro_F1','zalozenia','wynik') if k in d},open(sys.argv[1],'w'),ensure_ascii=False,indent=1)" dane/trening_c/${{ matrix.wariant }}.json
+          mkdir -p dane/trening_c/eksp
+          python3 -c "import json,sys;d=json.load(open('wyj/wyniki.json'));json.dump({k:d[k] for k in ('role_uzyte','miary','makro_F1','zalozenia','wynik') if k in d},open(sys.argv[1],'w'),ensure_ascii=False,indent=1)" $WYN
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dane/trening_c; git commit -qm "AUTO: trening C ${{ matrix.wariant }} — wyniki ról" || exit 0
+          git add dane/trening_c; git commit -qm "AUTO: trening C ${{ matrix.wariant }} f${{ matrix.fold }} — wyniki ról" || exit 0
           for i in 1 2 3 4; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep $((15 * i)); done
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && env.BIEG == '1' }}
         with:
-          name: model-c-${{ matrix.wariant }}
+          name: model-c-${{ matrix.wariant }}-f${{ matrix.fold }}
           path: wyj/
