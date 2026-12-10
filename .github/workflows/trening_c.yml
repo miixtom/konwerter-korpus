@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [ "bez_abs", "aug", "aug_kopie" ]   # aug_kopie: bez limitu kopii OAI (KOPII=999) — porównanie z limitem 3 na tych samych danych
+        wariant: [ "bez_abs", "aug" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

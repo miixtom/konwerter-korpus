@@ -131,7 +131,9 @@ TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to 
 rs = np.random.RandomState(1)
 # 09.12: kopie jednego OAI w treningu ≤ KOPII (r20–r21: ta sama książka w 4–19 przebiegach rundy — 54% stron r21; bez
 # limitu 11 książek ważyłoby jak setki). Kolejne kopie to te same strony z innym zniszczeniem — 3 wystarczą jako augmentacja
-KOPII = int(os.environ.get("KOPII", "3")); kopie = collections.Counter(); poza_kopie = 0
+# 10.12 trening r1–r22: limit 3 → makro-F1 0,7372, bez limitu 0,7398 (kopie z innym zniszczeniem działają jak augmentacja;
+# powtórki w rundzie usuwa już Z11) — domyślnie bez limitu, C8 pokazuje rozkład kopii
+KOPII = int(os.environ.get("KOPII", "999")); kopie = collections.Counter(); poza_kopie = 0
 for gi, k in enumerate(docs):
     F = docs_f.pop(k); ya = docs_y.pop(k); pa = docs_p.pop(k)
     is_te = h15(grp(k))
