@@ -206,10 +206,25 @@ P = dict(objective="multiclass", num_class=len(ROLE), learning_rate=0.08, num_le
          feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=os.cpu_count())
 
 
-def train(idx, rounds=600):
+def makro(pred, yt):
+    f = []
+    for r in role_used:
+        c = ROLE.index(r); tp = ((pred == c) & (yt == c)).sum(); fp = ((pred == c) & (yt != c)).sum(); fn_ = ((pred != c) & (yt == c)).sum()
+        f.append(2 * tp / max(1, 2 * tp + fp + fn_))
+    return float(np.mean(f))
+
+
+# 10.12: zatrzymanie na makro-F1 walidacji (miara oceny), nie na ważonym logloss — logloss na nowych książkach rośnie
+#    od ~24. iteracji (nadmierna pewność), choć F1 dalej rośnie (r22: 24 it., F1 0,7071 wobec 415 it., 0,7398)
+def f_makro(preds, data):
+    return "makro_F1", makro(np.asarray(preds).reshape(len(data.get_label()), -1).argmax(1), data.get_label().astype(int)), True
+
+
+def train(idx, rounds=int(os.environ.get("ITER", "800"))):
     ds = lgb.Dataset(X[idx], Y[idx], weight=SW[Y[idx]], free_raw_data=True)
-    dv = lgb.Dataset(X[wa], Y[wa], weight=cw[Y[wa]], reference=ds)   # 10.12: walidacja, nie test
-    return lgb.train(P, ds, rounds, valid_sets=[dv], callbacks=[lgb.early_stopping(40, verbose=False)])
+    dv = lgb.Dataset(X[wa], Y[wa], reference=ds)   # 10.12: walidacja, nie test
+    return lgb.train(dict(P, metric="None"), ds, rounds, valid_sets=[dv], feval=f_makro,
+                     callbacks=[lgb.early_stopping(int(os.environ.get("CIERPLIWOSC", "80")), verbose=False)])
 
 
 def evaluate(m):
@@ -243,12 +258,6 @@ fnames = cechy + [f"p_{c}" for c in cechy] + [f"n_{c}" for c in cechy]
 imp = sorted(zip(fnames, m.feature_importance("gain")), key=lambda x: -x[1])[:25]
 # C9 (10.12) przesunięcia decyzji na klasę: argmax(surowe + δ), δ dobrane na walidacji pod makro-F1 (wzrost
 #    współrzędnościowy, siatka −3…3), ocena na teście obok zwykłego argmax — aplikacja stosuje δ z przesuniecia.txt
-def makro(pred, yt):
-    f = []
-    for r in role_used:
-        c = ROLE.index(r); tp = ((pred == c) & (yt == c)).sum(); fp = ((pred == c) & (yt != c)).sum(); fn_ = ((pred != c) & (yt == c)).sum()
-        f.append(2 * tp / max(1, 2 * tp + fp + fn_))
-    return float(np.mean(f))
 delta = np.zeros(len(ROLE))
 if os.environ.get("PRZESUN", "1") == "1" and wa.sum():
     rw = m.predict(X[wa], num_iteration=m.best_iteration, raw_score=True); yw = Y[wa]; best = makro(rw.argmax(1), yw)
@@ -268,6 +277,7 @@ for r in role_used:
 zal["C9_przesuniecia"] = {"ok": m1 >= m0 - 0.002, "makro_F1_argmax": round(m0, 4), "makro_F1_przesuniete": round(m1, 4),
     "delta": {r: round(float(delta[ROLE.index(r)]), 2) for r in role_used}, "role_po": per_d,
     "remedium": "" if m1 >= m0 - 0.002 else "przesunięcia z walidacji nie przenoszą się na test — PRZESUN=0 (aplikacja: brak przesuniecia.txt)"}
+for r in role_used: print(f"po δ {r:<9} P {per_d[r]['P']:.3f} R {per_d[r]['R']:.3f} F1 {per_d[r]['F1']:.3f}", flush=True)
 print(f"przesunięcia: makro-F1 testu argmax {m0:.4f} → z δ {m1:.4f}; δ {zal['C9_przesuniecia']['delta']}", flush=True)
 open(f"{O}/przesuniecia.txt", "w").write(",".join(repr(float(d)) for d in (delta if m1 >= m0 - 0.002 else np.zeros(len(ROLE)))) + "\n")
 m.save_model(f"{O}/model.txt", num_iteration=m.best_iteration)
