@@ -42,17 +42,19 @@ R["zalozenia"]["M0_narzedzia"] = {"ok": not narz, "braki": sorted(set(narz)),
     "remedium": "przepakuj narzedzia-p.* na gałęzi narzedzia-b (pakuj_p.sh) z harnessami i modelami ról każdej wersji z WERSJE" if narz else ""}
 if narz: bad.append("M0")
 # M1
-brak1, niepelne = [], []
+brak1, niepelne, nie_skan = [], [], []
 for p in plan:
     for t in p["tryby"]:
         for v in WER:
             r = W.get((p["id"], t, v))
             if p["id"] in braki: continue
             if r is None or r.get("rc") == "brak": brak1.append(f"{p['id']}/{t}/{v}")
-            elif t != "cyfrowy" and r.get("stron_wyn", 0) < r.get("stron_plan", p["stron_plan"]):   # strony skanu (rozkładówki: mniej obrazów)
-                niepelne.append(f"{p['id']}/{t}/{v}: {r.get('stron_wyn', 0)}/{r.get('stron_plan', p['stron_plan'])}")
+            elif t != "cyfrowy" and r.get("stron_wyn", 0) < r.get("stron_skan", r.get("stron_plan", p["stron_plan"])):   # strony skanu (rozkładówki: mniej obrazów; 10.12: wg klasyfikacji aplikacji)
+                niepelne.append(f"{p['id']}/{t}/{v}: {r.get('stron_wyn', 0)}/{r.get('stron_skan', r.get('stron_plan', p['stron_plan']))}")
+            if t != "cyfrowy" and r and r.get("nie_skan"): nie_skan.append(f"{p['id']}/{t}/{v}: {r['nie_skan']}")
 R["zalozenia"]["M1_kompletnosc"] = {"ok": not brak1 and not niepelne and not braki, "bez_wyniku": brak1[:40], "ile_bez_wyniku": len(brak1),
     "niepelne_strony": niepelne[:40], "zrodlo": braki,
+    "strony_nie_skan": nie_skan[:20],   # informacyjnie: strony skanu, które aplikacja czyta warstwą tekstu (obrazów/słów)
     "remedium": ("bez wyniku/niepełne: zwiększ MIN w pomiar.conf albo NSHARD (limit czasu), sprawdź dziennik shardu (awaria harnessu); "
                  "źródło: dokument niedostępny/zmieniony — pula_scal usunie go przy odświeżeniu puli (ODSWIEZ)")
                 if (brak1 or niepelne or braki) else ""}

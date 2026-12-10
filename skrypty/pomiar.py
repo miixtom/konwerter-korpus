@@ -15,7 +15,7 @@ dokumenty na wolnych licencjach). Miary (0–1, wyżej = lepiej, poza czasem):
     słów nie widzi przestawień kolumn/akapitów; przypisy przeniesione na koniec rozdziału też obniżają — porównanie wersji),
   teds / teds_s — tabele: średnio po tabelach wzorca (pdfplumber) najlepsze dopasowanie <table> z EPUB wg TEDS (z treścią /
     sama struktura; PubTabNet/OmniDocBench, pakiet table-recognition-metric); tabela nieodnaleziona = 0."""
-import sys, os, re, json, zipfile, html
+import subprocess, sys, os, re, json, zipfile, html
 from collections import Counter
 
 TOK = re.compile(r"[^\W\d_]{2,}|\d+", re.U)
@@ -120,6 +120,25 @@ def miary(R, WZ, ID, TRYB, WER, KAT, NPLAN, JZ):
       if os.path.exists(f"{R}/skan0.log") else []
   if TRYB != "cyfrowy":
       o["stron_wyn"] = len(confs); o["conf"] = round(sum(confs) / len(confs) / 100, 3) if confs else None
+      # 10.12 (p4, p6 — M1 „29/30” w skanach rzeczywistych, obie wersje jednakowo): klasyfikacja aplikacji (PortKt classify →
+      # scanpages.txt) może uznać stronę za cyfrową — ta idzie ścieżką warstwy tekstu, nie OCR. Kompletność liczona wobec
+      # stron skanu wg klasyfikacji; strony nie-skanu jawnie, z liczbą obrazów i słów warstwy tekstu (diagnoza)
+      spf = f"{R}/work/scanpages.txt"
+      if os.path.exists(spf):
+          sp = {int(x) for x in open(spf).read().split()}
+          o["stron_skan"] = len(sp)
+          ns = [q for q in range(1, NPLAN + 1) if q not in sp]
+          if ns:
+              pdf = re.sub(r"/run_([a-z_]+)/v[^/]+/([^/]+)$", r"/d_\1/\2/\2.pdf", R)
+              info = []
+              for q in ns[:6]:
+                  d = {"s": q}
+                  if os.path.exists(pdf):
+                      li = subprocess.run(["pdfimages", "-f", str(q), "-l", str(q), "-list", pdf], capture_output=True, text=True).stdout.splitlines()[2:]
+                      d["obrazow"] = len(li)
+                      d["slow"] = len(subprocess.run(["pdftotext", "-f", str(q), "-l", str(q), pdf, "-"], capture_output=True, text=True).stdout.split())
+                  info.append(d)
+              o["nie_skan"] = info
 
   # --- wzorzec (prawda z warstwy tekstu cyfrowego PDF)
   if WZ != "-" and os.path.exists(WZ):
