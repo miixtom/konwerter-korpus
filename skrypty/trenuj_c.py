@@ -304,6 +304,23 @@ zal["C9_przesuniecia"] = {"ok": m1 >= m0 - 0.002, "makro_F1_argmax": round(m0, 4
     "remedium": "" if m1 >= m0 - 0.002 else "przesunięcia z walidacji nie przenoszą się na test — PRZESUN=0 (aplikacja: brak przesuniecia.txt)"}
 for r in role_used: print(f"po δ {r:<9} P {per_d[r]['P']:.3f} R {per_d[r]['R']:.3f} F1 {per_d[r]['F1']:.3f}", flush=True)
 print(f"przesunięcia: makro-F1 testu argmax {m0:.4f} → z δ {m1:.4f}; δ {zal['C9_przesuniecia']['delta']}", flush=True)
+# C10 (10.12, audyt): miary celów ZALOZENIA — O2 nagłówki F1 (wykrycie, bez poziomu: p(nag1)+p(nag2)+p(nag3) ≥ próg dobrany
+#    na walidacji) i O3 zgodność poziomów (wśród trafnie wykrytych). Dotąd tylko F1 nag1/2/3 osobno — mieszało O2 z O3;
+#    r3 aug: wykrycie F1 0,627 (P 0,51, R 0,81 — 8,5 tys. wierszy tekstu jako nagłówek), poziom trafny 0,80
+NAG = [ROLE.index(r) for r in ("nag1", "nag2", "nag3") if r in role_used]
+if NAG and wa.sum():
+    def f1n(ps, yt, th):
+        pr = ps[:, NAG].sum(1) >= th; tr_ = np.isin(yt, NAG); tp = int((pr & tr_).sum())
+        return 2 * tp / max(1, pr.sum() + tr_.sum()), tp / max(1, pr.sum()), tp / max(1, tr_.sum())
+    pw = m.predict(X[wa], num_iteration=m.best_iteration); pt = m.predict(X[te], num_iteration=m.best_iteration)
+    th = max(np.arange(0.1, 0.96, 0.025), key=lambda t: f1n(pw, Y[wa], t)[0])
+    f_t, p_t, r_t = f1n(pt, Y[te], th); f_a, p_a, r_a = f1n(pt, Y[te], 0.5)
+    hit = (pt[:, NAG].sum(1) >= th) & np.isin(Y[te], NAG)
+    lvl = float((np.array(NAG)[pt[hit][:, NAG].argmax(1)] == Y[te][hit]).mean()) if hit.any() else 0.0
+    zal["C10_cele_O2_O3"] = {"ok": True, "O2_F1": round(f_t, 4), "O2_P": round(p_t, 4), "O2_R": round(r_t, 4), "prog": round(float(th), 3),
+        "O2_F1_prog_0_5": round(f_a, 4), "O3_poziom_trafny": round(lvl, 4), "cel_O2": 0.90, "cel_O3": 0.85,
+        "remedium": "" if f_t >= 0.9 else "O2 poniżej celu — audyt 10.12: pogrubienie (E1), definicja etykiet, poziomy z dokumentu"}
+    print(f"cele: O2 nagłówki F1 {f_t:.4f} (P {p_t:.3f} R {r_t:.3f}, próg {th:.3f}; przy 0,5: {f_a:.4f}), O3 poziom trafny {lvl:.4f}", flush=True)
 open(f"{O}/przesuniecia.txt", "w").write(",".join(repr(float(d)) for d in (delta if m1 >= m0 - 0.002 else np.zeros(len(ROLE)))) + "\n")
 m.save_model(f"{O}/model.txt", num_iteration=m.best_iteration)
 open(f"{O}/roles.txt", "w").write(",".join(ROLE) + "\n")

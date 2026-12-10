@@ -55,7 +55,7 @@ jobs:
           export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
           set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e
           mkdir -p wyj; cp wyj.log wyj/
-          { echo "### wariant ${{ matrix.wariant }} fold ${{ matrix.fold }} (kod $RC)"; echo '```'; grep -E "^konfiguracja|^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo "### wariant ${{ matrix.wariant }} fold ${{ matrix.fold }} (kod $RC)"; echo '```'; grep -E "^cele:|^konfiguracja|^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $RC
       - name: Wyniki ról do repo (pętla zamknięta planu D — cele_b.py ustala wagi wyboru następnej rundy B)
         if: success() && env.BIEG == '1'
