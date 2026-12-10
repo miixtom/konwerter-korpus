@@ -126,6 +126,13 @@ for k in docs:
     # i porównywalny z wcześniejszymi modelami; w treningu są
     if h15(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
+# 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
+# lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
+def hwal(s): return 15 <= int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 < 25
+wal_first = {}
+for k in docs:
+    if hwal(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: wal_first.setdefault(grp(k), k)
+WAL_DOCS = set(wal_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
 TEKST_PROBKA = float(os.environ.get("TEKST_PROBKA", "0.35"))   # „tekst” to ~88% wierszy: w treningu próbka z wagą 1/p
 rs = np.random.RandomState(1)
@@ -146,14 +153,16 @@ for gi, k in enumerate(docs):
         # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
         if meta.get(k, {}).get("profil") is None or grp(k) in test_first: continue
         is_te = False
-    if not is_te:
+    is_wal = k in WAL_DOCS
+    if not is_te and not is_wal and grp(k) in wal_first: continue   # kopia OAI z walidacji — nie do treningu
+    if not is_te and not is_wal:
         kopie[grp(k)] += 1
         if kopie[grp(k)] > KOPII: poza_kopie += 1; continue
     full = okno(wektor(F, pa))
     y = np.array([ROLE.index(a) if a in ROLE else -1 for a in ya])
-    keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te)
+    keep = (y >= 0) & ((y != 0) | (rs.rand(len(y)) < TEKST_PROBKA) | is_te | is_wal)
     XS.append(full[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
-    if AUG and not is_te and rs.rand() < AUG_FRAC:   # AUG=1: druga kopia dokumentu z losowym marginesem (model uczy się niezależności od kadru skanu)
+    if AUG and not is_te and not is_wal and rs.rand() < AUG_FRAC:   # AUG=1: druga kopia dokumentu z losowym marginesem (model uczy się niezależności od kadru skanu)
         a_, sy_ = rs.uniform(0.0, 0.12), rs.uniform(0.75, 1.0); ax_, sx_ = rs.uniform(0.0, 0.1), rs.uniform(0.8, 1.0)
         XS.append(okno(wektor(margines(F, a_, min(sy_, 1 - a_), ax_, min(sx_, 1 - ax_)), pa))[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
     if is_te:
@@ -163,10 +172,12 @@ X = np.vstack(XS); Y = np.concatenate(YS); G = np.concatenate(GS); del XS, YS, G
 XM = np.vstack(XM)
 role_used = [r for i, r in enumerate(ROLE) if (Y == i).sum() > 0]
 test_doc = {gi for gi, k in enumerate(docs) if k in TEST_DOCS}
-te = np.isin(G, list(test_doc)); tr = ~te
+te = np.isin(G, list(test_doc))
+wal_doc = {gi for gi, k in enumerate(docs) if k in WAL_DOCS}
+wa = np.isin(G, list(wal_doc)); tr = ~te & ~wa
 n_oai = len({grp(k) for k in docs})
 print(f"kopie OAI w treningu ≤ {KOPII}: pominięto {poza_kopie} dokumentów", flush=True)
-print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
+print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, walidacja {wa.sum()} w {len(wal_doc)} dok., test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
 zal = {}
 gtr = {grp(docs[g]) for g in set(G[tr].tolist())}; gte = {grp(docs[g]) for g in set(G[te].tolist())}
@@ -197,7 +208,7 @@ P = dict(objective="multiclass", num_class=len(ROLE), learning_rate=0.08, num_le
 
 def train(idx, rounds=600):
     ds = lgb.Dataset(X[idx], Y[idx], weight=SW[Y[idx]], free_raw_data=True)
-    dv = lgb.Dataset(X[te], Y[te], weight=cw[Y[te]], reference=ds)
+    dv = lgb.Dataset(X[wa], Y[wa], weight=cw[Y[wa]], reference=ds)   # 10.12: walidacja, nie test
     return lgb.train(P, ds, rounds, valid_sets=[dv], callbacks=[lgb.early_stopping(40, verbose=False)])
 
 
@@ -230,6 +241,35 @@ for a, b in zip(Y[te], pr):
 fn = [f"{n}" for n in range(NF)]
 fnames = cechy + [f"p_{c}" for c in cechy] + [f"n_{c}" for c in cechy]
 imp = sorted(zip(fnames, m.feature_importance("gain")), key=lambda x: -x[1])[:25]
+# C9 (10.12) przesunięcia decyzji na klasę: argmax(surowe + δ), δ dobrane na walidacji pod makro-F1 (wzrost
+#    współrzędnościowy, siatka −3…3), ocena na teście obok zwykłego argmax — aplikacja stosuje δ z przesuniecia.txt
+def makro(pred, yt):
+    f = []
+    for r in role_used:
+        c = ROLE.index(r); tp = ((pred == c) & (yt == c)).sum(); fp = ((pred == c) & (yt != c)).sum(); fn_ = ((pred != c) & (yt == c)).sum()
+        f.append(2 * tp / max(1, 2 * tp + fp + fn_))
+    return float(np.mean(f))
+delta = np.zeros(len(ROLE))
+if os.environ.get("PRZESUN", "1") == "1" and wa.sum():
+    rw = m.predict(X[wa], num_iteration=m.best_iteration, raw_score=True); yw = Y[wa]; best = makro(rw.argmax(1), yw)
+    for _ in range(3):
+        for r in role_used:
+            c = ROLE.index(r); d0 = delta[c]
+            for d in np.arange(-3, 3.01, 0.1):
+                delta[c] = d; v = makro((rw + delta).argmax(1), yw)
+                if v > best + 1e-6: best, d0 = v, d
+            delta[c] = d0
+rt = m.predict(X[te], num_iteration=m.best_iteration, raw_score=True)
+m0, m1 = makro(rt.argmax(1), Y[te]), makro((rt + delta).argmax(1), Y[te])
+pr_d = (rt + delta).argmax(1); per_d = {}
+for r in role_used:
+    c = ROLE.index(r); tp = int(((pr_d == c) & (Y[te] == c)).sum()); fp = int(((pr_d == c) & (Y[te] != c)).sum()); fn_ = int(((pr_d != c) & (Y[te] == c)).sum())
+    per_d[r] = {"P": round(tp / max(1, tp + fp), 3), "R": round(tp / max(1, tp + fn_), 3), "F1": round(2 * tp / max(1, 2 * tp + fp + fn_), 3)}
+zal["C9_przesuniecia"] = {"ok": m1 >= m0 - 0.002, "makro_F1_argmax": round(m0, 4), "makro_F1_przesuniete": round(m1, 4),
+    "delta": {r: round(float(delta[ROLE.index(r)]), 2) for r in role_used}, "role_po": per_d,
+    "remedium": "" if m1 >= m0 - 0.002 else "przesunięcia z walidacji nie przenoszą się na test — PRZESUN=0 (aplikacja: brak przesuniecia.txt)"}
+print(f"przesunięcia: makro-F1 testu argmax {m0:.4f} → z δ {m1:.4f}; δ {zal['C9_przesuniecia']['delta']}", flush=True)
+open(f"{O}/przesuniecia.txt", "w").write(",".join(repr(float(d)) for d in (delta if m1 >= m0 - 0.002 else np.zeros(len(ROLE)))) + "\n")
 m.save_model(f"{O}/model.txt", num_iteration=m.best_iteration)
 open(f"{O}/roles.txt", "w").write(",".join(ROLE) + "\n")
 open(f"{O}/cechy.txt", "w").write(",".join(cechy) + "\n")
