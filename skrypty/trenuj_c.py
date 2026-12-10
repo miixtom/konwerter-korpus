@@ -179,6 +179,9 @@ n_oai = len({grp(k) for k in docs})
 print(f"kopie OAI w treningu ≤ {KOPII}: pominięto {poza_kopie} dokumentów", flush=True)
 print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, walidacja {wa.sum()} w {len(wal_doc)} dok., test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
+if os.environ.get("ZRZUT"):   # 10.12: macierz cech do pomiarów szybkości/parametrów (bez ponownego czytania danych B)
+    np.savez(os.environ["ZRZUT"], X=X, Y=Y, G=G, te=te, wa=wa, ROLE=np.array(ROLE), role_used=np.array(role_used)); print("zrzut", os.environ["ZRZUT"], flush=True)
+    if os.environ.get("ZRZUT_STOP") == "1": sys.exit(0)
 zal = {}
 gtr = {grp(docs[g]) for g in set(G[tr].tolist())}; gte = {grp(docs[g]) for g in set(G[te].tolist())}
 oai_tr = {meta.get(docs[g], {}).get("oai", docs[g]) for g in set(G[tr].tolist())}; oai_te = {meta.get(docs[g], {}).get("oai", docs[g]) for g in set(G[te].tolist())}
@@ -246,9 +249,11 @@ for frac in ((0.25, 0.5, 1.0) if os.environ.get("KRZYWA", "1") == "1" else (1.0,
     m = train(idx); per, macro, pr = evaluate(m)
     curve.append({"frac": frac, "dok": len(sel), "wierszy": int(len(idx)), "makro_F1": macro, "iteracje": m.best_iteration})
     print(f"krzywa {int(frac*100)}%: {len(sel)} dok., makro-F1 {macro}, iteracji {m.best_iteration}, {time.time()-t0:.0f} s", flush=True)
-wzrost = round(100 * (curve[-1]["makro_F1"] - curve[-2]["makro_F1"]), 2) if len(curve) > 1 else 0.0
+# 10.12: przy KRZYWA=0 jeden punkt — brak pomiaru, nie „wypłaszczona” (do 10.12 wniosek wypisywany bez pomiaru)
+wzrost = round(100 * (curve[-1]["makro_F1"] - curve[-2]["makro_F1"]), 2) if len(curve) > 1 else None
 zal["C5_krzywa_uczenia"] = {"ok": True, "krzywa": curve, "wzrost_ostatni_krok_pkt": wzrost,
-                            "wniosek": "rośnie — więcej danych B pomoże" if wzrost > 1 else "wypłaszczona — dane nie są wąskim gardłem"}
+                            "wniosek": "nie mierzono (KRZYWA=0)" if wzrost is None else
+                                       "rośnie — więcej danych B pomoże" if wzrost > 1 else "wypłaszczona — dane nie są wąskim gardłem"}
 
 cm = np.zeros((len(role_used), len(role_used)), dtype=int)
 for a, b in zip(Y[te], pr):
