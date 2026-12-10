@@ -18,20 +18,20 @@
    "n": 140795
   },
   "nag1": {
-   "P": 0.477,
-   "R": 0.465,
-   "F1": 0.471,
+   "P": 0.473,
+   "R": 0.459,
+   "F1": 0.466,
    "n": 1218
   },
   "nag2": {
-   "P": 0.298,
-   "R": 0.214,
-   "F1": 0.25,
+   "P": 0.318,
+   "R": 0.227,
+   "F1": 0.265,
    "n": 891
   },
   "nag3": {
    "P": 0.353,
-   "R": 0.416,
+   "R": 0.418,
    "F1": 0.382,
    "n": 1358
   },
@@ -42,31 +42,31 @@
    "n": 1648
   },
   "numer": {
-   "P": 0.789,
-   "R": 0.849,
+   "P": 0.788,
+   "R": 0.85,
    "F1": 0.818,
    "n": 2034
   },
   "spis": {
-   "P": 0.575,
-   "R": 0.744,
-   "F1": 0.648,
+   "P": 0.579,
+   "R": 0.733,
+   "F1": 0.647,
    "n": 715
   },
   "lista": {
-   "P": 0.499,
-   "R": 0.464,
-   "F1": 0.481,
+   "P": 0.496,
+   "R": 0.459,
+   "F1": 0.477,
    "n": 6987
   },
   "podpis": {
-   "P": 0.708,
-   "R": 0.836,
-   "F1": 0.767,
+   "P": 0.715,
+   "R": 0.835,
+   "F1": 0.77,
    "n": 965
   }
  },
- "makro_F1": 0.6132,
+ "makro_F1": 0.6141,
  "zalozenia": {
   "C1_rozlacznosc_po_dokumentach": {
    "ok": true,
@@ -131,8 +131,8 @@
      "frac": 1.0,
      "dok": 558,
      "wierszy": 215422,
-     "makro_F1": 0.6132,
-     "iteracje": 560
+     "makro_F1": 0.6141,
+     "iteracje": 481
     }
    ],
    "wzrost_ostatni_krok_pkt": null,
@@ -140,94 +140,106 @@
   },
   "C9_przesuniecia": {
    "ok": true,
-   "makro_F1_argmax": 0.6131,
-   "makro_F1_przesuniete": 0.6154,
+   "makro_F1_argmax": 0.6141,
+   "makro_F1_przesuniete": 0.6145,
    "delta": {
-    "tekst": 2.3,
-    "nag1": -0.4,
-    "nag2": 0.4,
-    "nag3": -0.5,
-    "pagina": -1.7,
-    "numer": -3.0,
-    "spis": -0.5,
-    "lista": 2.4,
-    "podpis": -3.0
+    "tekst": 2.7,
+    "nag1": 0.1,
+    "nag2": 0.6,
+    "nag3": -0.1,
+    "pagina": -1.3,
+    "numer": -2.8,
+    "spis": 0.0,
+    "lista": 2.7,
+    "podpis": -2.9
    },
    "role_po": {
     "tekst": {
-     "P": 0.957,
-     "R": 0.967,
+     "P": 0.956,
+     "R": 0.969,
      "F1": 0.962
     },
     "nag1": {
      "P": 0.577,
-     "R": 0.429,
-     "F1": 0.492
+     "R": 0.434,
+     "F1": 0.496
     },
     "nag2": {
-     "P": 0.338,
-     "R": 0.204,
-     "F1": 0.255
+     "P": 0.347,
+     "R": 0.198,
+     "F1": 0.252
     },
     "nag3": {
-     "P": 0.518,
-     "R": 0.263,
-     "F1": 0.349
+     "P": 0.531,
+     "R": 0.25,
+     "F1": 0.34
     },
     "pagina": {
-     "P": 0.719,
-     "R": 0.8,
-     "F1": 0.757
+     "P": 0.72,
+     "R": 0.799,
+     "F1": 0.758
     },
     "numer": {
-     "P": 0.899,
-     "R": 0.808,
-     "F1": 0.851
+     "P": 0.911,
+     "R": 0.803,
+     "F1": 0.854
     },
     "spis": {
-     "P": 0.601,
-     "R": 0.601,
-     "F1": 0.601
+     "P": 0.602,
+     "R": 0.596,
+     "F1": 0.599
     },
     "lista": {
-     "P": 0.48,
-     "R": 0.47,
-     "F1": 0.475
+     "P": 0.483,
+     "R": 0.462,
+     "F1": 0.472
     },
     "podpis": {
-     "P": 0.83,
-     "R": 0.767,
-     "F1": 0.797
+     "P": 0.844,
+     "R": 0.759,
+     "F1": 0.799
     }
    },
    "remedium": ""
+  },
+  "C10_cele_O2_O3": {
+   "ok": true,
+   "O2_F1": 0.5351,
+   "O2_P": 0.7876,
+   "O2_R": 0.4052,
+   "prog": 0.95,
+   "O2_F1_prog_0_5": 0.565,
+   "O3_poziom_trafny": 0.6875,
+   "cel_O2": 0.9,
+   "cel_O3": 0.85,
+   "remedium": "O2 poniżej celu — audyt 10.12: pogrubienie (E1), definicja etykiet, poziomy z dokumentu"
   },
   "C6_usuwanie_pagin": {
    "ok": true,
    "progi": {
     "0.0": {
-     "P": 0.7939,
-     "R": 0.9617,
-     "usuniete_nie_pagina": 919,
-     "z_tego_tekst": 848
+     "P": 0.7933,
+     "R": 0.962,
+     "usuniete_nie_pagina": 923,
+     "z_tego_tekst": 846
     },
     "0.5": {
-     "P": 0.8018,
-     "R": 0.9557,
-     "usuniete_nie_pagina": 870,
-     "z_tego_tekst": 804
+     "P": 0.8013,
+     "R": 0.9571,
+     "usuniete_nie_pagina": 874,
+     "z_tego_tekst": 807
     },
     "0.7": {
-     "P": 0.8256,
+     "P": 0.8286,
      "R": 0.9153,
-     "usuniete_nie_pagina": 712,
-     "z_tego_tekst": 663
+     "usuniete_nie_pagina": 697,
+     "z_tego_tekst": 649
     },
     "0.9": {
-     "P": 0.8591,
-     "R": 0.8514,
-     "usuniete_nie_pagina": 514,
-     "z_tego_tekst": 482
+     "P": 0.8676,
+     "R": 0.849,
+     "usuniete_nie_pagina": 477,
+     "z_tego_tekst": 450
     }
    }
   },
@@ -235,13 +247,13 @@
    "ok": true,
    "F1_zwykle": {
     "pagina": 0.7423,
-    "numer": 0.8176
+    "numer": 0.8181
    },
    "F1_margines": {
-    "pagina": 0.7395,
-    "numer": 0.8316
+    "pagina": 0.7402,
+    "numer": 0.8322
    },
-   "spadek_maks_pkt": 0.28,
+   "spadek_maks_pkt": 0.21,
    "remedium": ""
   }
  },
