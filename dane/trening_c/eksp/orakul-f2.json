@@ -202,6 +202,18 @@
    },
    "remedium": ""
   },
+  "C10_cele_O2_O3": {
+   "ok": true,
+   "O2_F1": 0.8446,
+   "O2_P": 0.7428,
+   "O2_R": 0.9787,
+   "prog": 0.225,
+   "O2_F1_prog_0_5": 0.8583,
+   "O3_poziom_trafny": 0.5235,
+   "cel_O2": 0.9,
+   "cel_O3": 0.85,
+   "remedium": "O2 poniżej celu — audyt 10.12: pogrubienie (E1), definicja etykiet, poziomy z dokumentu"
+  },
   "C6_usuwanie_pagin": {
    "ok": true,
    "progi": {
