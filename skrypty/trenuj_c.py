@@ -128,19 +128,23 @@ def grp(k): return meta.get(k, {}).get("oai", k) if GRUPA == "oai" else k
 FOLD = int(os.environ.get("FOLD", "0"))
 def kosz(s): return (int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 + 25 * FOLD) % 100
 def h15(s): return kosz(s) < 15
+# 10.12 E1: r23–r24 to prawie same dokumenty wyboru ukierunkowanego (profil) → test 3 dok. Przy ORAKUL_TYLKO=1 (porównanie
+#    dwóch ramion na tych samych dokumentach) profil dopuszczony do testu/walidacji; zwykły trening bez zmian
+TEST_PROFIL = os.environ.get("TEST_PROFIL", "1" if os.environ.get("ORAKUL_TYLKO") == "1" else "0") == "1"
+def bez_profilu(k): return TEST_PROFIL or meta.get(k, {}).get("profil") is None
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
 for k in docs:
     # DocLayNet i dokumenty wyboru ukierunkowanego (meta „profil”, od r20 — Z9: nag3 ×4) nigdy w teście: test zostaje typowy
     # i porównywalny z wcześniejszymi modelami; w treningu są
-    if h15(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: test_first.setdefault(grp(k), k)
+    if h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
 # 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
 # lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
 def hwal(s): return 15 <= kosz(s) < 25
 wal_first = {}
 for k in docs:
-    if hwal(grp(k)) and not k.startswith("D") and meta.get(k, {}).get("profil") is None: wal_first.setdefault(grp(k), k)
+    if hwal(grp(k)) and not k.startswith("D") and bez_profilu(k): wal_first.setdefault(grp(k), k)
 WAL_DOCS = set(wal_first.values())
 XS, YS, GS, XM, PROBKA_P = [], [], [], [], []
 # 10.12 SZYBKO=1 (S2): konfiguracja do eksperymentów — ~16 min zamiast ~70, wynik ~1 pkt niższy, ranking pomysłów; zwycięzcę
@@ -163,7 +167,7 @@ for gi, k in enumerate(docs):
         is_te = False
     if is_te and k not in TEST_DOCS:
         # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
-        if meta.get(k, {}).get("profil") is None or grp(k) in test_first: continue
+        if bez_profilu(k) or grp(k) in test_first: continue
         is_te = False
     is_wal = k in WAL_DOCS
     if not is_te and not is_wal and grp(k) in wal_first: continue   # kopia OAI z walidacji — nie do treningu
