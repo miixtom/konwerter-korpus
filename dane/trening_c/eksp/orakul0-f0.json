@@ -1,0 +1,249 @@
+{
+ "role_uzyte": [
+  "tekst",
+  "nag1",
+  "nag2",
+  "nag3",
+  "pagina",
+  "numer",
+  "spis",
+  "lista",
+  "podpis"
+ ],
+ "miary": {
+  "tekst": {
+   "P": 0.962,
+   "R": 0.958,
+   "F1": 0.96,
+   "n": 140795
+  },
+  "nag1": {
+   "P": 0.477,
+   "R": 0.465,
+   "F1": 0.471,
+   "n": 1218
+  },
+  "nag2": {
+   "P": 0.298,
+   "R": 0.214,
+   "F1": 0.25,
+   "n": 891
+  },
+  "nag3": {
+   "P": 0.353,
+   "R": 0.416,
+   "F1": 0.382,
+   "n": 1358
+  },
+  "pagina": {
+   "P": 0.64,
+   "R": 0.883,
+   "F1": 0.742,
+   "n": 1648
+  },
+  "numer": {
+   "P": 0.789,
+   "R": 0.849,
+   "F1": 0.818,
+   "n": 2034
+  },
+  "spis": {
+   "P": 0.575,
+   "R": 0.744,
+   "F1": 0.648,
+   "n": 715
+  },
+  "lista": {
+   "P": 0.499,
+   "R": 0.464,
+   "F1": 0.481,
+   "n": 6987
+  },
+  "podpis": {
+   "P": 0.708,
+   "R": 0.836,
+   "F1": 0.767,
+   "n": 965
+  }
+ },
+ "makro_F1": 0.6132,
+ "zalozenia": {
+  "C1_rozlacznosc_po_dokumentach": {
+   "ok": true,
+   "grupa": "oai",
+   "wspolne_oai_trening_test": 0,
+   "remedium": ""
+  },
+  "C2_tylko_czyste": {
+   "ok": true,
+   "odrzucone_brak_ponad_15": 1,
+   "dok_niekompletne_lub_przeglad": 633
+  },
+  "C5_doclaynet": {
+   "ok": true,
+   "dokumentow_w_treningu": 0,
+   "wlaczone": false,
+   "remedium": ""
+  },
+  "C8_kopie_oai": {
+   "ok": true,
+   "limit": 999,
+   "pominieto_dokumentow": 0,
+   "najwiecej_kopii_przed_limitem": 1,
+   "remedium": ""
+  },
+  "C3_bez_ksiazek_oceny": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "C4_licznosc_rol": {
+   "ok": true,
+   "trening": {
+    "tekst": 115678,
+    "nag1": 9820,
+    "nag2": 6334,
+    "nag3": 10463,
+    "pagina": 14438,
+    "numer": 14044,
+    "spis": 4782,
+    "lista": 31721,
+    "podpis": 8142
+   },
+   "test": {
+    "tekst": 140795,
+    "nag1": 1218,
+    "nag2": 891,
+    "nag3": 1358,
+    "pagina": 1648,
+    "numer": 2034,
+    "spis": 715,
+    "lista": 6987,
+    "podpis": 965
+   },
+   "za_malo": [],
+   "remedium": ""
+  },
+  "C5_krzywa_uczenia": {
+   "ok": true,
+   "krzywa": [
+    {
+     "frac": 1.0,
+     "dok": 558,
+     "wierszy": 215422,
+     "makro_F1": 0.6132,
+     "iteracje": 560
+    }
+   ],
+   "wzrost_ostatni_krok_pkt": null,
+   "wniosek": "nie mierzono (KRZYWA=0)"
+  },
+  "C9_przesuniecia": {
+   "ok": true,
+   "makro_F1_argmax": 0.6131,
+   "makro_F1_przesuniete": 0.6154,
+   "delta": {
+    "tekst": 2.3,
+    "nag1": -0.4,
+    "nag2": 0.4,
+    "nag3": -0.5,
+    "pagina": -1.7,
+    "numer": -3.0,
+    "spis": -0.5,
+    "lista": 2.4,
+    "podpis": -3.0
+   },
+   "role_po": {
+    "tekst": {
+     "P": 0.957,
+     "R": 0.967,
+     "F1": 0.962
+    },
+    "nag1": {
+     "P": 0.577,
+     "R": 0.429,
+     "F1": 0.492
+    },
+    "nag2": {
+     "P": 0.338,
+     "R": 0.204,
+     "F1": 0.255
+    },
+    "nag3": {
+     "P": 0.518,
+     "R": 0.263,
+     "F1": 0.349
+    },
+    "pagina": {
+     "P": 0.719,
+     "R": 0.8,
+     "F1": 0.757
+    },
+    "numer": {
+     "P": 0.899,
+     "R": 0.808,
+     "F1": 0.851
+    },
+    "spis": {
+     "P": 0.601,
+     "R": 0.601,
+     "F1": 0.601
+    },
+    "lista": {
+     "P": 0.48,
+     "R": 0.47,
+     "F1": 0.475
+    },
+    "podpis": {
+     "P": 0.83,
+     "R": 0.767,
+     "F1": 0.797
+    }
+   },
+   "remedium": ""
+  },
+  "C6_usuwanie_pagin": {
+   "ok": true,
+   "progi": {
+    "0.0": {
+     "P": 0.7939,
+     "R": 0.9617,
+     "usuniete_nie_pagina": 919,
+     "z_tego_tekst": 848
+    },
+    "0.5": {
+     "P": 0.8018,
+     "R": 0.9557,
+     "usuniete_nie_pagina": 870,
+     "z_tego_tekst": 804
+    },
+    "0.7": {
+     "P": 0.8256,
+     "R": 0.9153,
+     "usuniete_nie_pagina": 712,
+     "z_tego_tekst": 663
+    },
+    "0.9": {
+     "P": 0.8591,
+     "R": 0.8514,
+     "usuniete_nie_pagina": 514,
+     "z_tego_tekst": 482
+    }
+   }
+  },
+  "C7_marginesy": {
+   "ok": true,
+   "F1_zwykle": {
+    "pagina": 0.7423,
+    "numer": 0.8176
+   },
+   "F1_margines": {
+    "pagina": 0.7395,
+    "numer": 0.8316
+   },
+   "spadek_maks_pkt": 0.28,
+   "remedium": ""
+  }
+ },
+ "wynik": "OK"
+}
