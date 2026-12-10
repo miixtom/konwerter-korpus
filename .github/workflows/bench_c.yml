@@ -1,0 +1,34 @@
+name: Pomiar szybkości uczenia C (bench)
+# Warianty parametrów LightGBM przy równym budżecie czasu + krzywa uczenia 25/50/100% dokumentów (wariant szybki).
+# Dane i cechy jak trening C wariant aug (trenuj_c.py ZRZUT). Uruchamiany pushem zmiany bench_c.conf na gałęzi ccr-*.
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ 'bench_c.conf' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        zad: [ "baza:360", "tekst12:360", "goss:360", "lr02:360", "razem:360", "razem_lr12:360",
+               "razem@0.25:3000", "razem@0.5:3000", "razem@1:3000", "tekst12@1:4800" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Dane B i macierz cech
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pip install -q lightgbm numpy
+          mkdir -p dane_b; bash skrypty/wydanie_b.sh pobierz ${{ github.repository }} dane_b dane
+          POCHODNE=1 AUG=1 AUG_FRAC=0.5 POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=0 ZRZUT=m.npz ZRZUT_STOP=1 \
+            python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj | tail -3
+      - name: Pomiar ${{ matrix.zad }}
+        run: |
+          Z="${{ matrix.zad }}"; python3 skrypty/bench_c.py m.npz "${Z##*:}" "${Z%:*}" 2>/dev/null | tee wynik.jsonl
+          { echo "### ${Z}"; echo '```'; cut -c1-400 wynik.jsonl; echo '```'; } >> $GITHUB_STEP_SUMMARY
