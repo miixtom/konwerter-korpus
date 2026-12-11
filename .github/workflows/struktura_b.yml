@@ -30,6 +30,10 @@ jobs:
       - id: p
         run: |
           set -a; . ./b.conf; set +a
+          # strażnik narzędzi (11.12; r25 ruszyła przed wysłaniem paczki): NARZEDZIA w b.conf = commit gałęzi narzedzia-b
+          git fetch -q origin narzedzia-b; G=$(git rev-parse origin/narzedzia-b)
+          case "$G" in "${NARZEDZIA:-brak}"*) echo "### N ✅ narzedzia-b ${G:0:7} = NARZEDZIA" >> $GITHUB_STEP_SUMMARY ;;
+            *) echo "### N ❌ narzedzia-b ${G:0:7} ≠ NARZEDZIA=${NARZEDZIA:-brak} — remedium: wyślij paczkę (pakuj_b.sh), potem wpisz jej commit w b.conf" | tee -a $GITHUB_STEP_SUMMARY; exit 1 ;; esac
           echo "shards=$(python3 -c "import json,os;s=os.environ.get('SHARDS','').split();print(json.dumps([int(x) for x in s] if s else list(range($NSHARD))))")" >> $GITHUB_OUTPUT; cat b.conf
           R=${{ github.repository }}; mkdir -p rap
           # Z6 (08.12, r18: wydanie pełne — 1000 plików — wysyłka 422 w 14/20 przebiegach): pliki starych rund → archiwa
@@ -76,9 +80,10 @@ jobs:
           R=${{ github.repository }}
           id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
           gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
-          git fetch -q origin narzedzia-b
-          git show origin/narzedzia-b:narzedzia-b.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
-          git show origin/narzedzia-b:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          set -a; . ./b.conf; set +a; git fetch -q origin narzedzia-b; N=$(git rev-parse origin/narzedzia-b)
+          case "$N" in "$NARZEDZIA"*) ;; *) echo "narzedzia-b zmienione w trakcie rundy: $N ≠ $NARZEDZIA"; exit 1 ;; esac
+          git show $N:narzedzia-b.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+          git show $N:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
           sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
           ls /home/claude; nproc; df -h / | tail -1
       - uses: actions/download-artifact@v4
