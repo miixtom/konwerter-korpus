@@ -22,7 +22,7 @@ for f in sorted(glob.glob(f"{D}/*.raport.json")):
         elif ID in przeg:
             stat["do_przegladu"] += 1; m = meta.get(ID)
             pr = m.get("proba", 2 if m.get("z_kolejki") else 1) - (1 if ID in bez_proby else 0) if m else 0
-            if m and pr >= 3: odrz.add(m["oai"])     # trzecia nieudana próba — odrzucony z powodem
+            if m and (pr >= 3 or m.get("rodzaj") == "doclaynet"): odrz.add(m["oai"])   # DocLayNet nie wraca w kolejce     # trzecia nieudana próba — odrzucony z powodem
             elif m:
                 q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m}
                 q[m["oai"]]["proba"] = pr + 1
@@ -35,4 +35,8 @@ for f in sorted(glob.glob(f"{D}/*.raport.json")):
 with open(OUT, "w") as o:
     for oai, e in q.items():
         if oai not in done and oai not in odrz: o.write(json.dumps(e, ensure_ascii=False) + "\n")
-print(json.dumps(stat, ensure_ascii=False), "| w kolejce:", sum(1 for _ in open(OUT)))
+# 07.12: wszystkie OAI już obecne w raportach (zebrane, w kolejce, odrzucone) — zbior_b.py ich NIE wybiera jako nowych
+# (rundy 8–15 powtarzały 60–94% dokumentów pod nowymi ID: ta sama książka w treningu i teście), strażnik Z5 to sprawdza
+seen = set(done) | set(odrz) | set(q) | {d["oai"] for f in glob.glob(f"{D}/*.raport.json") for d in json.load(open(f))["dokumenty"].values()}
+open(OUT.rsplit("/", 1)[0] + "/zebrane.txt" if "/" in OUT else "zebrane.txt", "w").write("\n".join(sorted(seen)) + "\n")
+print(json.dumps(stat, ensure_ascii=False), "| w kolejce:", sum(1 for _ in open(OUT)), "| zebranych OAI:", len(seen))

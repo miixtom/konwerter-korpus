@@ -1,0 +1,18 @@
+name: Próbki dokumentów do diagnozy (pobranie do wydania probki; tylko źródła na wolnych licencjach)
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ probki.txt ]   # adresy (jeden na wiersz; nazwa pliku = ostatni człon adresu)
+permissions:
+  contents: write
+jobs:
+  pobierz:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          R=${{ github.repository }}; mkdir -p p
+          gh release view probki -R $R >/dev/null 2>&1 || gh release create probki -R $R --prerelease -t "Próbki do diagnozy" -n "Pliki z otwartych źródeł (Wolne Lektury, Biblioteka Nauki, Internet Archive) do diagnozy błędów aplikacji."
+          for u in $(grep -v '^#' probki.txt); do curl -sSL --retry 3 -o "p/$(basename "$u")" "$u" && ls -la "p/$(basename "$u")"; done
+          gh release upload probki p/* --clobber -R $R

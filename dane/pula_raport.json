@@ -1,0 +1,84 @@
+{
+ "zalozenia": {
+  "P5_kompletnosc": {
+   "ok": true,
+   "odrzucone": []
+  },
+  "P2_bez_duplikatow": {
+   "ok": true,
+   "usuniete_lub_zastapione": 0
+  },
+  "P1_rozlacznosc": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "P4_zrodla": {
+   "ok": true,
+   "dostarczone": {},
+   "remedium": ""
+  },
+  "P3_pokrycie_kategorii": {
+   "ok": true,
+   "braki": {},
+   "remedium": ""
+  },
+  "P6_jezyk": {
+   "ok": true,
+   "usuniete": [
+    "BN-067cf7d74c",
+    "BN-0b83f5647e",
+    "BN-0c4c21debb",
+    "BN-10b5d55490",
+    "BN-157761175f",
+    "BN-1bd40b00f3",
+    "BN-263206c569",
+    "BN-2dbf284055",
+    "BN-2fb39ef116",
+    "IA-1921-USA-Archives-1921-11-00-Shadowland",
+    "WL-der-sandmann",
+    "WL-schiller-der-ring-des-polykrates"
+   ],
+   "usunietych": 12,
+   "udzial_pl": 0.73,
+   "zmiana_jezyka": 0,
+   "zmiana_wstrzymana": false,
+   "remedium": ""
+  }
+ },
+ "nowych": 0,
+ "bylo": 592,
+ "kategorie_glowne": {
+  "ksiazka": 57,
+  "tabele": 59,
+  "ilustracje": 54,
+  "artykul": 36,
+  "wzory": 59,
+  "dwie_kolumny": 14,
+  "skan_rzeczywisty": 153,
+  "literatura": 148
+ },
+ "kategorie_wszystkie": {
+  "ksiazka": 285,
+  "tabele": 122,
+  "artykul": 295,
+  "ilustracje": 90,
+  "wzory": 59,
+  "dwie_kolumny": 58,
+  "skan_rzeczywisty": 153,
+  "rozkladowka": 39,
+  "literatura": 148
+ },
+ "zrodla": {
+  "bn": 284,
+  "ia": 148,
+  "wl": 148
+ },
+ "jezyki": {
+  "pl": 426,
+  "en": 154
+ },
+ "stron": 50151,
+ "razem": 580,
+ "naruszone": []
+}

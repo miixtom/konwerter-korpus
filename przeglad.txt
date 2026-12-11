@@ -1,0 +1,12 @@
+# Przegląd znanych rozwiązań (skrypty/przeglad.py, .github/workflows/przeglad.yml). Zmiana tego pliku (push na ccr-*)
+# uruchamia przegląd — robić to PRZY KAŻDYM AUDYCIE (i przed nowym dużym modułem: dopisać temat i wypchnąć).
+# Wiersz: temat <TAB> zapytanie arXiv <TAB> zapytanie GitHub. Wynik: dane/przeglad/nowe.md (tylko pozycje niewidziane).
+# PRZEBIEG=1
+glify bez ToUnicode	all:"ToUnicode" OR (abs:PDF AND abs:"text extraction" AND abs:glyph)	pdf tounicode glyph recovery
+defekty skanów (augmentacja)	abs:"document image" AND abs:augmentation AND abs:(degradation OR scan)	document image augmentation scan degradation
+rozkładówki, prostowanie, dewarping	abs:(dewarping OR "page curl" OR "book spread") AND abs:document	document dewarping page split
+struktura dokumentu, nagłówki	abs:("logical structure" OR "heading detection" OR "document structure") AND abs:PDF	pdf document structure heading detection
+tabele na skanach	abs:"table detection" OR abs:"table structure recognition"	table structure recognition
+miary parsowania dokumentów	abs:benchmark AND abs:"document parsing"	document parsing benchmark
+OCR polski, korekta po OCR	abs:"post-OCR" OR (abs:OCR AND abs:Polish)	post-ocr correction polish
+przypisy i kolejność czytania	abs:("reading order" OR footnote) AND abs:document	reading order document layout

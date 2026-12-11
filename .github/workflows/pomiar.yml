@@ -1,0 +1,82 @@
+name: Pomiar skuteczności aplikacji (pula × wersje, strażnik M0–M5, trend)
+on:
+  push:
+    branches: [ 'ccr-*' ]
+    paths: [ pomiar.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pomiar
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -a; . ./pomiar.conf; set +a
+          # trening B (wszystkie OAI z raportów i meta wydania struktura-b) — M6: mierzymy tylko na niewidzianych
+          R=${{ github.repository }}; mkdir -p rap
+          bash skrypty/wydanie_b.sh pobierz $R rap || true
+          cp dane/korekty_b/*.raport.json rap/ 2>/dev/null || true
+          python3 skrypty/kolejka_b.py rap kolejka.jsonl | tail -2; [ -s zebrane.txt ] || rm -f zebrane.txt
+          ZEBRANE=zebrane.txt python3 skrypty/pomiar_plan.py dane/pula.jsonl plan.jsonl | tee -a $GITHUB_STEP_SUMMARY
+          echo "shards=$(python3 -c "print(list(range($NSHARD)))")" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with: { name: plan, path: "plan.jsonl\nplan_info.json" }
+  mierz:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Narzędzia
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow table-recognition-metric
+          R=${{ github.repository }}
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          git fetch -q origin narzedzia-b
+          git show origin/narzedzia-b:narzedzia-p.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+          git show origin/narzedzia-b:narzedzia-p.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          ls /home/claude /home/claude/port/tools; nproc; df -h / | tail -1
+      - uses: actions/download-artifact@v4
+        with: { name: plan }
+      - name: Pomiar (pobranie, wzorzec, skan, harness każdej wersji, miary)
+        run: set -a; . ./pomiar.conf; set +a; bash skrypty/pomiar.sh plan.jsonl ${{ matrix.shard }} wyj
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "czesc-${{ matrix.shard }}", path: "wyj/wyniki.jsonl\nwyj/braki.tsv\nwyj/brak_narzedzi.txt", if-no-files-found: warn }
+  scal:
+    needs: [ plan, mierz ]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: czesci }
+      - name: Strażnik M0–M5, trend, lista do naprawy (czerwono, gdy coś złamane — remedium w podsumowaniu)
+        run: |
+          pip install -q rapidfuzz
+          set -a; . ./pomiar.conf; set +a
+          python3 skrypty/pomiar_scal.py czesci czesci/plan/plan.jsonl dane/pomiar && rc=0 || rc=$?
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/pomiar
+          git commit -qm "AUTO: pomiar p$PRZEBIEG ($WERSJE): naruszone $(python3 -c "import json;print(json.load(open('dane/pomiar/raport_p$PRZEBIEG.json'))['naruszone'] or 'brak')")" || true
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
+          exit $rc

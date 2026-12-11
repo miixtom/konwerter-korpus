@@ -1,0 +1,578 @@
+=== ds4sd/DocLayNet-v1.1
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin)
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+---
+annotations_creators:
+- crowdsourced
+license: other
+pretty_name: DocLayNet
+size_categories:
+- 10K<n<100K
+tags:
+- layout-segmentation
+- COCO
+- document-understanding
+- PDF
+task_categories:
+- object-detection
+- image-segmentation
+task_ids:
+- instance-segmentation
+dataset_info:
+  features:
+  - name: image
+    dtype: image
+  - name: bboxes
+    sequence:
+      sequence: float64
+  - name: category_id
+    sequence: int64
+  - name: segmentation
+    sequence:
+      sequence:
+        sequence: float64
+  - name: area
+    sequence: float64
+  - name: pdf_cells
+    list:
+      list:
+      - name: bbox
+        sequence: float64
+      - name: font
+        struct:
+        - name: color
+          sequence: int64
+        - name: name
+          dtype: string
+        - name: size
+          dtype: float64
+      - name: text
+        dtype: string
+  - name: metadata
+    struct:
+    - name: coco_height
+      dtype: int64
+    - name: coco_width
+      dtype: int64
+    - name: collection
+      dtype: string
+    - name: doc_category
+      dtype: string
+    - name: image_id
+      dtype: int64
+    - name: num_pages
+      dtype: int64
+    - name: original_filename
+      dtype: string
+    - name: original_height
+      dtype: float64
+    - name: original_width
+      dtype: float64
+    - name: page_hash
+      dtype: string
+    - name: page_no
+      dtype: int64
+  splits:
+  - name: train
+    num_bytes: 28172005254.125
+    num_examples: 69375
+  - name: test
+    num_bytes: 1996179229.125
+    num_examples: 4999
+  - name: val
+    num_bytes: 2493896901.875
+    num_examples: 6489
+  download_size: 7766115331
+  dataset_size: 32662081385.125
+---
+
+# Dataset Card for DocLayNet v1.1
+
+## Table of Contents
+- [Table of Contents](#table-of-contents)
+- [Dataset Description](#dataset-description)
+  - [Dataset Summary](#dataset-summary)
+  - [Supported Tasks and Leaderboards](#supported-tasks-and-leaderboards)
+- [Dataset Structure](#dataset-structure)
+  - [Data Fields](#data-fields)
+  - [Data Splits](#data-splits)
+- [Dataset Creation](#dataset-creation)
+  - [Annotations](#annotations)
+- [Additional Information](#additional-information)
+  - [Dataset Curators](#dataset-curators)
+  - [Licensing Information](#licensing-information)
+  - [Citation Information](#citation-information)
+  - [Contributions](#contributions)
+
+## Dataset Description
+
+- **Homepage:** https://developer.ibm.com/exchanges/data/all/doclaynet/
+- **Repository:** https://github.com/DS4SD/DocLayNet
+- **Paper:** https://doi.org/10.1145/3534678.3539043
+
+### Dataset Summary
+
+DocLayNet provides page-by-page layout segmentation ground-truth using bounding-boxes for 11 distinct class labels on 80863 unique pages from 6 document categories. It provides several unique features compared to related work such as PubLayNet or DocBank:
+
+1. *Human Annotation*: DocLayNet is hand-annotated by well-trained experts, providing a gold-standard in layout segmentation through human recognition and interpretation of each page layout
+2. *Large layout variability*: DocLayNet includes diverse and complex layouts from a large variety of public sources in Finance, Science, Patents, Tenders, Law texts and Manuals
+3. *Detailed label set*: DocLayNet defines 11 class labels to distinguish layout features in high detail.
+4. *Redundant annotations*: A fraction of the pages in DocLayNet are double- or triple-annotated, allowing to estimate annotation uncertainty and an upper-bound of achievable prediction accuracy with ML models
+5. *Pre-defined train- test- and validation-sets*: DocLayNet provides fixed sets for each to ensure proportional representation of the class-labels and avoid leakage of unique layout styles across the sets.
+
+
+## Dataset Structure
+
+This dataset is structured differently from the other repository [ds4sd/DocLayNet](https://huggingface.co/datasets/ds4sd/DocLayNet), as this one includes the content (PDF cells) of the detections, and abandons the COCO format.
+
+* `image`: page PIL image.
+* `bboxes`: a list of layout bounding boxes.
+* `category_id`: a list of class ids corresponding to the bounding boxes.
+* `segmentation`: a list of layout segmentation polygons.
+* `pdf_cells`: a list of lists corresponding to `bbox`. Each list contains the PDF cells (content) inside the bbox.
+* `metadata`: page and document metadetails.
+
+Bounding boxes classes / categories:
+
+```
+1: Caption
+2: Footnote
+3: Formula
+4: List-item
+5: Page-footer
+6: Page-header
+7: Picture
+8: Section-header
+9: Table
+10: Text
+11: Title
+```
+
+
+The `["metadata"]["doc_category"]` field uses one of the following constants:
+
+{"error":"The dataset has been renamed. Please use the current dataset name."}
+=== ds4sd/DocLayNet
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin)
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+---
+annotations_creators:
+- crowdsourced
+license: other
+pretty_name: DocLayNet
+size_categories:
+- 10K<n<100K
+tags:
+- layout-segmentation
+- COCO
+- document-understanding
+- PDF
+task_categories:
+- object-detection
+- image-segmentation
+task_ids:
+- instance-segmentation
+---
+
+# Dataset Card for DocLayNet
+
+## Table of Contents
+- [Table of Contents](#table-of-contents)
+- [Dataset Description](#dataset-description)
+  - [Dataset Summary](#dataset-summary)
+  - [Supported Tasks and Leaderboards](#supported-tasks-and-leaderboards)
+- [Dataset Structure](#dataset-structure)
+  - [Data Fields](#data-fields)
+  - [Data Splits](#data-splits)
+- [Dataset Creation](#dataset-creation)
+  - [Annotations](#annotations)
+- [Additional Information](#additional-information)
+  - [Dataset Curators](#dataset-curators)
+  - [Licensing Information](#licensing-information)
+  - [Citation Information](#citation-information)
+  - [Contributions](#contributions)
+
+## Dataset Description
+
+- **Homepage:** https://developer.ibm.com/exchanges/data/all/doclaynet/
+- **Repository:** https://github.com/DS4SD/DocLayNet
+- **Paper:** https://doi.org/10.1145/3534678.3539043
+- **Leaderboard:**
+- **Point of Contact:**
+
+### Dataset Summary
+
+DocLayNet provides page-by-page layout segmentation ground-truth using bounding-boxes for 11 distinct class labels on 80863 unique pages from 6 document categories. It provides several unique features compared to related work such as PubLayNet or DocBank:
+
+1. *Human Annotation*: DocLayNet is hand-annotated by well-trained experts, providing a gold-standard in layout segmentation through human recognition and interpretation of each page layout
+2. *Large layout variability*: DocLayNet includes diverse and complex layouts from a large variety of public sources in Finance, Science, Patents, Tenders, Law texts and Manuals
+3. *Detailed label set*: DocLayNet defines 11 class labels to distinguish layout features in high detail.
+4. *Redundant annotations*: A fraction of the pages in DocLayNet are double- or triple-annotated, allowing to estimate annotation uncertainty and an upper-bound of achievable prediction accuracy with ML models
+5. *Pre-defined train- test- and validation-sets*: DocLayNet provides fixed sets for each to ensure proportional representation of the class-labels and avoid leakage of unique layout styles across the sets.
+
+### Supported Tasks and Leaderboards
+
+We are hosting a competition in ICDAR 2023 based on the DocLayNet dataset. For more information see https://ds4sd.github.io/icdar23-doclaynet/.
+
+## Dataset Structure
+
+### Data Fields
+
+DocLayNet provides four types of data assets:
+
+1. PNG images of all pages, resized to square `1025 x 1025px`
+2. Bounding-box annotations in COCO format for each PNG image
+3. Extra: Single-page PDF files matching each PNG image
+4. Extra: JSON file matching each PDF page, which provides the digital text cells with coordinates and content
+
+The COCO image record are defined like this example
+
+```js
+    ...
+    {
+      "id": 1,
+      "width": 1025,
+      "height": 1025,
+      "file_name": "132a855ee8b23533d8ae69af0049c038171a06ddfcac892c3c6d7e6b4091c642.png",
+
+      // Custom fields:
+      "doc_category": "financial_reports" // high-level document category
+      "collection": "ann_reports_00_04_fancy", // sub-collection name
+      "doc_name": "NASDAQ_FFIN_2002.pdf", // original document filename
+      "page_no": 9, // page number in original document
+      "precedence": 0, // Annotation order, non-zero in case of redundant double- or triple-annotation
+    },
+    ...
+```
+
+The `doc_category` field uses one of the following constants:
+
+```
+financial_reports,
+scientific_articles,
+laws_and_regulations,
+government_tenders,
+manuals,
+patents
+```
+
+
+### Data Splits
+
+The dataset provides three splits
+- `train`
+- `val`
+- `test`
+
+## Dataset Creation
+
+### Annotations
+
+#### Annotation process
+
+The labeling guideline used for training of the annotation experts are available at [DocLayNet_Labeling_Guide_Public.pdf](https://raw.githubusercontent.com/DS4SD/DocLayNet/main/assets/DocLayNet_Labeling_Guide_Public.pdf).
+
+
+#### Who are the annotators?
+
+Annotations are crowdsourced.
+
+
+## Additional Information
+
+### Dataset Curators
+
+The dataset is curated by the [Deep Search team](https://ds4sd.github.io/) at IBM Research.
+You can contact us at [deepsearch-core@zurich.ibm.com](mailto:deepsearch-core@zurich.ibm.com).
+
+Curators:
+- Christoph Auer, [@cau-git](https://github.com/cau-git)
+- Michele Dolfi, [@dolfim-ibm](https://github.com/dolfim-ibm)
+- Ahmed Nassar, [@nassarofficial](https://github.com/nassarofficial)
+- Peter Staar, [@PeterStaar-IBM](https://github.com/PeterStaar-IBM)
+
+### Licensing Information
+
+License: [CDLA-Permissive-1.0](https://cdla.io/permissive-1-0/)
+
+
+### Citation Information
+
+
+```bib
+@article{doclaynet2022,
+  title = {DocLayNet: A Large Human-Annotated Dataset for Document-Layout Segmentation},
+  doi = {10.1145/3534678.353904},
+  url = {https://doi.org/10.1145/3534678.3539043},
+  author = {Pfitzmann, Birgit and Auer, Christoph and Dolfi, Michele and Nassar, Ahmed S and Staar, Peter W J},
+{"error":"The dataset has been renamed. Please use the current dataset name."}
+=== docling-project/DocLayNet-v1.2
+directory data 
+file .gitattributes 2461
+file README.md 5995
+file data/test-00000-of-00006.parquet 515258598
+file data/test-00001-of-00006.parquet 433755114
+file data/test-00002-of-00006.parquet 391008800
+file data/test-00003-of-00006.parquet 458137785
+file data/test-00004-of-00006.parquet 266503202
+file data/test-00005-of-00006.parquet 356987377
+file data/train-00000-of-00072.parquet 519150134
+file data/train-00001-of-00072.parquet 519668889
+file data/train-00002-of-00072.parquet 524973937
+file data/train-00003-of-00072.parquet 510024491
+file data/train-00004-of-00072.parquet 516594943
+file data/train-00005-of-00072.parquet 517375241
+file data/train-00006-of-00072.parquet 533123629
+file data/train-00007-of-00072.parquet 543781256
+file data/train-00008-of-00072.parquet 522971737
+file data/train-00009-of-00072.parquet 515439307
+file data/train-00010-of-00072.parquet 524740165
+file data/train-00011-of-00072.parquet 565502188
+file data/train-00012-of-00072.parquet 565902409
+file data/train-00013-of-00072.parquet 532857914
+file data/train-00014-of-00072.parquet 537986923
+file data/train-00015-of-00072.parquet 532562671
+file data/train-00016-of-00072.parquet 552988739
+file data/train-00017-of-00072.parquet 545152422
+file data/train-00018-of-00072.parquet 544892085
+file data/train-00019-of-00072.parquet 561338697
+file data/train-00020-of-00072.parquet 366553286
+file data/train-00021-of-00072.parquet 324789986
+file data/train-00022-of-00072.parquet 321602817
+file data/train-00023-of-00072.parquet 331101135
+file data/train-00024-of-00072.parquet 367918557
+file data/train-00025-of-00072.parquet 364553767
+file data/train-00026-of-00072.parquet 363228470
+file data/train-00027-of-00072.parquet 363339909
+file data/train-00028-of-00072.parquet 359916438
+file data/train-00029-of-00072.parquet 596662612
+file data/train-00030-of-00072.parquet 637583095
+file data/train-00031-of-00072.parquet 625453987
+file data/train-00032-of-00072.parquet 597227930
+file data/train-00033-of-00072.parquet 475358872
+file data/train-00034-of-00072.parquet 451913698
+file data/train-00035-of-00072.parquet 451660876
+file data/train-00036-of-00072.parquet 454378313
+file data/train-00037-of-00072.parquet 702999847
+file data/train-00038-of-00072.parquet 771767272
+file data/train-00039-of-00072.parquet 739443576
+file data/train-00040-of-00072.parquet 770478076
+file data/train-00041-of-00072.parquet 754410373
+file data/train-00042-of-00072.parquet 756620836
+file data/train-00043-of-00072.parquet 583345127
+file data/train-00044-of-00072.parquet 338342817
+file data/train-00045-of-00072.parquet 550047343
+file data/train-00046-of-00072.parquet 510289579
+file data/train-00047-of-00072.parquet 381558072
+file data/train-00048-of-00072.parquet 390191412
+file data/train-00049-of-00072.parquet 383044405
+file data/train-00050-of-00072.parquet 381722807
+file data/train-00051-of-00072.parquet 380067932
+file data/train-00052-of-00072.parquet 390248068
+file data/train-00053-of-00072.parquet 382764074
+file data/train-00054-of-00072.parquet 391057697
+file data/train-00055-of-00072.parquet 380092363
+file data/train-00056-of-00072.parquet 388209915
+file data/train-00057-of-00072.parquet 399426177
+file data/train-00058-of-00072.parquet 403641047
+file data/train-00059-of-00072.parquet 296794996
+file data/train-00060-of-00072.parquet 289954194
+file data/train-00061-of-00072.parquet 478549244
+file data/train-00062-of-00072.parquet 458085959
+file data/train-00063-of-00072.parquet 367359937
+file data/train-00064-of-00072.parquet 392029788
+file data/train-00065-of-00072.parquet 415663158
+file data/train-00066-of-00072.parquet 403874293
+file data/train-00067-of-00072.parquet 413201491
+file data/train-00068-of-00072.parquet 420924736
+file data/train-00069-of-00072.parquet 388975931
+file data/train-00070-of-00072.parquet 388657260
+file data/train-00071-of-00072.parquet 396358736
+file data/validation-00000-of-00007.parquet 457525115
+file data/validation-00001-of-00007.parquet 392337439
+file data/validation-00002-of-00007.parquet 456391956
+file data/validation-00003-of-00007.parquet 571964159
+file data/validation-00004-of-00007.parquet 318412037
+file data/validation-00005-of-00007.parquet 326897935
+file data/validation-00006-of-00007.parquet 444972249
+---
+dataset_info:
+  features:
+  - name: image
+    dtype: image
+  - name: bboxes
+    sequence:
+      sequence: float64
+  - name: category_id
+    sequence: int64
+  - name: segmentation
+    sequence:
+      sequence:
+        sequence: float64
+  - name: area
+    sequence: float64
+  - name: pdf_cells
+    list:
+      list:
+      - name: bbox
+        sequence: float64
+      - name: font
+        struct:
+        - name: color
+          sequence: int64
+        - name: name
+          dtype: string
+        - name: size
+          dtype: float64
+      - name: text
+        dtype: string
+  - name: metadata
+    struct:
+    - name: coco_height
+      dtype: int64
+    - name: coco_width
+      dtype: int64
+    - name: collection
+      dtype: string
+    - name: doc_category
+      dtype: string
+    - name: image_id
+      dtype: int64
+    - name: num_pages
+      dtype: int64
+    - name: original_filename
+      dtype: string
+    - name: original_height
+      dtype: float64
+    - name: original_width
+      dtype: float64
+    - name: page_hash
+      dtype: string
+    - name: page_no
+      dtype: int64
+  - name: pdf
+    dtype: binary
+  - name: modalities
+    sequence: string
+  splits:
+  - name: train
+    num_bytes: 35626146180.25
+    num_examples: 69375
+  - name: validation
+    num_bytes: 3090589267.941
+    num_examples: 6489
+  - name: test
+    num_bytes: 2529339432.131
+    num_examples: 4999
+  download_size: 39770621829
+  dataset_size: 41246074880.322
+configs:
+- config_name: default
+  data_files:
+  - split: train
+    path: data/train-*
+  - split: validation
+    path: data/validation-*
+  - split: test
+    path: data/test-*
+---
+# Dataset Card for DocLayNet v1.2
+
+## Dataset Description
+
+- **Homepage:** https://developer.ibm.com/exchanges/data/all/doclaynet/
+- **Repository:** https://github.com/DS4SD/DocLayNet
+- **Paper:** https://doi.org/10.1145/3534678.3539043
+
+
+### Dataset Summary
+
+This dataset is an extention of the [original DocLayNet dataset](https://github.com/DS4SD/DocLayNet) which embeds the PDF files of the document images inside a binary column.
+
+DocLayNet provides page-by-page layout segmentation ground-truth using bounding-boxes for 11 distinct class labels on 80863 unique pages from 6 document categories. It provides several unique features compared to related work such as PubLayNet or DocBank:
+
+1. *Human Annotation*: DocLayNet is hand-annotated by well-trained experts, providing a gold-standard in layout segmentation through human recognition and interpretation of each page layout
+2. *Large layout variability*: DocLayNet includes diverse and complex layouts from a large variety of public sources in Finance, Science, Patents, Tenders, Law texts and Manuals
+3. *Detailed label set*: DocLayNet defines 11 class labels to distinguish layout features in high detail.
+4. *Redundant annotations*: A fraction of the pages in DocLayNet are double- or triple-annotated, allowing to estimate annotation uncertainty and an upper-bound of achievable prediction accuracy with ML models
+5. *Pre-defined train- test- and validation-sets*: DocLayNet provides fixed sets for each to ensure proportional representation of the class-labels and avoid leakage of unique layout styles across the sets.
+
+
+## Dataset Structure
+
+This dataset is structured differently from the other repository [ds4sd/DocLayNet](https://huggingface.co/datasets/ds4sd/DocLayNet), as this one includes the content (PDF cells) of the detections, and abandons the COCO format.
+
+* `image`: page PIL image.
+* `bboxes`: a list of layout bounding boxes.
+* `category_id`: a list of class ids corresponding to the bounding boxes.
+* `segmentation`: a list of layout segmentation polygons.
+* `area`: Area of the bboxes.
+* `pdf_cells`: a list of lists corresponding to `bbox`. Each list contains the PDF cells (content) inside the bbox.
+* `metadata`: page and document metadetails.
+* `pdf`: Binary blob with the original PDF image.
+
+Bounding boxes classes / categories:
+
+```
+1: Caption
+2: Footnote
+3: Formula
+4: List-item
+5: Page-footer
+6: Page-header
+7: Picture
+8: Section-header
+9: Table
+10: Text
+11: Title
+```
+
+
+The `["metadata"]["doc_category"]` field uses one of the following constants:
+
+```
+* financial_reports,
+* scientific_articles,
+* laws_and_regulations,
+* government_tenders,
+* manuals,
+* patents
+```
+
+
+### Data Splits
+
+The dataset provides three splits
+- `train`
+- `val`
+{"dataset_info":{"default":{"description":"","citation":"","homepage":"","license":"","features":{"image":{"_type":"Image"},"bboxes":[[{"dtype":"float64","_type":"Value"}]],"category_id":[{"dtype":"int64","_type":"Value"}],"segmentation":[[[{"dtype":"float64","_type":"Value"}]]],"area":[{"dtype":"float64","_type":"Value"}],"pdf_cells":[[{"bbox":[{"dtype":"float64","_type":"Value"}],"font":{"color":[{"dtype":"int64","_type":"Value"}],"name":{"dtype":"string","_type":"Value"},"size":{"dtype":"float64","_type":"Value"}},"text":{"dtype":"string","_type":"Value"}}]],"metadata":{"coco_height":{"dtype":"int64","_type":"Value"},"coco_width":{"dtype":"int64","_type":"Value"},"collection":{"dtype":"string","_type":"Value"},"doc_category":{"dtype":"string","_type":"Value"},"image_id":{"dtype":"int64","_type":"Value"},"num_pages":{"dtype":"int64","_type":"Value"},"original_filename":{"dtype":"string","_type":"Value"},"original_height":{"dtype":"float64","_type":"Value"},"original_width":{"dtype":"float64","_type":"Value"},"page_hash":{"dtype":"string","_type":"Value"},"page_no":{"dtype":"int64","_type":"Value"}},"pdf":{"dtype":"binary","_type":"Value"},"modalities":[{"dtype":"string","_type":"Value"}]},"builder_name":"parquet","dataset_name":"doc_lay_net-v1.2","config_name":"default","version":{"version_str":"0.0.0","major":0,"minor":0,"patch":0},"splits":{"train":{"name":"train","num_bytes":35042652413,"num_examples":69375,"dataset_name":null},"validation":{"name":"validation","num_bytes":3032204434,"num_examples":6489,"dataset_name":null},"test":{"name":"test","num_bytes":2482825056,"num_examples":4999,"dataset_name":null}},"download_size":39770621829,"dataset_size":40557681903}},"pending":[],"failed":[],"partial":false}
