@@ -1,0 +1,118 @@
+name: Konwersja offline na emulatorze (W1/W2)
+
+on:
+  workflow_dispatch:
+    inputs:
+      proba_negatywna:
+        description: Symuluj brak komunikatu dla uszkodzonej próbki
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [konwerterpdf-release]
+  schedule:
+    - cron: '17 */3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-konwerter
+  cancel-in-progress: false
+
+env:
+  SOURCE_REPOSITORY: miixtom/KonwerterPDF
+
+jobs:
+  wydanie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+      tag: ${{ steps.release.outputs.tag }}
+      sprawdzone: ${{ steps.cache.outputs.cache-hit }}
+    steps:
+      - name: Odczytaj najnowsze wydanie KonwerterPDF
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.KONWERTERPDF_READ_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo 'Brak sekretu KONWERTERPDF_READ_TOKEN z prawem Contents: read w KonwerterPDF.' >&2
+            exit 1
+          fi
+          release=$(gh api "repos/$SOURCE_REPOSITORY/releases/latest")
+          jq -er '"id=\(.id)\ntag=\(.tag_name)"' <<< "$release" >> "$GITHUB_OUTPUT"
+      - name: Sprawdź, czy wydanie ma zielony wynik
+        if: github.event_name != 'workflow_dispatch'
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/konwerter-emulator.log
+          key: emulator-w1-w2-v1-${{ steps.release.outputs.id }}
+          lookup-only: true
+
+  konwersja:
+    needs: wydanie
+    if: needs.wydanie.outputs.sprawdzone != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    env:
+      PROBA_NEGATYWNA: ${{ inputs.proba_negatywna && '--proba-negatywna' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Przygotuj cztery syntetyczne PDF-y
+        run: |
+          python3 -m pip install 'Pillow>=10.1,<13' 'reportlab>=4,<5'
+          python3 skrypty/probki_emulatora.py "$RUNNER_TEMP/konwerter-probki"
+      - name: Pobierz APK do katalogu tymczasowego runnera
+        env:
+          GH_TOKEN: ${{ secrets.KONWERTERPDF_READ_TOKEN }}
+          RELEASE_TAG: ${{ needs.wydanie.outputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/konwerter-apk"
+          gh release download --repo "$SOURCE_REPOSITORY" --pattern '*.apk' \
+            --dir "$RUNNER_TEMP/konwerter-apk" -- "$RELEASE_TAG"
+          shopt -s nullglob
+          apks=("$RUNNER_TEMP/konwerter-apk/"*.apk)
+          if [[ ${#apks[@]} != 1 ]]; then
+            echo 'Oczekiwano dokładnie jednego APK w wydaniu KonwerterPDF.' >&2
+            exit 1
+          fi
+          mv -- "${apks[0]}" "$RUNNER_TEMP/konwerter.apk"
+      - name: Włącz sprzętową akcelerację emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -w /dev/kvm
+      - name: Sprawdź konwersję bez sieci
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # Obraz Google APIs z translacją ARM dla APK z bibliotekami ARM.
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          emulator-boot-timeout: 360
+          script: >-
+            bash -o pipefail -c 'python3 -u skrypty/test_emulatora.py
+            "$RUNNER_TEMP/konwerter.apk" "$RUNNER_TEMP/konwerter-probki"
+            "$RUNNER_TEMP/konwerter-wyniki" $PROBA_NEGATYWNA 2>&1
+            | tee "$RUNNER_TEMP/konwerter-emulator.log"'
+      - name: Podsumuj wynik
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/konwerter-emulator.log" ]]; then
+            cat "$RUNNER_TEMP/konwerter-emulator.log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Zapisz zaliczenie wydania
+        if: success() && !inputs.proba_negatywna
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/konwerter-emulator.log
+          key: emulator-w1-w2-v1-${{ needs.wydanie.outputs.id }}
