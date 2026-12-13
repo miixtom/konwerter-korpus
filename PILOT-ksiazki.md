@@ -36,3 +36,35 @@ Porównanie z 16fda0c, na tym samym komputerze, cały proces od uruchomienia Pyt
 ```bash
 RUNDY=25-26 KRESKA=1 KRESKA_TYLKO=1 AUG=1 AUG_FRAC=0.5 POCHODNE=1 POMIN_ROLE=ilustracja SZYBKO=1 KRZYWA=0 ITER=25 python3 skrypty/trenuj_c.py dane_pilotu dane/ocena_bn.txt /tmp/wynik-c
 ```
+
+## E5 — osobne ustalanie poziomu rozdziałów, 13.12
+
+Hipoteza: starsze książki mogą pomóc w hierarchii rozdziałów, nawet gdy nie poprawiają wykrywania nagłówków. Porównujemy poziom na tych samych prawidłowo wykrytych wierszach w obrębie każdego detektora. Osobny klasyfikator poziomu uczy się wyłącznie na nagłówkach książek z części treningowej. Dostaje wszystkie wykrycia, dopiero pomiar wykorzystuje prawdę o trafieniu. Wariant stylu dodaje częstość stylu i rangę wielkości pisma w obrębie dokumentu wyznaczoną bez etykiet. Starsze książki dostarczają 26 907 oznaczonych wierszy nagłówków, bez nowego skanowania PDF. Korzystamy z zapisanych cech OCR.
+
+| Model poziomu | 4 klasy, 1589 trafień | 9 ról, 1615 trafień |
+|---|---:|---:|
+| Bazowy wybór poziomu | 50,21% | 50,43% |
+| Osobny model, tylko nowsze książki | 58,87% | 59,77% |
+| Nowsze książki i styl | 58,41% | 59,13% |
+| Nowsze i 195 starszych | 61,08% | 62,71% |
+| Nowsze i 195 starszych, styl | 62,98% | 63,97% |
+
+Średnie z trzech podziałów, te same 36 książek w obu eksperymentach. Wariant dziewięciu ról to krótki trening C (limit 25 iteracji), a nie pomiar zainstalowanej aplikacji. Łącznie 815 → 1018 poprawnych poziomów. Poprawa w 27 książkach, remis w 2, pogorszenie w 7. Średnie F1 detektora 0,5993 we wszystkich wariantach poziomu. W podziale 1 kontrola C4 zgłasza 176/200 wierszy spisu treści w teście. Ten przebieg służy wyłącznie analizie nagłówków. Podziały 0 i 2 przeszły kontrole C.
+
+Przy włączonym stylu sam dodatek archiwum dał +4,84 pkt proc. (zakres bootstrap 1,80 do 8,23). Wkład stylu przy włączonym archiwum to +1,25 pkt proc. (−3,52 do +5,64), poprawa tylko w 8 książkach przy 15 pogorszeniach. Do kolejnej walidacji wybrać prostszy model z archiwum. Bootstrap losuje parami całe książki w każdym podziale, 10 000 powtórzeń. Zakresy 2,5–97,5% opisują zmienność zestawu testowego przy ustalonych modelach.
+
+Koszt Actions 0 USD. W teście dziewięciu ról dodatkowe uczenie i predykcja modelu z archiwum zajęły średnio 1,65 s na podział (ze stylem 1,63 s plus jednorazowe obliczenie cech). Trzy przebiegi C trwały razem ok. 145 s lokalnie. Czasy zależą od obciążenia maszyny. Czas na Androidzie i wyniki po pełnym treningu pozostają do pomiaru.
+
+### Powtórzenie na wspólnej macierzy
+
+Użyć macierzy z poprzedniej sekcji. W trybie dziewięciu ról katalogi 0, 1, 2 muszą zawierać wyniki C z odpowiednich podziałów. Skrypt porównuje wynik na całym teście z C10 przed wybraniem książek. Nieprawidłowości C4 w rolach innych niż nagłówki są raportowane jako ograniczenie pomiaru. Kontrola treningu zachowuje kod błędu.
+
+```bash
+python3 skrypty/poziomy_ksiazek.py /tmp/pilot.npz > poziomy4.jsonl
+for fold in 0 1 2; do
+  FOLD=$fold RUNDY=25-30 KRESKA=1 KRESKA_TYLKO=1 AUG=1 AUG_FRAC=0.5 POCHODNE=1 POMIN_ROLE=ilustracja SZYBKO=1 KRZYWA=0 ITER=25 python3 skrypty/trenuj_c.py dane_pilotu dane/ocena_bn.txt "role9/$fold" || echo "Sprawdź raport C dla podziału $fold"
+done
+python3 skrypty/poziomy_ksiazek.py /tmp/pilot.npz role9 > poziomy9.jsonl
+python3 skrypty/podsumuj_poziomy.py poziomy4.jsonl > poziomy4.csv
+python3 skrypty/podsumuj_poziomy.py poziomy9.jsonl > poziomy9.csv
+```

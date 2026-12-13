@@ -28,7 +28,7 @@ def ocena(p, y, prog):
     }
 
 
-def porownaj(x, y, g, ksiazka, nowe, koszyk, fold, wariant, probka):
+def detektor(x, y, g, ksiazka, nowe, koszyk, wariant, probka):
     wal = nowe & ksiazka & (koszyk >= 15) & (koszyk < 25)
     test = nowe & ksiazka & (koszyk < 15)
     trening = (koszyk >= 25) & (nowe | (ksiazka & (wariant == "archiwum")))
@@ -52,17 +52,21 @@ def porownaj(x, y, g, ksiazka, nowe, koszyk, fold, wariant, probka):
     pt = model.predict(x[test[g]], num_threads=4)
     yt = y[test[g]]
     gt = g[test[g]]
+    return pt, yt, gt, prog, dict(ksiazki_trening=int((trening & ksiazka).sum()),
+                                  ksiazki_test=int(test.sum()), ksiazki_wal=int(wal.sum()),
+                                  wiersze=len(indeks), trening_s=round(czas, 3))
+
+
+def porownaj(x, y, g, ksiazka, nowe, koszyk, fold, wariant, probka):
+    pt, yt, gt, prog, opis = detektor(x, y, g, ksiazka, nowe, koszyk, wariant, probka)
     wyniki = ocena(pt, yt, prog)
     wyniki["F1_srednia_ksiazek"] = np.mean([
         ocena(pt[gt == k], yt[gt == k], prog)["F1"] for k in np.unique(gt)
     ])
-    print(json.dumps(dict(fold=fold, wariant=wariant, prog=prog,
-                          ksiazki_trening=int((trening & ksiazka).sum()),
-                          ksiazki_test=int(test.sum()), ksiazki_wal=int(wal.sum()),
-                          wiersze=len(indeks), trening_s=round(czas, 3), **wyniki)), flush=True)
+    print(json.dumps(dict(fold=fold, wariant=wariant, prog=prog, **opis, **wyniki)), flush=True)
 
 
-def main(plik):
+def wczytaj(plik):
     with np.load(plik) as dane:
         if not dane["pelne_wiersze"] or not dane["grupa_oai"]:
             raise ValueError("Wymagany podział OAI, TEKST_PROBKA=1 i AUG=0")
@@ -74,7 +78,8 @@ def main(plik):
             y[etykiety == role.index(f"nag{nr}")] = nr
         grupy = dane["grupa"]
         rodzaj = dane["rodzaj"]
-        kolumna = list(dane["cechy"]).index("stroke_rel")
+        cechy = list(dane["cechy"])
+        kolumna = cechy.index("stroke_rel")
     aktywne = np.unique(g)
     if len(set(grupy[aktywne])) != len(aktywne):
         raise ValueError("Wybierz tylko jedną wersję każdego OAI")
@@ -87,6 +92,11 @@ def main(plik):
         raise ValueError("Brak starszych książek bez pomiaru grubości pisma")
     # Identyczna próbka pozostałych wierszy we wszystkich wariantach.
     probka = (y > 0) | (np.random.default_rng(42).random(len(g)) < UDZIAL_TLA)
+    return x, y, g, ksiazka, nowe, kosz, probka, cechy
+
+
+def main(plik):
+    x, y, g, ksiazka, nowe, kosz, probka, _ = wczytaj(plik)
     warianty = ["baza", "waga", "archiwum"]
     for fold in range(3):
         for wariant in warianty[fold:] + warianty[:fold]:
