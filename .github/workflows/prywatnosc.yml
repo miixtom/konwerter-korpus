@@ -16,15 +16,19 @@ permissions:
 jobs:
   w5:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20  # pełna kontrola wydań ≈ 650 MB; push sprawdza tylko drzewo (sekundy)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4, przypięte do SHA
         with:
           # push: dokładnie wypchnięty commit; release/schedule/ręcznie: gałąź domyślna
           ref: ${{ github.event_name == 'push' && github.sha || github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Porównaj dokumenty z listą prywatną
+      - name: Dokumenty tylko z listy dozwolonych
         env:
           GH_TOKEN: ${{ github.token }}
           PRYWATNE_SHA256: ${{ secrets.PRYWATNE_SHA256 }}
-        run: python3 skrypty/straznik_w5.py --wydania "$GITHUB_REPOSITORY"
+          ZDARZENIE: ${{ github.event_name }}
+        run: |
+          # push: tylko drzewo repo (szybko, każda gałąź); publikacja/harmonogram/ręcznie: też wszystkie wydania
+          if [ "$ZDARZENIE" = push ]; then python3 skrypty/straznik_w5.py
+          else python3 skrypty/straznik_w5.py --wydania "$GITHUB_REPOSITORY"; fi
