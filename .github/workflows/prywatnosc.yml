@@ -3,7 +3,8 @@ name: Kontrola prywatności W5
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # 14.12: wszystkie gałęzie — dane płyną przez struktura-b i ccr-* (też publiczne), nie tylko main
+    branches: ['**']
   release:
     types: [published, edited]
   schedule:
@@ -17,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4, przypięte do SHA
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          # push: dokładnie wypchnięty commit; release/schedule/ręcznie: gałąź domyślna
+          ref: ${{ github.event_name == 'push' && github.sha || github.event.repository.default_branch }}
           persist-credentials: false
       - name: Porównaj dokumenty z listą prywatną
         env:
