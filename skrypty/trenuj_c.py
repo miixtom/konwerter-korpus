@@ -209,7 +209,12 @@ print(f"konfiguracja: KRESKA {int(KRESKA)}/{int(KRESKA_TYLKO)}, ORAKUL {int(ORAK
 print(f"dokumentów czystych {len(docs)} (unikalnych {GRUPA}: {n_oai}; test {len(test_doc)}), wierszy {len(Y)} (trening {tr.sum()}, walidacja {wa.sum()} w {len(wal_doc)} dok., test {te.sum()}), cech {X.shape[1]}, {time.time()-t0:.0f} s", flush=True)
 
 if os.environ.get("ZRZUT"):   # 10.12: macierz cech do pomiarów szybkości/parametrów (bez ponownego czytania danych B)
-    np.savez(os.environ["ZRZUT"], X=X, Y=Y, G=G, te=te, wa=wa, ROLE=np.array(ROLE), role_used=np.array(role_used)); print("zrzut", os.environ["ZRZUT"], flush=True)
+    np.savez(os.environ["ZRZUT"], X=X, Y=Y, G=G, te=te, wa=wa, ROLE=np.array(ROLE),
+             role_used=np.array(role_used), cechy=np.array(cechy),
+             rodzaj=np.array([meta.get(k, {}).get("rodzaj", "") for k in docs]),
+             grupa=np.array([hashlib.md5(grp(k).encode()).hexdigest() for k in docs]),
+             pelne_wiersze=TEKST_PROBKA == 1 and not AUG, grupa_oai=GRUPA == "oai")
+    print("zrzut", os.environ["ZRZUT"], flush=True)
     if os.environ.get("ZRZUT_STOP") == "1": sys.exit(0)
 zal = {}
 gtr = {grp(docs[g]) for g in set(G[tr].tolist())}; gte = {grp(docs[g]) for g in set(G[te].tolist())}
@@ -239,12 +244,16 @@ P = dict(objective="multiclass", num_class=len(ROLE), learning_rate=0.08, num_le
 if SZYBKO: P.update(learning_rate=0.2, bagging_fraction=0.5, max_bin=63)
 
 
+indeksy_rol = [ROLE.index(r) for r in role_used]
+
+
 def makro(pred, yt):
-    f = []
-    for r in role_used:
-        c = ROLE.index(r); tp = ((pred == c) & (yt == c)).sum(); fp = ((pred == c) & (yt != c)).sum(); fn_ = ((pred != c) & (yt == c)).sum()
-        f.append(2 * tp / max(1, 2 * tp + fp + fn_))
-    return float(np.mean(f))
+    # Jeden histogram par (wzorzec, wynik) zamiast osobnych przebiegów dla każdej roli.
+    n = len(ROLE)
+    macierz = np.bincount(yt * n + pred, minlength=n * n).reshape(n, n)
+    mianownik = macierz.sum(axis=0) + macierz.sum(axis=1)
+    f1 = 2 * macierz.diagonal() / np.maximum(1, mianownik)
+    return float(f1[indeksy_rol].mean())
 
 
 # 10.12: zatrzymanie na makro-F1 walidacji (miara oceny), nie na ważonym logloss — logloss na nowych książkach rośnie
@@ -261,14 +270,15 @@ def train(idx, rounds=int(os.environ.get("ITER", "2000"))):
 
 
 def evaluate(m):
-    pr = m.predict(X[te], num_iteration=m.best_iteration).argmax(1); yt = Y[te]
+    prawdopodobienstwa = m.predict(X[te], num_iteration=m.best_iteration)
+    pr = prawdopodobienstwa.argmax(1); yt = Y[te]
     per = {}
     for r in role_used:
         c = ROLE.index(r); tp = int(((pr == c) & (yt == c)).sum()); fp = int(((pr == c) & (yt != c)).sum()); fn = int(((pr != c) & (yt == c)).sum())
         p = tp / (tp + fp) if tp + fp else 0.0; rc = tp / (tp + fn) if tp + fn else 0.0
         per[r] = {"P": round(p, 3), "R": round(rc, 3), "F1": round(2 * p * rc / (p + rc), 3) if p + rc else 0.0, "n": int((yt == c).sum())}
     macro = round(float(np.mean([per[r]["F1"] for r in role_used])), 4)
-    return per, macro, pr
+    return per, macro, pr, prawdopodobienstwa
 
 
 # krzywa uczenia po dokumentach treningowych
@@ -276,7 +286,7 @@ tr_docs = sorted(set(G[tr])); rng = np.random.RandomState(7); rng.shuffle(tr_doc
 curve = []
 for frac in ((0.25, 0.5, 1.0) if os.environ.get("KRZYWA", "1") == "1" else (1.0,)):
     sel = set(tr_docs[:max(1, int(len(tr_docs) * frac))]); idx = np.where(tr & np.isin(G, list(sel)))[0]
-    m = train(idx); per, macro, pr = evaluate(m)
+    m = train(idx); per, macro, pr, pp = evaluate(m)
     curve.append({"frac": frac, "dok": len(sel), "wierszy": int(len(idx)), "makro_F1": macro, "iteracje": m.best_iteration})
     print(f"krzywa {int(frac*100)}%: {len(sel)} dok., makro-F1 {macro}, iteracji {m.best_iteration}, {time.time()-t0:.0f} s", flush=True)
 # 10.12: przy KRZYWA=0 jeden punkt — brak pomiaru, nie „wypłaszczona” (do 10.12 wniosek wypisywany bez pomiaru)
@@ -299,8 +309,16 @@ if os.environ.get("PRZESUN", "1") == "1" and wa.sum():
     for _ in range(3):
         for r in role_used:
             c = ROLE.index(r); d0 = delta[c]
+            # W tej pętli zmienia się tylko wynik klasy c. Przy remisie
+            # zachowujemy pierwszy indeks, tak jak w numpy.argmax.
+            pozostale = rw + delta
+            pozostale[:, c] = -np.inf
+            rywal = pozostale.argmax(axis=1)
+            wynik_rywala = pozostale[np.arange(len(rywal)), rywal]
             for d in np.arange(-3, 3.01, 0.1):
-                delta[c] = d; v = makro((rw + delta).argmax(1), yw)
+                wynik = rw[:, c] + d
+                wygrywa = (wynik > wynik_rywala) | ((wynik == wynik_rywala) & (c < rywal))
+                v = makro(np.where(wygrywa, c, rywal), yw)
                 if v > best + 1e-6: best, d0 = v, d
             delta[c] = d0
 rt = m.predict(X[te], num_iteration=m.best_iteration, raw_score=True)
@@ -322,7 +340,7 @@ if NAG and wa.sum():
     def f1n(ps, yt, th):
         pr = ps[:, NAG].sum(1) >= th; tr_ = np.isin(yt, NAG); tp = int((pr & tr_).sum())
         return 2 * tp / max(1, pr.sum() + tr_.sum()), tp / max(1, pr.sum()), tp / max(1, tr_.sum())
-    pw = m.predict(X[wa], num_iteration=m.best_iteration); pt = m.predict(X[te], num_iteration=m.best_iteration)
+    pw = m.predict(X[wa], num_iteration=m.best_iteration); pt = pp
     th = max(np.arange(0.1, 0.96, 0.025), key=lambda t: f1n(pw, Y[wa], t)[0])
     f_t, p_t, r_t = f1n(pt, Y[te], th); f_a, p_a, r_a = f1n(pt, Y[te], 0.5)
     hit = (pt[:, NAG].sum(1) >= th) & np.isin(Y[te], NAG)
@@ -342,12 +360,12 @@ if POCHODNE:   # strażnik zgodności cech pochodnych: dokument, strona, 58 cech
             for i in range(len(F)): pf.write(f"{di}\t{int(pa[i])}\t" + " ".join(repr(float(v)) for v in F[i][:NB0]) + "\t" + " ".join(repr(float(v)) for v in Dd[i]) + "\n")
 # próbka do strażnika zgodności Python↔Kotlin (LineRoles.kt): cechy (float32 dokładnie), klasa i surowe wyniki Pythona
 rsz = np.random.RandomState(3); ix = rsz.choice(np.where(te)[0], min(20000, int(te.sum())), replace=False)
-raw = m.predict(X[ix], num_iteration=m.best_iteration, raw_score=True)
+raw = rt[np.searchsorted(np.flatnonzero(te), ix)]
 with open(f"{O}/zgodnosc.tsv", "w") as zf:
     for a, r in zip(ix, raw):
         zf.write(str(int(r.argmax())) + "\t" + " ".join(repr(float(v)) for v in r) + "\t" + " ".join("NaN" if np.isnan(v) else repr(float(v)) for v in X[a]) + "\n")   # Kotlin toDouble: „NaN”, nie „nan”
 # usuwanie pagin/numerów: precyzja i pełność przy progach pewności (błąd = usunięty prawdziwy tekst)
-pp = m.predict(X[te], num_iteration=m.best_iteration); yt = Y[te]
+yt = Y[te]
 drop = [ROLE.index(r) for r in ("pagina", "numer") if r in ROLE]
 progi = {}
 for th in (0.0, 0.5, 0.7, 0.9):
