@@ -75,7 +75,8 @@ jobs:
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
           echo "JOB_T0=$(date +%s)" >> $GITHUB_ENV   # etap_b.sh: harness nie dłużej niż zostało do limitu zadania (timeout-minutes)
-          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy pyarrow
           R=${{ github.repository }}
           id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
@@ -89,6 +90,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: kolejka }
       - name: Książki i artykuły (Biblioteka Nauki, bez zestawu oceny)
+        id: zbior
         run: |
           set -a; . ./b.conf; [ -z "$CELE" ] && [ -s cele.txt ] && . ./cele.txt; set +a; echo "CELE=$CELE NADMIAR=${NADMIAR:-1}"
           # DocLayNet (plan D, b.conf DLN = stron na przebieg): ręczne ramki ról; strony liczą się do budżetu przebiegu
@@ -97,7 +99,8 @@ jobs:
       - name: Wzorzec, skan, harness, cechy, etykiety
         run: set -a; . ./b.conf; set +a; bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN   # set -a: ROZKLADOWKI/MARGINESY dla skan_b.py
       - name: Wynik do wydania struktura-b
-        if: ${{ !cancelled() }}
+        # Po awarii przygotowania nie nadpisuj wyników pustym raportem.
+        if: ${{ !cancelled() && steps.zbior.outcome != 'skipped' }}
         run: |
           set -a; . ./b.conf; set +a; R=${{ github.repository }}
           gh release view struktura-b -R $R >/dev/null 2>&1 || gh release create struktura-b -R $R -t "Struktura B: dane ról wierszy" -n "Cechy wierszy OCR + rola (bez tekstu). Etap B planu struktury KonwerterPDF." || true
@@ -132,11 +135,12 @@ jobs:
           python3 skrypty/duble_b.py rap $RUNDA | tee -a $GITHUB_STEP_SUMMARY || true
           # Z0: każdy przebieg rundy ma raport — brak raportu to utrata po cichu; remedium: SHARDS z brakującymi w b.conf
           set -a; . ./b.conf; set +a
-          S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; BRAK=""
-          for s in $S; do [ -f rap/b_r${RUNDA}_s$s.raport.json ] || BRAK="$BRAK $s"; done
+          S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}
+          BRAK=$(python3 skrypty/braki_b.py rap "$RUNDA" $S)
+          BRAK=${BRAK//$'\n'/ }
           NW=$(bash skrypty/wydanie_b.sh licz $R); REM="w b.conf SHARDS=\"$BRAK\" i ponowny push"; [ "$NW" -ge 990 ] && REM="wydanie pełne ($NW plików, limit 1000) — najpierw wydanie_b.sh scal, potem $REM"
-          if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu:$BRAK — remedium: $REM" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
-          echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$BRAK" ]; then echo "### Z0 ❌ przebiegi bez raportu z planem: $BRAK — remedium: $REM" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
+          echo "### Z0 ✅ wszystkie przebiegi rundy $RUNDA mają raport z planem" >> $GITHUB_STEP_SUMMARY
       - name: Następna runda (AUTO — rundy bez udziału sesji, ze strażnikiem)
         if: ${{ !cancelled() }}
         run: |
@@ -145,7 +149,9 @@ jobs:
           [ "$RUNDA" -lt "${KONIEC:-0}" ] || { echo "### AUTO: koniec (runda $RUNDA = KONIEC)" >> $GITHUB_STEP_SUMMARY; exit 0; }
           R=${{ github.repository }}; mkdir -p rap2
           gh release download struktura-b -R $R -p "b_r${RUNDA}_s*.raport.json" -D rap2 || true
-          N=$(ls rap2 | wc -l); S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; W=$(echo $S | wc -w)
+          S=${SHARDS:-$(seq -s' ' 0 $((NSHARD-1)))}; W=$(echo $S | wc -w)
+          python3 skrypty/braki_b.py rap2 "$RUNDA" $S > braki.txt
+          N=$((W - $(wc -l < braki.txt)))
           Z2=$(python3 -c "import json,glob;print(sum(not json.load(open(f))['zalozenia']['Z2_rozlacznosc_z_ocena']['ok'] for f in glob.glob('rap2/*.json')))")
           # strażnik łańcucha: kolizja z oceną albo ≥ 5 przebiegów bez raportu (awaria) → STOP, decyzja w sesji
           if [ "$Z2" != "0" ] || [ $((W - N)) -ge 5 ]; then
