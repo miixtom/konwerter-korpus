@@ -1,0 +1,52 @@
+{
+ "dok": 83,
+ "stron": 720,
+ "razem": {
+  "tp": 467,
+  "fp": 386,
+  "fn": 311
+ },
+ "kategorie": {
+  "manuals": {
+   "tp": 301,
+   "fp": 106,
+   "fn": 35
+  },
+  "patents": {
+   "tp": 77,
+   "fn": 126,
+   "fp": 139
+  },
+  "financial_reports": {
+   "fn": 150,
+   "fp": 141,
+   "tp": 89
+  },
+  "laws_and_regulations": {}
+ },
+ "fp_rola": {
+  "ilustracja": 94,
+  "poza": 23,
+  "tekst": 145,
+  "pagina": 36,
+  "lista": 7,
+  "tabela": 72,
+  "podpis": 8,
+  "wzor": 1
+ },
+ "fn_rola": {
+  "tekst": 300,
+  "podpis": 4,
+  "lista": 7
+ },
+ "fn_typografia": {
+  "większy stopień": 74,
+  "pogrubiony": 102,
+  "jak tekst (bez sygnału typografii)": 135
+ },
+ "poziom": {
+  "inny": 261,
+  "zgodny": 206
+ },
+ "bledy": []
+}
