@@ -13,14 +13,17 @@ concurrency:
 jobs:
   ocena:
     runs-on: ubuntu-latest
-    timeout-minutes: 345
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
-        shard: [ 0, 1, 2, 3, 4, 5, 6, 7 ]
+        shard: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
     env:
       GH_TOKEN: ${{ github.token }}
       SH: ${{ matrix.shard }}
+      # p2 (15.12): 16 zadań (D3) = 8 części doboru BN × 2 połowy książek; tor cyfrowy i skan osobno, skany sekwencyjnie
+      # (p1: 4 skany równolegle bez OMP_THREAD_LIMIT → 0 z 32 ukończonych w 5 h)
+      BSH: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -44,12 +47,12 @@ jobs:
       - name: Książki (pobranie z Biblioteki Nauki; ten sam dobór co 1.43)
         run: |
           cd skrypty/ocena_ksiazek
-          OUT=$GITHUB_WORKSPACE/bn SHARD=$SH NSHARD=8 N=10 MAXSTR=200 CZAS=60 python3 ksiazki_bn.py | tail -15
+          OUT=$GITHUB_WORKSPACE/bn SHARD=$((SH/2)) NSHARD=8 N=10 MAXSTR=200 CZAS=60 python3 ksiazki_bn.py | tail -15
           ls $GITHUB_WORKSPACE/bn/docs; du -sh $GITHUB_WORKSPACE/bn
       - name: Wzorce i wersje „jako skan”
         run: |
           mkdir -p wz
-          for d in bn/docs/*/; do ID=$(basename $d)
+          i=0; for d in bn/docs/*/; do ID=$(basename $d); i=$((i+1)); [ $((i%2)) -eq $((SH%2)) ] && { rm -rf $d; continue; }
             python3 /home/claude/struktura/wzorzec.py $d/$ID.pdf wz/$ID.json | tail -1 || true
             mkdir -p bn/docs/${ID}_skan && python3 skrypty/ocena_ksiazek/jako_skan.py $d/$ID.pdf bn/docs/${ID}_skan/${ID}_skan.pdf || true
           done
@@ -60,7 +63,12 @@ jobs:
             TABMODEL=$A/tables/tabstrukt.onnx TABCACHE=$PWD/ocrc/tab TABMODE=k INVGATE=on PREP=off WORKERS=$(nproc) KSTD=$H/kc/kotlinc/lib/kotlin-stdlib.jar \
             HOUT=hout$WERSJA ROLEMODEL=$H/role$WERSJA
           [ -d $H/port/v$WERSJA ] && export PTOOLS=$H/port/v$WERSJA HOUT=hout
-          mkdir -p ocrc; timeout ${MIN}m python3 $H/korpus/run_k.py v$WERSJA | tail -25 || true
+          mkdir -p ocrc dc ds; for d in bn/docs/*/; do ID=$(basename $d); case $ID in *_skan) ln -s $PWD/$d ds/$ID;; *) ln -s $PWD/$d dc/$ID;; esac; done
+          T0=$(date +%s)
+          KDOCS=$PWD/dc WORKERS=2 OMP_THREAD_LIMIT=1 timeout 40m python3 $H/korpus/run_k.py v$WERSJA | tail -8 || true
+          echo "tor cyfrowy: $(( ($(date +%s)-T0)/60 )) min"; T1=$(date +%s)
+          KDOCS=$PWD/ds WORKERS=1 OMP_THREAD_LIMIT=1 timeout $((MIN-45))m python3 $H/korpus/run_k.py v$WERSJA | tail -8 || true
+          echo "tor skan: $(( ($(date +%s)-T1)/60 )) min"; for d in ds/*/; do ID=$(basename $d); n=$(pdfinfo $d/$ID.pdf | awk '/^Pages:/{print $2}'); echo "$ID $n str."; done
       - name: Miary struktury
         if: always()
         run: |
