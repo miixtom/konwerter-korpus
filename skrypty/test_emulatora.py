@@ -133,24 +133,37 @@ def sciezka(ekran):
     return [e.get("text", "") for e in ekran if pole(e, "breadcrumb_text")]
 
 
-def wybierz_lokalizacje(nazwy, limit=45, folder=None, urzadzenie=()):
+def wybierz_lokalizacje(nazwy, limit=90, folder=None, urzadzenie=()):
     """Przechodzi w DocumentsUI do lokalizacji z `nazwy`. Selektor często otwiera się od razu w pamięci
     urządzenia (bez przycisku szuflady — przebieg 49482716415): wtedy wystarczy ścieżka z paska nawigacji.
     `folder` (np. 'Download') pozwala dojść do celu przez pamięć urządzenia, gdy selektor otworzył się tam.
     Inaczej lokalizacja jest wybierana z listy (widoczna lub po otwarciu szuflady)."""
+    proba = 0
     do = time.monotonic() + limit
     while time.monotonic() < do:
         ekran = elementy()
         czlony = sciezka(ekran)
         if czlony and (czlony[-1] in nazwy or (folder and czlony[-1] == folder)):
             return
+        # Tytuł paska narzędzi (bez id, u góry ekranu) — gdy w lokalizacji głównej nie ma paska ścieżki.
+        if not czlony and any(e.get("text") in nazwy and not e.get("resource-id")
+                              and int(re.findall(r"\d+", e.get("bounds", "[0,9999]"))[1]) < 300 for e in ekran):
+            return
         if folder and czlony and czlony[-1] in urzadzenie:
             wejdz_do(folder)
             return
-        cel = next((e for e in ekran if pole(e, "root_title") and e.get("text") in nazwy), None)
+        # Pozycja w szufladzie ma id root_title albo android:id/title (przebieg 49487108429); wybór sprawdzany
+        # po ścieżce, na zmianę dotknięcie i klawiatura (dotknięcia w DocumentsUI bywają ignorowane).
+        cel = next((e for e in ekran if e.get("text") in nazwy
+                    and (pole(e, "root_title") or e.get("resource-id") == "android:id/title")), None)
         if cel:
-            dotknij(cel)
-            return
+            if proba % 2 == 0:
+                dotknij(cel)
+            else:
+                aktywuj_klawiatura(cel.get("text", ""))
+            proba += 1
+            time.sleep(2)
+            continue
         szuflada = next((e for e in ekran if e.get("content-desc") in SZUFLADA), None)
         if szuflada:
             dotknij(szuflada)
