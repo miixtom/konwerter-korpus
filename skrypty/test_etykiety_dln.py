@@ -37,6 +37,22 @@ class T(unittest.TestCase):
         self.assertEqual((s["tp"], s["fp"], s["fn"]), (1, 1, 0))
         self.assertEqual(fp, {"nag": 1})   # drugi kawałek leży na tym samym nagłówku wzorcowym
 
+    def test_zapis_bledow(self):
+        G = [[w("Wstęp", 10, 22, role="nag"), w("Metody", 50, 60, role="nag")]]
+        r1 = w("Wstęp", 11, 21, role="nag"); r1["box"] = 1
+        r2 = w("Metody", 50, 60); r2.update(box=2, why="nie_pierwszy")
+        r3 = w("Etykieta", 90, 100, x0=60, x1=100, role="nag"); r3["box"] = 3
+        r4 = w("Obok", 90, 100, x0=200, x1=260); r4["box"] = 4
+        zap = []
+        porownaj([[r1, r2, r3, r4]], G, 10.0, zap, [[600, 800]], [[[40, 80, 300, 120]]])
+        typy = {z["typ"]: z for z in zap}
+        self.assertEqual(sorted(z["typ"] for z in zap), ["fn", "fp", "tp"])
+        self.assertEqual(typy["fn"]["inna"]["why"], "nie_pierwszy")      # przyczyna odrzucenia z wiersza reguł
+        self.assertEqual(typy["fp"]["pasmo"], 1)                          # „Obok” w tym samym pasie
+        self.assertEqual(typy["fp"]["graf_n"], 1)
+        self.assertAlmostEqual(typy["fp"]["graf_min"], 260 * 40 / (600 * 800), places=4)
+        self.assertIsNone(typy["tp"]["graf_min"])
+
     def test_puste(self):
         s, *_ = porownaj([[]], [[]], 10.0)
         self.assertEqual(prf(s), (0.0, 0.0, 0.0))

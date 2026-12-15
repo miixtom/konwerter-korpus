@@ -25,11 +25,30 @@ def zachodzi(a, b):
     return h > 0 and v >= 0.5 * min(a["bot"] - a["top"], b["bot"] - b["top"])
 
 
-def porownaj(reg, dln, body):
-    """Zwraca liczniki dla jednego dokumentu (listy stron wierszy z obu źródeł)."""
+def kontekst(l, R, wym, graf):
+    """Cechy wiersza do diagnostyki E6: położenie na stronie, najmniejsza grafika zawierająca środek (część strony),
+    liczba innych bloków w tym samym pasie (tabela / diagram / układ kolumn)."""
+    W, H = wym if wym else (1.0, 1.0)
+    cx = (l["x0"] + l["x1"]) / 2; cy = (l["top"] + l["bot"]) / 2
+    pola = [(x1 - x0) * (y1 - y0) / max(1.0, W * H) for x0, y0, x1, y1 in (graf or [])
+            if x0 - 1 <= cx <= x1 + 1 and y0 - 1 <= cy <= y1 + 1]
+    pasmo = len({m.get("box") for m in R if m is not l and m.get("box") != l.get("box")
+                 and min(m["bot"], l["bot"]) - max(m["top"], l["top"]) > 0.3 * (l["bot"] - l["top"])})
+    return {"y_rel": round(cy / H, 3), "graf_min": round(min(pola), 4) if pola else None, "graf_n": len(pola), "pasmo": pasmo}
+
+
+def porownaj(reg, dln, body, zapis=None, wym=None, graf=None):
+    """Zwraca liczniki dla jednego dokumentu (listy stron wierszy z obu źródeł). zapis: lista na rekordy błędów."""
     s = Counter(); fp_rola = Counter(); fn_rola = Counter(); fn_typ = Counter(); lvl = Counter()
     przyklady = defaultdict(list)
-    for R, G in zip(reg, dln):
+    POLA = ("t", "sz", "b", "why", "font", "first", "n", "lvl")
+    def rek(typ, li, l, inna, R):
+        if zapis is None: return
+        d = {"typ": typ, "str": li, "body": body, **{k: l[k] for k in POLA if k in l}}
+        if inna is not None: d["inna_rola"] = inna.get("role"); d["inna"] = {k: inna[k] for k in POLA if k in inna}
+        d.update(kontekst(l if typ != "fn" or inna is None else inna, R, wym[li] if wym else None, graf[li] if graf else None))
+        zapis.append(d)
+    for li, (R, G) in enumerate(zip(reg, dln)):
         rn = [l for l in R if l.get("role") == "nag"]
         gn = [l for l in G if l.get("role") == "nag"]
         uzyte = set()
@@ -41,10 +60,12 @@ def porownaj(reg, dln, body):
                 rola = inna["role"] if inna else "brak wiersza"
                 fp_rola[rola] += 1
                 if len(przyklady["fp:" + rola]) < 3: przyklady["fp:" + rola].append(r["t"][:70])
+                rek("fp", li, r, inna, R)
             else:
                 uzyte.add(k); s["tp"] += 1
                 g = gn[k]
                 if "lvl" in r and "lvl" in g: lvl["zgodny" if r["lvl"] == g["lvl"] else "inny"] += 1
+                rek("tp", li, r, g, R)
         for i, g in enumerate(gn):
             if i in uzyte: continue
             s["fn"] += 1
@@ -54,6 +75,7 @@ def porownaj(reg, dln, body):
             if len(przyklady["fn:" + rola]) < 3: przyklady["fn:" + rola].append(g["t"][:70])
             sz, b = g.get("sz", body), g.get("b", False)
             fn_typ["większy stopień" if sz >= body * 1.12 else ("pogrubiony" if b else "jak tekst (bez sygnału typografii)")] += 1
+            rek("fn", li, g, inna, R)
     return s, fp_rola, fn_rola, fn_typ, lvl, przyklady
 
 
@@ -69,7 +91,7 @@ def main(docs, dst, sdir, dst_json=None):
     print(f"wzorzec.py: {WZ.__file__}")
     import dln_b
     razem = Counter(); kat = defaultdict(Counter); FP = Counter(); FN = Counter(); FT = Counter(); LV = Counter()
-    PRZ = defaultdict(list); bledy = []; n_dok = n_str = 0
+    PRZ = defaultdict(list); bledy = []; n_dok = n_str = 0; ZAP = []
     for ID in sorted(os.listdir(docs)):
         d = os.path.join(docs, ID)
         pdf = os.path.join(d, ID + ".pdf")
@@ -83,7 +105,11 @@ def main(docs, dst, sdir, dst_json=None):
         G = json.load(open(os.path.join(d, "dln_wz.json"))); R = json.load(open(os.path.join(d, "reg_wz.json")))
         meta = json.load(open(os.path.join(d, "meta.json"))) if os.path.exists(os.path.join(d, "meta.json")) else {}
         k = meta.get("dln_kategoria", "?")
-        s, fp, fn, ft, lv, prz = porownaj(R["strony_wiersze"], G["strony_wiersze"], R.get("body", 10.0))
+        zap = []
+        s, fp, fn, ft, lv, prz = porownaj(R["strony_wiersze"], G["strony_wiersze"], R.get("body", 10.0), zap,
+                                          R.get("strony_wym"), R.get("strony_grafika"))
+        for z in zap: z["dok"] = ID; z["kat"] = k
+        ZAP += zap
         razem += s; kat[k] += s; FP += fp; FN += fn; FT += ft; LV += lv
         for kk, v in prz.items():
             PRZ[kk] += v[:max(0, 3 - len(PRZ[kk]))]
@@ -101,7 +127,12 @@ def main(docs, dst, sdir, dst_json=None):
           "— poziom DocLayNet też z rangi stopnia (dln_b.py), więc to zgodność dwóch heurystyk, nie prawda.", "",
           "**Fałszywe nagłówki reguł — rola wg ramek DocLayNet:** " + ", ".join(f"{k} {v}" for k, v in FP.most_common()),
           "", "**Pominięte nagłówki — jak oznaczyły je reguły:** " + ", ".join(f"{k} {v}" for k, v in FN.most_common()),
-          "", "**Typografia pominiętych:** " + ", ".join(f"{k} {v}" for k, v in FT.most_common()), "", "Przykłady (≤ 3):"]
+          "", "**Typografia pominiętych:** " + ", ".join(f"{k} {v}" for k, v in FT.most_common())]
+    wfn = Counter(z.get("inna", {}).get("why", "?") for z in ZAP if z["typ"] == "fn")
+    if any(k != "?" for k in wfn):   # WZ_DIAG=1
+        L += ["", "**Pominięte — przyczyna odrzucenia przez reguły (WZ_DIAG):** " +
+              ", ".join(f"{k or '-'} {v}" for k, v in wfn.most_common(15))]
+    L += ["", "Przykłady (≤ 3):"]
     for kk in sorted(PRZ):
         L.append(f"- {kk}: " + " | ".join(PRZ[kk]))
     if bledy:
@@ -110,6 +141,9 @@ def main(docs, dst, sdir, dst_json=None):
     if dst_json:
         json.dump({"dok": n_dok, "stron": n_str, "razem": razem, "kategorie": kat, "fp_rola": FP, "fn_rola": FN,
                    "fn_typografia": FT, "poziom": LV, "bledy": bledy}, open(dst_json, "w"), ensure_ascii=False, indent=1)
+    if dst_json:
+        with open(os.path.splitext(dst_json)[0] + "_bledy.jsonl", "w", encoding="utf-8") as fz:
+            for z in ZAP: fz.write(json.dumps(z, ensure_ascii=False) + "\n")
     print("\n".join(L[:6]))
     return 0 if n_dok else 1
 

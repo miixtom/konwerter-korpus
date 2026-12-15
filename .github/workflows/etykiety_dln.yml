@@ -1,6 +1,7 @@
 name: Etykiety nagłówków vs DocLayNet (pomiar)
 # 15.12 (PLAN KonwerterPDF, krok po E4; zgoda użytkownika): ile z sufitu O2 to szum etykiet reguł wzorzec.py na dokumentach
 # bez zakładek. Wzorzec = ręczne ramki DocLayNet (dln_b.py), etykiety = skrypty/wzorzec.py na tych samych wierszach.
+# E6: warianty reguł (WZ_E6) i diagnostyka (WZ_DIAG) na zbiorze dev; ocena na rozłącznym zbiorze test.
 # Bez sekretów i bez dostępu do prywatnych repozytoriów; dane publiczne (CDLA-Permissive-1.0).
 on:
   push:
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   pomiar:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4, przypięte do SHA
       - name: Biblioteki
@@ -26,14 +27,38 @@ jobs:
         run: |
           set -a; . ./etykiety_dln.conf; set +a
           export RUNDA=0 NSHARD=20 ZEBRANE=/tmp/brak-zebranych.txt
-          mkdir -p /tmp/b/docs
-          for s in $SHARDY; do python3 skrypty/dln_b.py pobierz /tmp/b "$s" "$STRON" || echo "::warning::shard $s nie pobrany"; done
-          echo "dokumentów: $(ls /tmp/b/docs | wc -l)"
-      - name: Porównanie etykiet
+          for z in $ZBIORY; do
+            Z=$(echo $z | tr a-z A-Z); SH=$(eval echo \$$Z); ST=$(eval echo \$${Z}_STRON)
+            mkdir -p /tmp/$z/docs
+            for s in $SH; do python3 skrypty/dln_b.py pobierz /tmp/$z "$s" "$ST" || echo "::warning::$z shard $s nie pobrany"; done
+            echo "$z: dokumentów $(ls /tmp/$z/docs | wc -l)"
+          done
+      - name: Porównanie etykiet (warianty)
         run: |
-          mkdir -p dane/etykiety_dln
-          python3 skrypty/etykiety_dln.py /tmp/b/docs dane/etykiety_dln/wynik.md skrypty dane/etykiety_dln/wynik.json
-          cat dane/etykiety_dln/wynik.md >> "$GITHUB_STEP_SUMMARY"
+          set -a; . ./etykiety_dln.conf; set +a
+          mkdir -p wyn
+          for z in $ZBIORY; do
+            O=dane/etykiety_dln/$z; mkdir -p $O
+            for v in $WARIANTY; do
+              DIAG=0; E6=""
+              for t in $(echo $v | tr '+' ' '); do
+                case $t in diag) DIAG=1;; b[0-9]*) E6="${E6:+$E6,}$t";; bazowy) ;; *) echo "::error::nieznany token $t"; exit 1;; esac
+              done
+              echo "=== $z / $v (WZ_DIAG=$DIAG WZ_E6=$E6)"
+              WZ_DIAG=$DIAG WZ_E6=$E6 python3 skrypty/etykiety_dln.py /tmp/$z/docs $O/$v.md skrypty $O/$v.json
+              mv $O/${v}_bledy.jsonl wyn/${z}_${v}_bledy.jsonl
+              { echo "## $z / $v"; cat $O/$v.md; } >> "$GITHUB_STEP_SUMMARY"
+            done
+            # niezmiennik: diagnostyka nie zmienia etykiet
+            if [ -f $O/bazowy.json ] && [ -f $O/diag.json ]; then
+              python3 -c "import json,sys; a,b=(json.load(open(f'$O/{x}.json'))['razem'] for x in ('bazowy','diag')); print('bazowy',a,'diag',b); sys.exit(a!=b)"
+            fi
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: etykiety-dln-bledy
+          path: wyn/
+          retention-days: 14
       - name: Zapis wyniku
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
