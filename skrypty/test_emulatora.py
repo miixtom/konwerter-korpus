@@ -54,6 +54,17 @@ def zrzut(opis):
         print("Input (obscured/untrusted/touchable):\n  " + "\n  ".join(
             w.strip()[:200] for w in wejscie.splitlines()
             if re.search(r"obscur|untrusted|touchOcclusion|documentsui", w, re.I))[:3000], flush=True)
+        def logcat(*a):
+            return subprocess.run(["adb", "logcat", "-d", *a], capture_output=True, text=True,
+                                  errors="replace", timeout=25).stdout
+        awarie = logcat("-b", "crash", "-t", "80")
+        if awarie.strip():
+            print("Logcat (bufor awarii):\n" + awarie[-6000:], flush=True)
+        zdarzenia = logcat("-b", "main,system,events", "-t", "4000")
+        istotne = [w for w in zdarzenia.splitlines()
+                   if re.search(rf"{re.escape(APP)}|has died|lowmemorykiller|am_kill|am_crash|am_anr|"
+                                r"OutOfMemory|FATAL", w)]
+        print("Logcat (proces aplikacji):\n  " + "\n  ".join(w[:300] for w in istotne[-60:]), flush=True)
         for e in elementy():
             tekst, opis_e, ident = e.get("text", ""), e.get("content-desc", ""), e.get("resource-id", "")
             if tekst or opis_e or ident:
