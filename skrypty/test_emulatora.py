@@ -109,12 +109,29 @@ def otworz_selektor(przycisk, opis, proby=3, limit=20):
     raise RuntimeError(f"Nie otworzył się systemowy selektor plików po dotknięciu: {opis}.")
 
 
-def wybierz_lokalizacje(nazwy, limit=45):
-    """Wybiera lokalizację w DocumentsUI: bezpośrednio, gdy lista lokalizacji jest widoczna (szeroki ekran,
-    otwarta szuflada), albo po otwarciu szuflady przyciskiem nawigacji."""
+def sciezka(ekran):
+    """Kolejne człony ścieżki z paska nawigacji DocumentsUI (np. ['sdk_gphone_x86_64', 'Documents'])."""
+    return [e.get("text", "") for e in ekran if pole(e, "breadcrumb_text")]
+
+
+def wybierz_lokalizacje(nazwy, limit=45, folder=None, urzadzenie=()):
+    """Przechodzi w DocumentsUI do lokalizacji z `nazwy`. Selektor często otwiera się od razu w pamięci
+    urządzenia (bez przycisku szuflady — przebieg 49482716415): wtedy wystarczy ścieżka z paska nawigacji.
+    `folder` (np. 'Download') pozwala dojść do celu przez pamięć urządzenia, gdy selektor otworzył się tam.
+    Inaczej lokalizacja jest wybierana z listy (widoczna lub po otwarciu szuflady)."""
     do = time.monotonic() + limit
     while time.monotonic() < do:
         ekran = elementy()
+        czlony = sciezka(ekran)
+        if czlony and (czlony[-1] in nazwy or (folder and czlony[-1] == folder)):
+            return
+        if folder and czlony and czlony[-1] in urzadzenie:
+            wejscie = next((e for e in ekran if e.get("text") == folder and e.get("resource-id") == "android:id/title"),
+                           None)
+            if wejscie:
+                dotknij(wejscie)
+                time.sleep(1)
+                continue
         cel = next((e for e in ekran if pole(e, "root_title") and e.get("text") in nazwy), None)
         if cel:
             dotknij(cel)
@@ -143,7 +160,8 @@ def wybierz_folder_wyniku():
 def uruchom_konwersje(nazwa):
     otworz_aplikacje()
     otworz_selektor("btnPickPdf", "przycisk wyboru PDF")
-    wybierz_lokalizacje({"Downloads"})
+    model = adb("shell", "getprop", "ro.product.model")
+    wybierz_lokalizacje({"Downloads"}, folder="Download", urzadzenie={model, "Internal storage"})
     dotknij_gdy(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
