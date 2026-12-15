@@ -145,13 +145,33 @@ def wybierz_lokalizacje(nazwy, limit=45, folder=None, urzadzenie=()):
     raise RuntimeError(f"Upłynął czas oczekiwania: lokalizacja {sorted(nazwy)} w selektorze plików.")
 
 
+def wejdz_do(folder, limit=45):
+    """Wchodzi do folderu w DocumentsUI i sprawdza to po ścieżce; ponawia dotknięcie, bo lista potrafi się
+    przesunąć tuż po wczytaniu (komunikat „Can't use this folder” — przebieg 49483400904)."""
+    do = time.monotonic() + limit
+    while time.monotonic() < do:
+        ekran = elementy()
+        czlony = sciezka(ekran)
+        if czlony and czlony[-1] == folder:
+            return
+        wejscie = next((e for e in ekran if e.get("text") == folder and e.get("resource-id") == "android:id/title"),
+                       None)
+        if wejscie:
+            dotknij(wejscie)
+            time.sleep(2)
+        else:
+            time.sleep(1)
+    zrzut(f"folder {folder}")
+    raise RuntimeError(f"Upłynął czas oczekiwania: folder {folder}.")
+
+
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     otworz_selektor("btnPickOut", "przycisk wyboru folderu")
     model = adb("shell", "getprop", "ro.product.model")
     wybierz_lokalizacje({model, "Internal storage"})
-    dotknij_gdy(lambda e: e.get("text") == "Documents", "folder Documents")
-    dotknij_gdy(lambda e: e.get("text") == "KonwerterWyniki", "folder wynikowy")
+    wejdz_do("Documents")
+    wejdz_do("KonwerterWyniki")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == "KonwerterWyniki"), "wybrany folder")
