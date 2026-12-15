@@ -14,6 +14,10 @@ from zipfile import BadZipFile, ZipFile
 APP = "pl.arena.konwerterpdf"
 WYNIKI = "/sdcard/Documents/KonwerterWyniki"
 EKRAN = "/sdcard/konwerter-ci.xml"
+# Przycisk szuflady lokalizacji w DocumentsUI (Android 11, angielski i polski interfejs).
+SZUFLADA = {"Show roots", "Pokaż katalogi główne", "Open navigation drawer"}
+DIAG = None  # katalog na zrzuty ekranu przy błędzie (ustawiany w main)
+_zrzuty = 0
 
 
 def adb(*args, limit=25):
@@ -32,6 +36,29 @@ def pole(element, identyfikator):
     return element.get("resource-id", "").endswith(f":id/{identyfikator}")
 
 
+def zrzut(opis):
+    """Zapisuje stan ekranu (PNG, XML, aktywne okno) i wypisuje widoczne elementy do logu."""
+    global _zrzuty
+    print(f"--- Stan ekranu przy błędzie: {opis}", flush=True)
+    try:
+        okno = adb("shell", "dumpsys", "window", "displays")
+        fokus = [w.strip() for w in okno.splitlines() if "mCurrentFocus" in w or "mFocusedApp" in w]
+        print("\n".join(fokus[:2]), flush=True)
+        for e in elementy():
+            tekst, opis_e, ident = e.get("text", ""), e.get("content-desc", ""), e.get("resource-id", "")
+            if tekst or opis_e or ident:
+                print(f"  [{e.get('package', '')}] id={ident} text={tekst!r} desc={opis_e!r} bounds={e.get('bounds', '')}",
+                      flush=True)
+        if DIAG:
+            _zrzuty += 1
+            DIAG.mkdir(parents=True, exist_ok=True)
+            adb("pull", EKRAN, str(DIAG / f"{_zrzuty:02d}-ekran.xml"))
+            adb("shell", "screencap", "-p", "/sdcard/konwerter-ci.png")
+            adb("pull", "/sdcard/konwerter-ci.png", str(DIAG / f"{_zrzuty:02d}-ekran.png"))
+    except (subprocess.SubprocessError, OSError, ET.ParseError) as blad:
+        print(f"  (zrzut nieudany: {blad})", flush=True)
+
+
 def czekaj(warunek, opis, limit=45):
     do = time.monotonic() + limit
     while time.monotonic() < do:
@@ -39,6 +66,7 @@ def czekaj(warunek, opis, limit=45):
         if wynik:
             return wynik
         time.sleep(1)
+    zrzut(opis)
     raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
 
 
@@ -62,14 +90,47 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_lokalizacje(nazwy):
-    dotknij_gdy(lambda e: e.get("content-desc") == "Show roots", "menu lokalizacji dokumentów")
-    dotknij_gdy(lambda e: pole(e, "root_title") and e.get("text") in nazwy, "lokalny dysk urządzenia")
+def w_selektorze(ekran):
+    return any("documentsui" in e.get("package", "") for e in ekran)
+
+
+def otworz_selektor(przycisk, opis, proby=3, limit=20):
+    """Dotyka przycisku aplikacji i czeka na systemowy selektor plików; ponawia, gdy dotknięcie przepadło
+    (np. ekran aplikacji jeszcze się układał) albo selektor uruchamia się wolno przy pierwszym starcie."""
+    for proba in range(1, proby + 1):
+        dotknij_gdy(lambda e: pole(e, przycisk), opis)
+        do = time.monotonic() + limit
+        while time.monotonic() < do:
+            if w_selektorze(elementy()):
+                return
+            time.sleep(1)
+        print(f"Selektor plików nie otworzył się po dotknięciu „{opis}” (próba {proba}/{proby}).", flush=True)
+    zrzut(f"selektor plików po „{opis}”")
+    raise RuntimeError(f"Nie otworzył się systemowy selektor plików po dotknięciu: {opis}.")
+
+
+def wybierz_lokalizacje(nazwy, limit=45):
+    """Wybiera lokalizację w DocumentsUI: bezpośrednio, gdy lista lokalizacji jest widoczna (szeroki ekran,
+    otwarta szuflada), albo po otwarciu szuflady przyciskiem nawigacji."""
+    do = time.monotonic() + limit
+    while time.monotonic() < do:
+        ekran = elementy()
+        cel = next((e for e in ekran if pole(e, "root_title") and e.get("text") in nazwy), None)
+        if cel:
+            dotknij(cel)
+            return
+        szuflada = next((e for e in ekran if e.get("content-desc") in SZUFLADA), None)
+        if szuflada:
+            dotknij(szuflada)
+            time.sleep(2)  # szuflada musi się rozsunąć, zanim kolejny zrzut; inaczej drugie dotknięcie trafi w nią
+        time.sleep(1)
+    zrzut(f"lokalizacja {sorted(nazwy)} w selektorze plików")
+    raise RuntimeError(f"Upłynął czas oczekiwania: lokalizacja {sorted(nazwy)} w selektorze plików.")
 
 
 def wybierz_folder_wyniku():
     otworz_aplikacje()
-    dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
+    otworz_selektor("btnPickOut", "przycisk wyboru folderu")
     model = adb("shell", "getprop", "ro.product.model")
     wybierz_lokalizacje({model, "Internal storage"})
     dotknij_gdy(lambda e: e.get("text") == "Documents", "folder Documents")
@@ -81,7 +142,7 @@ def wybierz_folder_wyniku():
 
 def uruchom_konwersje(nazwa):
     otworz_aplikacje()
-    dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
+    otworz_selektor("btnPickPdf", "przycisk wyboru PDF")
     wybierz_lokalizacje({"Downloads"})
     dotknij_gdy(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
@@ -157,6 +218,8 @@ def main():
     parser.add_argument("--proba-negatywna", action="store_true", help="Symuluje brak komunikatu dla uszkodzonej próbki.")
     opcje = parser.parse_args()
     opcje.wyniki.mkdir(parents=True, exist_ok=True)
+    global DIAG
+    DIAG = opcje.wyniki / "diag"
 
     with ZipFile(opcje.apk) as apk:
         abi_apk = {nazwa.split("/")[1] for nazwa in apk.namelist() if nazwa.startswith("lib/") and nazwa.endswith(".so")}
