@@ -111,6 +111,14 @@ jobs:
           if [[ -f "$RUNNER_TEMP/konwerter-emulator.log" ]]; then
             cat "$RUNNER_TEMP/konwerter-emulator.log" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Zrzuty ekranu przy błędzie (syntetyczne próbki, 7 dni)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: emulator-diag
+          path: ${{ runner.temp }}/konwerter-wyniki/diag
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Zapisz zaliczenie wydania
         if: success() && !inputs.proba_negatywna
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
