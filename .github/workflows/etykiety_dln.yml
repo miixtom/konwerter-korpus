@@ -1,0 +1,41 @@
+name: Etykiety nagłówków vs DocLayNet (pomiar)
+# 15.12 (PLAN KonwerterPDF, krok po E4; zgoda użytkownika): ile z sufitu O2 to szum etykiet reguł wzorzec.py na dokumentach
+# bez zakładek. Wzorzec = ręczne ramki DocLayNet (dln_b.py), etykiety = skrypty/wzorzec.py na tych samych wierszach.
+# Bez sekretów i bez dostępu do prywatnych repozytoriów; dane publiczne (CDLA-Permissive-1.0).
+on:
+  push:
+    branches: [ pomiar-dln ]
+    paths: [ etykiety_dln.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: etykiety-dln
+  cancel-in-progress: false
+jobs:
+  pomiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4, przypięte do SHA
+      - name: Biblioteki
+        run: python3 -m pip install -q 'pdfminer.six>=20231228' 'pypdf>=4,<7' 'pyarrow>=14'
+      - name: Testy logiki porównania
+        run: python3 -m unittest skrypty/test_etykiety_dln.py
+      - name: Pobranie stron DocLayNet
+        run: |
+          set -a; . ./etykiety_dln.conf; set +a
+          export RUNDA=0 NSHARD=20 ZEBRANE=/tmp/brak-zebranych.txt
+          mkdir -p /tmp/b/docs
+          for s in $SHARDY; do python3 skrypty/dln_b.py pobierz /tmp/b "$s" "$STRON" || echo "::warning::shard $s nie pobrany"; done
+          echo "dokumentów: $(ls /tmp/b/docs | wc -l)"
+      - name: Porównanie etykiet
+        run: |
+          mkdir -p dane/etykiety_dln
+          python3 skrypty/etykiety_dln.py /tmp/b/docs dane/etykiety_dln/wynik.md skrypty dane/etykiety_dln/wynik.json
+          cat dane/etykiety_dln/wynik.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Zapis wyniku
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/etykiety_dln; git commit -qm "AUTO: pomiar etykiet nagłówków vs DocLayNet [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 15; done
