@@ -44,6 +44,13 @@ def zrzut(opis):
         okno = adb("shell", "dumpsys", "window", "displays")
         fokus = [w.strip() for w in okno.splitlines() if "mCurrentFocus" in w or "mFocusedApp" in w]
         print("\n".join(fokus[:2]), flush=True)
+        okna = adb("shell", "dumpsys", "window", "windows")
+        widoczne = [w.strip() for w in okna.splitlines() if w.strip().startswith("Window #")]
+        print("Okna:\n  " + "\n  ".join(widoczne[:15]), flush=True)
+        wejscie = adb("shell", "dumpsys", "input")
+        print("Input (obscured/untrusted/touchable):\n  " + "\n  ".join(
+            w.strip()[:200] for w in wejscie.splitlines()
+            if re.search(r"obscur|untrusted|touchOcclusion|documentsui", w, re.I))[:3000], flush=True)
         for e in elementy():
             tekst, opis_e, ident = e.get("text", ""), e.get("content-desc", ""), e.get("resource-id", "")
             if tekst or opis_e or ident:
@@ -155,12 +162,32 @@ def _zawiera(element, x, y):
     return x1 <= x <= x2 and y1 <= y <= y2
 
 
-def wejdz_do(folder, limit=45):
+def aktywuj_klawiatura(tekst, klawisze=40):
+    """Przesuwa fokus klawiszem TAB, aż obejmie element z napisem `tekst`, i naciska ENTER.
+    Zwraca True, gdy ENTER został naciśnięty na właściwym elemencie."""
+    for _ in range(klawisze):
+        ekran = elementy()
+        cel = next((e for e in ekran if e.get("text") == tekst), None)
+        if not cel:
+            return False
+        x, y = srodek(cel)
+        fokus = [e for e in ekran if e.get("focused") == "true" and _zawiera(e, x, y)]
+        if fokus:
+            adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+            print(f"Klawiatura: ENTER na „{tekst}”.", flush=True)
+            return True
+        adb("shell", "input", "keyevent", "KEYCODE_TAB")
+    print(f"Klawiatura: fokus nie dotarł do „{tekst}” po {klawisze} TAB.", flush=True)
+    return False
+
+
+def wejdz_do(folder, limit=90):
     """Wchodzi do folderu w DocumentsUI i sprawdza to po ścieżce; ponawia dotknięcie, bo lista potrafi się
     przesunąć tuż po wczytaniu (komunikat „Can't use this folder” — przebieg 49483400904)."""
     # Sposoby wejścia, po kolei: dotknięcie napisu, przyciśnięcie 150 ms napisu, przyciśnięcie 150 ms środka kafelka.
     # Przebieg 49483972398: krótkie `input tap` w kafelek folderu DocumentsUI (Android 11) bywa ignorowane.
-    sposoby = ("tap", "press", "kafelek")
+    # Przebieg 49484675894: żaden rodzaj dotyku nie zadziałał — wtedy klawiatura (TAB do folderu, ENTER).
+    sposoby = ("tap", "press", "klawiatura")
     proba = 0
     do = time.monotonic() + limit
     while time.monotonic() < do:
@@ -182,9 +209,7 @@ def wejdz_do(folder, limit=45):
         elif sposob == "press":
             dotknij(wejscie, czas_ms=150)
         else:
-            x, y = srodek(wejscie)
-            kafelek = next((e for e in ekran if pole(e, "item_root") and _zawiera(e, x, y)), wejscie)
-            dotknij(kafelek, czas_ms=150)
+            aktywuj_klawiatura(folder)
         time.sleep(2)
     zrzut(f"folder {folder}")
     raise RuntimeError(f"Upłynął czas oczekiwania: folder {folder}.")
