@@ -370,6 +370,13 @@ def main():
     abi_emulatora = set(adb("shell", "getprop", "ro.product.cpu.abilist").split(","))
     if abi_apk and abi_apk.isdisjoint(abi_emulatora):
         raise RuntimeError(f"ABI APK {sorted(abi_apk)} nieobsługiwane przez obraz Androida {sorted(abi_emulatora)}.")
+    abi_glowne = adb("shell", "getprop", "ro.product.cpu.abi")
+    print(f"ABI APK: {sorted(abi_apk)}; ABI emulatora: {abi_glowne}.", flush=True)
+    if abi_apk and abi_glowne not in abi_apk:
+        # Przebieg 49501007756: OCR (tesseract) w wersji ARM przez libndk_translation → SIGILL w wątku ocr-w0.
+        # Skanu nie da się wtedy sprawdzić; potrzebny APK emulatorowy z bibliotekami tego ABI (build.yml KonwerterPDF).
+        raise RuntimeError(f"APK bez bibliotek {abi_glowne}: OCR na emulatorze kończy się awarią tłumaczenia ARM "
+                           f"(SIGILL). Potrzebny APK emulatorowy z {abi_glowne}.")
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     adb("shell", "svc", "wifi", "disable")
     adb("shell", "svc", "data", "disable")
