@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [ "bez_abs", "aug", "orakul0", "orakul", "kreska0", "kreska" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
+        wariant: [ "bez_abs", "aug", "orakul0", "orakul", "kreska0", "kreska", "e6b", "e6", "e6b_dln", "e6_dln" ]   # 10.12: aug_kopie (bez limitu) 0,7398 vs aug z KOPII=3 0,7372 — limit domyślnie wyłączony
         fold: [ 0, 1, 2 ]               # 10.12 S2: FOLDY=3 w trening_c.conf → 3 rozłączne testy (eksperymenty); domyślnie tylko 0
     steps:
       - uses: actions/checkout@v4
@@ -53,11 +53,16 @@ jobs:
             orakul) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ORAKUL_TYLKO=1 ORAKUL=1 ;;   # E1: + pogrubienie/stopień z PDF
             kreska0) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KRESKA_TYLKO=1 ;;   # E1b: dokumenty z grubością kreski, bez niej
             kreska) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} KRESKA_TYLKO=1 KRESKA=1 ;;   # E1b: + grubość kreski z obrazu
+            # 15.12 E6 krok 4: te same dokumenty i wiersze, etykiety bazowe (e6b) vs reguły E6 (e6); *_dln — test na ręcznych ramkach DocLayNet
+            e6b) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ETYK_TYLKO=1 ;;
+            e6) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ETYK_TYLKO=1 ETYK=e6 ;;
+            e6b_dln) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ETYK_TYLKO=1 TEST_DLN=1 ;;
+            e6_dln) export POCHODNE=1 AUG=1 AUG_FRAC=${AUG_FRAC:-0.5} ETYK_TYLKO=1 ETYK=e6 TEST_DLN=1 ;;
           esac
           export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=${KRZYWA:-0}
           set +e; python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj 2>&1 | tee wyj.log; RC=${PIPESTATUS[0]}; set -e
           mkdir -p wyj; cp wyj.log wyj/
-          { echo "### wariant ${{ matrix.wariant }} fold ${{ matrix.fold }} (kod $RC)"; echo '```'; grep -E "^cele:|^konfiguracja|^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          { echo "### wariant ${{ matrix.wariant }} fold ${{ matrix.fold }} (kod $RC)"; echo '```'; grep -E "^cele:|^etykiety E6|^konfiguracja|^dokument|^kopie|^przesunięcia|^po δ|^krzywa|strażnik|C[1-9]_|^makro|^[a-z0-9]+ +0\." wyj.log | cut -c1-300; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $RC
       - name: Wyniki ról do repo (pętla zamknięta planu D — cele_b.py ustala wagi wyboru następnej rundy B)
         if: success() && env.BIEG == '1'

@@ -58,17 +58,37 @@ docs_y, docs_f, docs_p, docs_o = {}, {}, {}, {}
 #    stopień/tekst; wiersz + sąsiedzi) — NIE dla aplikacji, tylko miara, ile dałaby cecha pogrubienia. ORAKUL_TYLKO=1: tylko
 #    dokumenty z tymi polami (rundy od r23) — oba ramiona porównania (ORAKUL=0/1) na tych samych dokumentach
 ORAKUL = os.environ.get("ORAKUL", "0") == "1"; ORAKUL_TYLKO = os.environ.get("ORAKUL_TYLKO", "0") == "1"
+# 15.12 E6 krok 4: drugi zestaw etykiet TYCH SAMYCH wierszy (b_rN_sS.e6.jsonl.gz — reguły E6 wzorzec.py, rundy od r31).
+#    ETYK=e6: etykiety z niego; ETYK_TYLKO=1: tylko dokumenty, które go mają (oba ramiona na tych samych dokumentach).
+#    TEST_DLN=1: test = strony DocLayNet (ręczne ramki, wszystkie rundy) — wzorzec niezależny od reguł, ten sam dla obu
+#    ramion; O2 na teście z Biblioteki Nauki mierzy zgodność z WŁASNYMI etykietami, więc ramion nie porównuje.
+ETYK = os.environ.get("ETYK", ""); ETYK_TYLKO = os.environ.get("ETYK_TYLKO", "0") == "1"; TEST_DLN = os.environ.get("TEST_DLN", "0") == "1"
+docs_e, e_niezgodne, e_zmienione = set(), 0, 0
 for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
     if os.path.basename(f).replace(".jsonl.gz", ".raport.json") not in rap or not runda_ok(f): continue
     cur.clear()
     for l in gzip.open(f, "rt"):
         d = json.loads(l)
         if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"]), d.get("ob", np.nan), d.get("osz", np.nan)))   # v: strona modelu (rozkładówka → 2 połówki)
+    fe = f[:-len(".jsonl.gz")] + ".e6.jsonl.gz"
+    if (ETYK or ETYK_TYLKO) and os.path.exists(fe):
+        ye = collections.defaultdict(list)
+        for l in gzip.open(fe, "rt"):
+            d = json.loads(l)
+            if d["k"] in cur: ye[d["k"]].append((d["y"], d["f"]))
+        for k, v in ye.items():
+            # te same wiersze w tej samej kolejności (etykiety.py na tym samym lines.jsonl) — inaczej dokument poza porównaniem
+            if len(v) != len(cur[k]) or any(a[1] != b[1] for a, b in zip(v, cur[k])): e_niezgodne += 1; continue
+            docs_e.add(k); e_zmienione += sum(a[0] != b[0] for a, b in zip(v, cur[k]))
+            if ETYK == "e6": cur[k] = [(a[0],) + b[1:] for a, b in zip(v, cur[k])]
     for k, v in cur.items():
         docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
         docs_o[k] = np.array([[a[3], a[4]] for a in v], dtype=np.float32)
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
-docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all()))
+docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all())
+              and (not ETYK_TYLKO or k in docs_e or (TEST_DLN and k.startswith("D"))))
+if ETYK or ETYK_TYLKO:
+    print(f"etykiety E6: dokumentów z drugim zestawem {len(docs_e)}, niezgodnych wierszy {e_niezgodne}, etykiet różnych {e_zmienione}; ETYK={ETYK or 'bazowe'}, TEST_DLN {int(TEST_DLN)}", flush=True)
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
         "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",
@@ -140,7 +160,7 @@ def kosz(s): return (int(hashlib.md5(s.encode()).hexdigest(), 16) % 100 + 25 * F
 def h15(s): return kosz(s) < 15
 # 10.12 E1: r23–r24 to prawie same dokumenty wyboru ukierunkowanego (profil) → test 3 dok. Przy ORAKUL_TYLKO=1 (porównanie
 #    dwóch ramion na tych samych dokumentach) profil dopuszczony do testu/walidacji; zwykły trening bez zmian
-TEST_PROFIL = os.environ.get("TEST_PROFIL", "1" if "1" in (os.environ.get("ORAKUL_TYLKO"), os.environ.get("KRESKA_TYLKO")) else "0") == "1"
+TEST_PROFIL = os.environ.get("TEST_PROFIL", "1" if "1" in (os.environ.get("ORAKUL_TYLKO"), os.environ.get("KRESKA_TYLKO"), os.environ.get("ETYK_TYLKO")) else "0") == "1"
 def bez_profilu(k): return TEST_PROFIL or meta.get(k, {}).get("profil") is None
 # w teście jedno wystąpienie na OAI (kolejne to te same strony z innym zniszczeniem — liczyłyby książkę wielokrotnie)
 test_first = {}
@@ -149,6 +169,7 @@ for k in docs:
     # i porównywalny z wcześniejszymi modelami; w treningu są
     if h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
+if TEST_DLN: TEST_DOCS = {k for k in docs if k.startswith("D")}; test_first = {}   # Biblioteka Nauki w całości do treningu/walidacji
 # 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
 # lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
 def hwal(s): return 15 <= kosz(s) < 25
@@ -169,10 +190,10 @@ rs = np.random.RandomState(1)
 KOPII = int(os.environ.get("KOPII", "999")); kopie = collections.Counter(); poza_kopie = 0
 for gi, k in enumerate(docs):
     F = docs_f.pop(k); ya = docs_y.pop(k); pa = docs_p.pop(k)
-    is_te = h15(grp(k))
+    is_te = k in TEST_DOCS if TEST_DLN else h15(grp(k))
     # DocLayNet (ID „D…”, plan D): tylko w treningu i tylko z DLN_TRENING=1 — test zostaje z Biblioteki Nauki, więc wynik
     # porównywalny z poprzednimi modelami (wariant z/bez DLN = ocena, czy obce dokumenty pomagają książkom)
-    if k.startswith("D"):
+    if k.startswith("D") and not TEST_DLN:
         if not DLN_T: continue
         is_te = False
     if is_te and k not in TEST_DOCS:
@@ -223,7 +244,7 @@ zal["C1_rozlacznosc_po_dokumentach"] = {"ok": not (oai_tr & oai_te), "grupa": GR
     "remedium": "podział po OAI (GRUPA=oai) — ta sama książka w obu częściach zawyża wynik" if oai_tr & oai_te else ""}
 zal["C2_tylko_czyste"] = {"ok": True, "odrzucone_brak_ponad_15": len(odrz_brak), "dok_niekompletne_lub_przeglad": len(stan) - len(ok_doc)}
 n_dln = sum(1 for g in set(G[tr].tolist()) if docs[g].startswith("D"))
-zal["C5_doclaynet"] = {"ok": not (set(G[te].tolist()) & {g for g, k in enumerate(docs) if k.startswith("D")}), "dokumentow_w_treningu": n_dln,
+zal["C5_doclaynet"] = {"ok": TEST_DLN or not (set(G[te].tolist()) & {g for g, k in enumerate(docs) if k.startswith("D")}), "dokumentow_w_treningu": n_dln, "test_dln": TEST_DLN,
     "wlaczone": DLN_T, "remedium": ""}
 # C8 (09.12): kopie jednego OAI w treningu ograniczone (widoczne: ile dokumentów odcięto) — powtórki rund to Z11 strażnika B
 zal["C8_kopie_oai"] = {"ok": True, "limit": KOPII, "pominieto_dokumentow": poza_kopie,
