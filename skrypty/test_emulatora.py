@@ -13,7 +13,10 @@ from zipfile import BadZipFile, ZipFile
 
 APP = "pl.arena.konwerterpdf"
 WYNIKI = "/sdcard/Documents/KonwerterWyniki"
-EKRAN = "/sdcard/konwerter-ci.xml"
+# Poza pamięcią współdzieloną: zapis zrzutu w /sdcard przeładowywał listę w DocumentsUI co sekundę
+# i gubił dotknięcia (przebiegi 49483400904–49485305685).
+EKRAN = "/data/local/tmp/konwerter-ci.xml"
+ZRZUT_PNG = "/data/local/tmp/konwerter-ci.png"
 # Przycisk szuflady lokalizacji w DocumentsUI (Android 11, angielski i polski interfejs).
 SZUFLADA = {"Show roots", "Pokaż katalogi główne", "Open navigation drawer"}
 DIAG = None  # katalog na zrzuty ekranu przy błędzie (ustawiany w main)
@@ -60,8 +63,8 @@ def zrzut(opis):
             _zrzuty += 1
             DIAG.mkdir(parents=True, exist_ok=True)
             adb("pull", EKRAN, str(DIAG / f"{_zrzuty:02d}-ekran.xml"))
-            adb("shell", "screencap", "-p", "/sdcard/konwerter-ci.png")
-            adb("pull", "/sdcard/konwerter-ci.png", str(DIAG / f"{_zrzuty:02d}-ekran.png"))
+            adb("shell", "screencap", "-p", ZRZUT_PNG)
+            adb("pull", ZRZUT_PNG, str(DIAG / f"{_zrzuty:02d}-ekran.png"))
     except (subprocess.SubprocessError, OSError, ET.ParseError) as blad:
         print(f"  (zrzut nieudany: {blad})", flush=True)
 
