@@ -108,6 +108,7 @@ jobs:
           ZEBRANE=zebrane.txt python3 skrypty/straznik_b.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
           for m in b/docs/*/meta.json; do [ -f "$m" ] && { cat $m; echo; }; done > $P.meta.jsonl   # pusty przebieg (bez kolejki) też oddaje raport
           F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
+          [ -f wyj/dane.e6.jsonl.gz ] && cp wyj/dane.e6.jsonl.gz $P.e6.jsonl.gz && F="$F $P.e6.jsonl.gz"   # 15.12 E6: etykiety z regułami E6 (trenuj_c ETYK=e6)
           OK=0; for i in 1 2 3 4 5; do gh release upload struktura-b $F --clobber -R $R && { OK=1; break; }; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
           [ $OK = 1 ] || { echo "### WYSYŁKA ❌ $F — plików w wydaniu: $(bash skrypty/wydanie_b.sh licz $R) (limit 1000) — remedium: wydanie_b.sh scal, potem SHARDS z tym przebiegiem" | tee -a $GITHUB_STEP_SUMMARY; echo 1 > straznik.rc; }
       - name: Strażnik założeń (czerwono, gdy coś złamane — szczegóły i remedium w podsumowaniu)

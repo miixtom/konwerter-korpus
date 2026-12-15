@@ -18,6 +18,7 @@ for f in glob.glob(f"{RAP}/*.raport.json"):
 RX = re.compile(r'"k":\s*"([^"]+)".*?"y":\s*"([^"]+)"')
 cur, cur_d, ref = Counter(), Counter(), Counter(); rundy = set()
 for f in sorted(glob.glob(f"{DAT}/b_r*_s*.jsonl.gz")):
+    if ".e6." in f: continue   # 15.12: drugi zestaw etykiet (E6) tych samych wierszy — nie liczyć podwójnie
     n = int(re.search(r"b_r(\d+)_s", f).group(1))
     if n > RUNDA or n < RUNDA - 5: continue
     for ln in gzip.open(f, "rt"):

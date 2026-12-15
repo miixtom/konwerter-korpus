@@ -64,7 +64,7 @@ kol = sorted(m["oai"] for m in metas.values() if m["oai"] in EVAL)
 R["zalozenia"]["Z2_rozlacznosc_z_ocena"] = {"ok": not kol, "kolizje": kol, "remedium": "dane przebiegu usunięte" if kol else ""}
 if kol:
     bad.append("Z2")
-    for f in glob.glob(f"{O}/dane.jsonl.gz"): os.remove(f)
+    for f in glob.glob(f"{O}/dane.jsonl.gz") + glob.glob(f"{O}/dane.e6.jsonl.gz"): os.remove(f)   # 15.12: także etykiety E6
 # Z3
 nk = sum(1 for m in metas.values() if m["rodzaj"] == "books" and not m.get("z_kolejki"))
 na = sum(1 for m in metas.values() if m["rodzaj"] == "articles" and not m.get("z_kolejki"))

@@ -17,7 +17,10 @@ if [ -n "$BRAK" ]; then echo "BRAK NARZĘDZI:$BRAK"; echo "$BRAK" > $O/brak_narz
 for d in $B/docs/*/; do ID=$(basename $d)
   # DocLayNet (dln_b.py, plan D): role z ręcznych ramek zamiast reguł wzorzec.py — ten sam format wzorca dla etykiety.py
   if [ -f $d/dln.json ]; then python3 $(dirname $0)/dln_b.py wzorzec $d $O/wz/$ID.json $S | tail -1 || continue
-  else WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue; fi
+  else WZ_FIGURY=1 python3 $S/wzorzec.py $d/$ID.pdf $O/wz/$ID.json | tail -1 || continue
+    # 15.12 E6 (b.conf E6_ETYKIETY=b1,b2,b3,b4): drugi wzorzec z regułami E6 — te same dokumenty i wiersze OCR, dwa zestawy
+    # etykiet (porównanie O2 bez różnicy dokumentów); DocLayNet ma ręczne ramki — w obu zestawach te same
+    if [ -n "${E6_ETYKIETY:-}" ]; then mkdir -p $O/wz6; WZ_FIGURY=1 WZ_E6=$E6_ETYKIETY python3 $S/wzorzec.py $d/$ID.pdf $O/wz6/$ID.json | tail -1 | sed 's/^/E6 /' || true; fi; fi
   mkdir -p $O/sk/docs/$ID && python3 $S/skan_b.py $d/$ID.pdf $O/sk/docs/$ID/$ID.pdf $(echo $ID | cksum | cut -d' ' -f1) | tail -1 || rm -rf $O/sk/docs/$ID
 done
 export KDOCS=$O/sk/docs KRUN=$O/run OCRC=$O/ocrc PREP=off TD=$A/tessdata DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx LAYCACHE=$O/ocrc/lay \
@@ -66,7 +69,10 @@ for d in $B/docs/*/; do ID=$(basename $d); w=$O/run/b/$ID/work/scan
   if [ "$L" -lt "$N" ]; then echo "NIEKOMPLETNY $ID: $L / $N stron — poza danymi, do kolejki"; rm -rf $O/run/b/$ID/work; continue; fi
   java -Xmx3g -cp $CP CechyKt $w $O/et/$ID.lines.jsonl | tail -1 && \
   python3 $S/etykiety.py $O/wz/$ID.json $O/et/$ID.lines.jsonl $O/sk/docs/$ID/$ID.json $ID $O/et/$ID.jsonl | tail -1 | tee -a $O/etykiety.log
+  if [ -n "${E6_ETYKIETY:-}" ] && [ -f $O/et/$ID.jsonl ]; then mkdir -p $O/et6; W6=$O/wz6/$ID.json; [ -f $W6 ] || W6=$O/wz/$ID.json
+    python3 $S/etykiety.py $W6 $O/et/$ID.lines.jsonl $O/sk/docs/$ID/$ID.json $ID $O/et6/$ID.jsonl | tail -1 | sed 's/^/E6 /' >> $O/etykiety.log; fi
   rm -f $O/et/$ID.lines.jsonl; rm -rf $(dirname $w)
 done
 cat $O/et/*.jsonl 2>/dev/null | gzip -9 > $O/dane.jsonl.gz
+[ -n "${E6_ETYKIETY:-}" ] && { cat $O/et6/*.jsonl 2>/dev/null | gzip -9 > $O/dane.e6.jsonl.gz; echo "E6: wierszy $(zcat $O/dane.e6.jsonl.gz | wc -l), dokumentów $(find $O/et6 -maxdepth 1 -name "*.jsonl" 2>/dev/null | wc -l)"; }
 echo "wierszy: $(zcat $O/dane.jsonl.gz | wc -l), dokumentów kompletnych: $(find $O/et -maxdepth 1 -name "*.jsonl" 2>/dev/null | wc -l)"
