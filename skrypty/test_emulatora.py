@@ -165,16 +165,23 @@ def _zawiera(element, x, y):
     return x1 <= x <= x2 and y1 <= y <= y2
 
 
+def _powierzchnia(element):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
+    return max(0, x2 - x1) * max(0, y2 - y1)
+
+
 def aktywuj_klawiatura(tekst, klawisze=40):
-    """Przesuwa fokus klawiszem TAB, aż obejmie element z napisem `tekst`, i naciska ENTER.
+    """Przesuwa fokus klawiszem TAB, aż trafi na element obejmujący napis `tekst` (kafelek, przycisk — nie całą
+    listę: przebieg 49486152847, ENTER na liście nic nie robił), i naciska ENTER.
     Zwraca True, gdy ENTER został naciśnięty na właściwym elemencie."""
     for _ in range(klawisze):
         ekran = elementy()
         cel = next((e for e in ekran if e.get("text") == tekst), None)
-        if not cel:
+        if not cel or not ekran:
             return False
         x, y = srodek(cel)
-        fokus = [e for e in ekran if e.get("focused") == "true" and _zawiera(e, x, y)]
+        limit_pola = 0.15 * max(_powierzchnia(e) for e in ekran)
+        fokus = [e for e in ekran if e.get("focused") == "true" and _zawiera(e, x, y) and _powierzchnia(e) <= limit_pola]
         if fokus:
             adb("shell", "input", "keyevent", "KEYCODE_ENTER")
             print(f"Klawiatura: ENTER na „{tekst}”.", flush=True)
@@ -184,13 +191,35 @@ def aktywuj_klawiatura(tekst, klawisze=40):
     return False
 
 
+def nacisnij(warunek, opis, limit=90):
+    """Naciska element selektora (przycisk, plik), aż zniknie z ekranu: na zmianę dotknięcie i klawiatura.
+    W DocumentsUI na emulatorze API 30 wstrzyknięte dotknięcia bywają ignorowane (przebiegi 49483972398, 49484675894)."""
+    proba = 0
+    do = time.monotonic() + limit
+    while time.monotonic() < do:
+        cel = szukaj(warunek)
+        if not cel:
+            if proba:
+                return
+            time.sleep(1)
+            continue
+        if proba % 2 == 0:
+            dotknij(cel)
+        else:
+            aktywuj_klawiatura(cel.get("text", ""))
+        proba += 1
+        time.sleep(2)
+    zrzut(opis)
+    raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
+
+
 def wejdz_do(folder, limit=90):
     """Wchodzi do folderu w DocumentsUI i sprawdza to po ścieżce; ponawia dotknięcie, bo lista potrafi się
     przesunąć tuż po wczytaniu (komunikat „Can't use this folder” — przebieg 49483400904)."""
     # Sposoby wejścia, po kolei: dotknięcie napisu, przyciśnięcie 150 ms napisu, przyciśnięcie 150 ms środka kafelka.
     # Przebieg 49483972398: krótkie `input tap` w kafelek folderu DocumentsUI (Android 11) bywa ignorowane.
     # Przebieg 49484675894: żaden rodzaj dotyku nie zadziałał — wtedy klawiatura (TAB do folderu, ENTER).
-    sposoby = ("tap", "press", "klawiatura")
+    sposoby = ("tap", "klawiatura")
     proba = 0
     do = time.monotonic() + limit
     while time.monotonic() < do:
@@ -225,8 +254,8 @@ def wybierz_folder_wyniku():
     wybierz_lokalizacje({model, "Internal storage"})
     wejdz_do("Documents")
     wejdz_do("KonwerterWyniki")
-    dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
-    dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
+    nacisnij(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
+    nacisnij(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == "KonwerterWyniki"), "wybrany folder")
 
 
@@ -235,7 +264,7 @@ def uruchom_konwersje(nazwa):
     otworz_selektor("btnPickPdf", "przycisk wyboru PDF")
     model = adb("shell", "getprop", "ro.product.model")
     wybierz_lokalizacje({"Downloads"}, folder="Download", urzadzenie={model, "Internal storage"})
-    dotknij_gdy(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
+    nacisnij(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
