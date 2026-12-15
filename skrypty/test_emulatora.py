@@ -74,9 +74,18 @@ def szukaj(warunek):
     return next((element for element in elementy() if warunek(element)), None)
 
 
-def dotknij(element):
+def srodek(element):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def dotknij(element, czas_ms=0):
+    """Dotknięcie środka elementu; czas_ms > 0 to przyciśnięcie o tej długości (gest „swipe” w miejscu)."""
+    x, y = map(str, srodek(element))
+    if czas_ms:
+        adb("shell", "input", "swipe", x, y, x, y, str(czas_ms))
+    else:
+        adb("shell", "input", "tap", x, y)
 
 
 def dotknij_gdy(warunek, opis):
@@ -126,12 +135,8 @@ def wybierz_lokalizacje(nazwy, limit=45, folder=None, urzadzenie=()):
         if czlony and (czlony[-1] in nazwy or (folder and czlony[-1] == folder)):
             return
         if folder and czlony and czlony[-1] in urzadzenie:
-            wejscie = next((e for e in ekran if e.get("text") == folder and e.get("resource-id") == "android:id/title"),
-                           None)
-            if wejscie:
-                dotknij(wejscie)
-                time.sleep(1)
-                continue
+            wejdz_do(folder)
+            return
         cel = next((e for e in ekran if pole(e, "root_title") and e.get("text") in nazwy), None)
         if cel:
             dotknij(cel)
@@ -145,22 +150,42 @@ def wybierz_lokalizacje(nazwy, limit=45, folder=None, urzadzenie=()):
     raise RuntimeError(f"Upłynął czas oczekiwania: lokalizacja {sorted(nazwy)} w selektorze plików.")
 
 
+def _zawiera(element, x, y):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
+    return x1 <= x <= x2 and y1 <= y <= y2
+
+
 def wejdz_do(folder, limit=45):
     """Wchodzi do folderu w DocumentsUI i sprawdza to po ścieżce; ponawia dotknięcie, bo lista potrafi się
     przesunąć tuż po wczytaniu (komunikat „Can't use this folder” — przebieg 49483400904)."""
+    # Sposoby wejścia, po kolei: dotknięcie napisu, przyciśnięcie 150 ms napisu, przyciśnięcie 150 ms środka kafelka.
+    # Przebieg 49483972398: krótkie `input tap` w kafelek folderu DocumentsUI (Android 11) bywa ignorowane.
+    sposoby = ("tap", "press", "kafelek")
+    proba = 0
     do = time.monotonic() + limit
     while time.monotonic() < do:
         ekran = elementy()
         czlony = sciezka(ekran)
         if czlony and czlony[-1] == folder:
+            if proba:
+                print(f"Folder {folder}: wejście sposobem „{sposoby[(proba - 1) % len(sposoby)]}”.", flush=True)
             return
         wejscie = next((e for e in ekran if e.get("text") == folder and e.get("resource-id") == "android:id/title"),
                        None)
-        if wejscie:
-            dotknij(wejscie)
-            time.sleep(2)
-        else:
+        if not wejscie:
             time.sleep(1)
+            continue
+        sposob = sposoby[proba % len(sposoby)]
+        proba += 1
+        if sposob == "tap":
+            dotknij(wejscie)
+        elif sposob == "press":
+            dotknij(wejscie, czas_ms=150)
+        else:
+            x, y = srodek(wejscie)
+            kafelek = next((e for e in ekran if pole(e, "item_root") and _zawiera(e, x, y)), wejscie)
+            dotknij(kafelek, czas_ms=150)
+        time.sleep(2)
     zrzut(f"folder {folder}")
     raise RuntimeError(f"Upłynął czas oczekiwania: folder {folder}.")
 
