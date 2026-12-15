@@ -1,0 +1,59 @@
+name: Przepakowanie narzedzia-b (nakładka skryptów struktura/)
+# 15.12 (PLAN KonwerterPDF, E6 krok 4): paczki narzedzia-b nie da się zbudować w sesji bez środowiska harnessu,
+# a zmieniają się tylko skrypty Pythona struktura/{wzorzec,zakladki,etykiety}.py. Nakładka jest szyfrowana jak paczka
+# (AES, klucz opakowany ci_rsa.pub); przepływ: odszyfrowanie paczki i nakładki → podmiana plików → kontrola kompletu
+# (jak pakuj_b.sh: bez dowiązań, komplet plików, sumy nakładki) → nowe szyfrowanie nowym kluczem → commit na narzedzia-b.
+# Kod aplikacji nie pojawia się jawnie (podsumowanie: tylko nazwy plików i sumy SHA-256).
+on:
+  push:
+    branches: [ przepakuj-b ]
+    paths: [ 'nakladka/**' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: narzedzia-b, cancel-in-progress: false }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Odszyfrowanie, podmiana, kontrola, szyfrowanie
+        run: |
+          set -euo pipefail; R=${{ github.repository }}; umask 077
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pub")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id > /tmp/ci_rsa.pub
+          git fetch -q origin narzedzia-b; N=$(git rev-parse origin/narzedzia-b); echo "paczka bazowa: narzedzia-b ${N:0:10}" | tee -a $GITHUB_STEP_SUMMARY
+          odszyfruj() { base64 -d "$2" | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt
+                        openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt -in "$1"; rm -f /tmp/p.txt; }
+          git show $N:narzedzia-b.klucz > /tmp/b.klucz; git show $N:narzedzia-b.tar.xz.aes > /tmp/b.aes
+          mkdir -p /tmp/h /tmp/n; odszyfruj /tmp/b.aes /tmp/b.klucz | tar xJ -C /tmp/h
+          odszyfruj nakladka/nakladka-b.tar.xz.aes nakladka/nakladka-b.klucz | tar xJ -C /tmp/n
+          rm -f /tmp/k.pem
+          (cd /tmp/n && sha256sum -c $GITHUB_WORKSPACE/nakladka/nakladka-b.sha256) | tee -a $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          for f in $(cd /tmp/n && find struktura -type f | sort); do
+            a=$(sha256sum /tmp/h/$f 2>/dev/null | cut -c1-12 || echo brak); b=$(sha256sum /tmp/n/$f | cut -c1-12)
+            echo "$f: $a → $b" | tee -a $GITHUB_STEP_SUMMARY; cp /tmp/n/$f /tmp/h/$f; done
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          # kontrola jak pakuj_b.sh (07.12 r17: martwe dowiązanie; 15.12: zakladki.py)
+          L=$(find /tmp/h -type l | wc -l); [ "$L" = 0 ] || { echo "BŁĄD: dowiązania: $L"; exit 1; }
+          for f in port/tools/hout/PortKt.class port/tools/dout/Dump2Kt.class korpus/run_k.py struktura/etykiety.py struktura/skan_b.py \
+            struktura/wzorzec.py struktura/zakladki.py lay/pp1.py kc/kotlinc/lib/kotlin-stdlib.jar apk/assets/tessdata apk/assets/dict; do
+            [ -e /tmp/h/$f ] || { echo "BŁĄD: brak $f"; exit 1; }; done
+          python3 -c "import ast,sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]" /tmp/h/struktura/*.py
+          echo "zawartość: $(find /tmp/h -type f | wc -l) plików, $(du -sh /tmp/h | cut -f1)" | tee -a $GITHUB_STEP_SUMMARY
+          tar cJf /tmp/o.tar.xz -C /tmp/h $(cd /tmp/h && ls)
+          openssl rand -hex 32 > /tmp/p.txt
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:/tmp/p.txt -in /tmp/o.tar.xz -out /tmp/o.aes
+          openssl pkeyutl -encrypt -pubin -inkey /tmp/ci_rsa.pub -pkeyopt rsa_padding_mode:oaep -in /tmp/p.txt | base64 -w0 > /tmp/o.klucz
+          rm -f /tmp/p.txt /tmp/o.tar.xz; rm -rf /tmp/h /tmp/n
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git switch -q -c nb origin/narzedzia-b; cp /tmp/o.aes narzedzia-b.tar.xz.aes; cp /tmp/o.klucz narzedzia-b.klucz
+          git add narzedzia-b.tar.xz.aes narzedzia-b.klucz
+          git commit -qm "narzedzia-b: nakładka struktura/ (wzorzec.py z E6 za flagą WZ_E6, zakladki.py, etykiety.py z E4) — przepakuj_b ${GITHUB_SHA:0:7}"
+          git push -q origin HEAD:refs/heads/narzedzia-b
+          echo "### ✅ narzedzia-b $(git rev-parse --short=10 HEAD) — wpisz w b.conf NARZEDZIA=" | tee -a $GITHUB_STEP_SUMMARY
