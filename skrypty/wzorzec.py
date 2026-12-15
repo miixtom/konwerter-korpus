@@ -25,6 +25,25 @@ PAGENUM = re.compile(r"^[\[\(\-–—\s]*(\d{1,4}|[ivxlcdm]{1,6})[\]\)\-–—\s
 # bez flagi wynik bajt w bajt jak dotąd (te same klucze)
 DIAG = os.environ.get("WZ_DIAG") == "1"
 KLUCZE = ("t", "role", "lvl", "sz", "b", "top", "bot", "x0", "x1") + (("why", "font", "box", "first", "n") if DIAG else ())
+# WZ_E6=b1,b2,... (E6, 15.12): poprawki reguł nagłówków zaprojektowane na zbiorze dev DocLayNet (etykiety_dln.conf),
+# oceniane na rozłącznym zbiorze test; bez flagi etykiety bez zmian. Opis reguł w miejscach użycia.
+E6 = {x.strip() for x in os.environ.get("WZ_E6", "").split(",") if x.strip()}
+NAZWA_PLIKU = re.compile(r"^[^\s]+\.[A-Za-z]{1,5}$|^[^\s]*[\\/][^\s]*$")
+
+
+def wersaliki(t):
+    """Wiersz wersalikami: ≥ 4 litery, ≥ 80% wielkich."""
+    L = [c for c in t if c.isalpha()]
+    return len(L) >= 4 and sum(c.isupper() for c in L) >= 0.8 * len(L)
+
+
+def poczatek_e6(t):
+    """E6 b3: dopuszczalny początek nagłówka poza wielką literą/cyfrą: „[0138] TYTUŁ”, „(a) Tytuł”, identyfikator
+    w rodzaju „pullSource.sh” / „getValue()” (wielka litera wewnątrz pierwszego słowa albo kropka/podkreślnik)."""
+    s = t.lstrip("[(«\"'“„‘ ")
+    if s and (s[0].isupper() or s[0].isdigit()): return True
+    w0 = t.split()[0] if t.split() else ""
+    return bool(re.search(r"[A-Z]", w0[1:]) or re.search(r"\w[._]\w", w0))
 
 
 # 1.47: ta sama normalizacja co Norm.t aplikacji (PDF-y Wolnych Lektur: „bęǳie”, kapitaliki U+F761… w imionach postaci
@@ -124,15 +143,20 @@ def main(pdf, dst):
                 if k and k != "#": marg[k].add(i)
     rep = {k for k, s in marg.items() if len(s) >= max(3, 0.02 * n)}
     for i, p in enumerate(P):
+        bc = Counter(l["box"] for l in p["lines"])
         for l in p["lines"]:
             edge = l["top"] < 0.09 * p["h"] or l["bot"] > 0.91 * p["h"]
             t = l["t"]; role = "tekst"
+            # E6 b4: pogrubione wersaliki mniejsze od tekstu (raporty finansowe); b5: samodzielne wersaliki krojem tekstu (patenty)
+            e6_kand = ("b4" in E6 and l["b"] and wersaliki(t) and l["sz"] >= body * 0.8) or \
+                      ("b5" in E6 and wersaliki(t) and l["sz"] >= body * 0.95 and bc[l["box"]] <= 2 and len(t.split()) <= 12)
             if edge and PAGENUM.match(t): role = "numer"
             elif edge and key_pagina(t) in rep: role = "pagina"
+            elif "b2" in E6 and edge and NAZWA_PLIKU.search(t.strip()): role = "pagina"   # E6 b2: „8456TOC.fm” na brzegu
             elif CAP.match(t) and l["first"]: role = "podpis"
             elif len(t) > 2 and (t[0] in BULLET or unicodedata.category(t[0]) in ("So", "Sm")) and \
                     (t[1] == " " or t[0] not in "–—-*"): role = "lista"
-            elif (l["sz"] >= body * 1.12 or (l["b"] and l["sz"] >= body * 0.95)) and re.search(r"[^\W\d_]{2}", t) \
+            elif (l["sz"] >= body * 1.12 or (l["b"] and l["sz"] >= body * 0.95) or e6_kand) and re.search(r"[^\W\d_]{2}", t) \
                     and len(t.split()) <= 20 and not PAGENUM.match(t): role = "nag"
             l["role"] = role
             if DIAG:   # E6 (15.12): dlaczego wiersz nie został nagłówkiem — diagnostyka pomiaru etykiety_dln.py
@@ -158,16 +182,24 @@ def main(pdf, dst):
     # nagłówek typograficzny tylko, gdy wiersz jest odrębny: pierwszy w bloku, zaczyna się wielką literą/cyfrą, nie kończy
     # przecinkiem/łącznikiem, a następny wiersz bloku ma inny styl (albo go nie ma); blok > 3 wierszy w jednym stylu = wyróżniony akapit
     for p in P:
-        L = p["lines"]
+        L = p["lines"]; pole = max(1.0, p["w"] * p["h"])
         for j, l in enumerate(L):
             if l["role"] != "nag": continue
             nxt = L[j + 1] if j + 1 < len(L) and L[j + 1]["box"] == l["box"] else None
             same = nxt is not None and abs(nxt["sz"] - l["sz"]) < 0.6 and nxt["b"] == l["b"]
-            boxn = sum(1 for m in L if m["box"] == l["box"])
             t = l["t"].strip()
-            why = [w for w, c in (("nie_pierwszy", not l["first"]), ("styl_jak_nastepny", same),
-                                  ("blok>3", boxn > 3 and l["sz"] < body * 1.12),
-                                  ("mala_litera", not (t[0].isupper() or t[0].isdigit())), ("koniec_znak", t[-1] in ",-‐;")) if c]
+            if "b5" in E6 and same and wersaliki(t) and not wersaliki(nxt["t"]): same = False   # tytuł wersalikami nad tekstem
+            boxn = sum(1 for m in L if m["box"] == l["box"])
+            blok = boxn > 3 and l["sz"] < body * 1.12
+            if "b3" in E6 and blok:   # E6 b3: „wyróżniony akapit” tylko, gdy ≥ 3 inne wiersze bloku mają ten sam styl
+                blok = sum(1 for m in L if m is not l and m["box"] == l["box"] and abs(m["sz"] - l["sz"]) < 0.6 and m["b"] == l["b"]) >= 3
+            start = t[0].isupper() or t[0].isdigit() or ("b3" in E6 and poczatek_e6(t))
+            # E6 b1: wiersz w grafice (rysunek, schemat, obraz) zajmującej < 60% strony — etykieta rysunku, nie nagłówek
+            cx = (l["x0"] + l["x1"]) / 2; cy = (l["top"] + l["bot"]) / 2
+            graf = "b1" in E6 and any(x0 - 1 <= cx <= x1 + 1 and y0 - 1 <= cy <= y1 + 1 and (x1 - x0) * (y1 - y0) < 0.6 * pole
+                                      for x0, y0, x1, y1 in p.get("grafika", []))
+            why = [w for w, c in (("nie_pierwszy", not l["first"]), ("styl_jak_nastepny", same), ("blok>3", blok),
+                                  ("mala_litera", not start), ("koniec_znak", t[-1] in ",-‐;"), ("grafika", graf)) if c]
             if why: l["role"] = "tekst"; l["why"] = "+".join(why)
     # 1.47: ten sam wiersz-„nagłówek” ≥ 8 razy na ≥ 3 stronach to etykieta powtarzana w treści, nie tytuł działu (imiona
     # postaci w dramatach WL: „GUŚLARZ” 12 pt ×200 — po odczytaniu kapitalików wzorzec oznaczał je jako nagłówki)

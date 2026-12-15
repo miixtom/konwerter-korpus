@@ -22,7 +22,7 @@ jobs:
       - name: Biblioteki
         run: python3 -m pip install -q 'pdfminer.six>=20231228' 'pypdf>=4,<7' 'pyarrow>=14'
       - name: Testy logiki porównania
-        run: python3 -m unittest skrypty/test_etykiety_dln.py
+        run: python3 -m unittest skrypty/test_etykiety_dln.py skrypty/test_wzorzec_e6.py
       - name: Pobranie stron DocLayNet
         run: |
           set -a; . ./etykiety_dln.conf; set +a
