@@ -1,0 +1,59 @@
+{
+ "dok": 78,
+ "stron": 720,
+ "razem": {
+  "fp": 375,
+  "tp": 889,
+  "fn": 541
+ },
+ "kategorie": {
+  "laws_and_regulations": {
+   "fp": 29,
+   "tp": 109,
+   "fn": 125
+  },
+  "financial_reports": {
+   "fn": 314,
+   "tp": 366,
+   "fp": 182
+  },
+  "scientific_articles": {
+   "fn": 40,
+   "fp": 22,
+   "tp": 44
+  },
+  "government_tenders": {
+   "tp": 370,
+   "fp": 142,
+   "fn": 62
+  }
+ },
+ "fp_rola": {
+  "tabela": 140,
+  "poza": 6,
+  "tekst": 100,
+  "podpis": 3,
+  "pagina": 23,
+  "wzor": 15,
+  "ilustracja": 12,
+  "nag": 30,
+  "lista": 46
+ },
+ "fn_rola": {
+  "tekst": 498,
+  "pagina": 12,
+  "podpis": 5,
+  "nag": 6,
+  "lista": 20
+ },
+ "fn_typografia": {
+  "pogrubiony": 247,
+  "jak tekst (bez sygnału typografii)": 221,
+  "większy stopień": 73
+ },
+ "poziom": {
+  "zgodny": 460,
+  "inny": 429
+ },
+ "bledy": []
+}
