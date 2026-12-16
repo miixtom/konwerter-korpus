@@ -180,6 +180,36 @@ def main(epub, wzf, spis_tsv=None):
                 res["poziom_wzgl"] = sum(1 for a, b in zip(pr, pr[1:]) if sg(b[0] - a[0]) == sg(b[1] - a[1])) / (len(pr) - 1)
     else:
         res.update(nag_wyj=len(H))
+    # ---- G1 (PLAN-przelom.md, 16.12): diagnostyka miarki nagłówków — nie zmienia miar powyżej
+    try:
+        if R and W:
+            SW = W.get("strony_wiersze") or []
+            def wz_line(t, p):
+                best = (0, None)
+                for q in (p - 1, p, p + 1):
+                    if 1 <= q <= len(SW):
+                        for l in SW[q - 1]:
+                            s_ = sim(t, l.get("t", ""))
+                            if s_ > best[0]: best = (s_, l)
+                return best
+            fp = []
+            for i in H:
+                if i in used: continue
+                t = norm(B[i]["t"])
+                if any(sim(a["t"], B[i]["t"]) >= 85 or (len(t) >= 8 and t in norm(a["t"])) for q in (B[i]["p"] - 1, B[i]["p"], B[i]["p"] + 1) for a in Ap.get(q, [])): continue
+                s_, l = wz_line(B[i]["t"], B[i]["p"])
+                fp.append({"t": B[i]["t"][:90], "p": B[i]["p"], "h": B[i]["lvl"], "num": bool(NUMPFX.match(B[i]["t"] + " ")),
+                           "wz_rola": (l or {}).get("role") if s_ >= 70 else None, "wz_sim": round(s_), "wz_b": (l or {}).get("b") if s_ >= 70 else None,
+                           "wz_sz": (l or {}).get("sz") if s_ >= 70 else None})
+            mu = {id(r) for r, _ in matched}
+            fn = [{"t": r["t"][:90], "p": r["p"], "lvl": r["lvl"]} for r in R if id(r) not in mu]
+            mac = Counter(f"{r['lvl']}>{hl(i)}" for r, i in matched)
+            shift = {k: (sum(1 for r, i in matched if r["lvl"] == max(1, min(3, hl(i) + k))) / len(matched)) for k in (-2, -1, 0, 1, 2)} if matched else {}
+            body = Counter(round(l["sz"]) for pg in SW for l in pg if l.get("role") == "tekst" and l.get("sz"))
+            res["g1"] = {"fp_n": len(fp), "fp": fp[:60], "fn_n": len(fn), "fn": fn[:30], "poziom_macierz": dict(mac),
+                         "poziom_przesuniecie": shift, "body_sz": body.most_common(1)[0][0] if body else None}
+    except Exception as e:
+        res["g1_blad"] = repr(e)[:200]
 
     # ---- linki spisu (nawigacja i drukowany spis w treści)
     def link_rate(entries):

@@ -51,9 +51,11 @@ jobs:
           ls $GITHUB_WORKSPACE/bn/docs; du -sh $GITHUB_WORKSPACE/bn
       - name: Wzorce i wersje „jako skan”
         run: |
+          set -a; . ./ocena_ksiazek.conf; set +a   # TOR=cyfrowy (G1, 16.12): bez wersji „jako skan”
           mkdir -p wz
           i=0; for d in bn/docs/*/; do ID=$(basename $d); i=$((i+1)); [ $((i%2)) -eq $((SH%2)) ] && { rm -rf $d; continue; }
             python3 /home/claude/struktura/wzorzec.py $d/$ID.pdf wz/$ID.json | tail -1 || true
+            [ "${TOR:-oba}" = cyfrowy ] && continue
             mkdir -p bn/docs/${ID}_skan && python3 skrypty/ocena_ksiazek/jako_skan.py $d/$ID.pdf bn/docs/${ID}_skan/${ID}_skan.pdf || true
           done
       - name: Przebieg harnessu (wersja z paczki)
@@ -67,8 +69,8 @@ jobs:
           T0=$(date +%s)
           KDOCS=$PWD/dc WORKERS=2 OMP_THREAD_LIMIT=1 timeout 40m python3 $H/korpus/run_k.py v$WERSJA | tail -8 || true
           echo "tor cyfrowy: $(( ($(date +%s)-T0)/60 )) min"; T1=$(date +%s)
-          KDOCS=$PWD/ds WORKERS=1 OMP_THREAD_LIMIT=1 timeout $((MIN-45))m python3 $H/korpus/run_k.py v$WERSJA | tail -8 || true
-          echo "tor skan: $(( ($(date +%s)-T1)/60 )) min"; for d in ds/*/; do ID=$(basename $d); n=$(pdfinfo $d/$ID.pdf | awk '/^Pages:/{print $2}'); echo "$ID $n str."; done
+          [ "${TOR:-oba}" = cyfrowy ] || KDOCS=$PWD/ds WORKERS=1 OMP_THREAD_LIMIT=1 timeout $((MIN-45))m python3 $H/korpus/run_k.py v$WERSJA | tail -8 || true
+          shopt -s nullglob; echo "tor skan: $(( ($(date +%s)-T1)/60 )) min"; for d in ds/*/; do ID=$(basename $d); n=$(pdfinfo $d/$ID.pdf | awk '/^Pages:/{print $2}'); echo "$ID $n str."; done
       - name: Miary struktury
         if: always()
         run: |
@@ -95,6 +97,8 @@ jobs:
           python3 skrypty/ocena_ksiazek/zestawienie.py wynik > dane/ocena_ksiazek/s$WERSJA-p$PRZEBIEG.tsv
           python3 skrypty/ocena_ksiazek/porownaj.py dane/ocena_ksiazek/s143.tsv dane/ocena_ksiazek/s$WERSJA-p$PRZEBIEG.tsv wynik > dane/ocena_ksiazek/raport-s$WERSJA-p$PRZEBIEG.md && rc=0 || rc=$?
           cat dane/ocena_ksiazek/raport-s$WERSJA-p$PRZEBIEG.md >> $GITHUB_STEP_SUMMARY
+          python3 skrypty/ocena_ksiazek/g1.py wynik > dane/ocena_ksiazek/g1-s$WERSJA-p$PRZEBIEG.md || echo "::warning::G1: brak danych diagnostyki"
+          cat dane/ocena_ksiazek/g1-s$WERSJA-p$PRZEBIEG.md >> $GITHUB_STEP_SUMMARY
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dane/ocena_ksiazek; git commit -qm "AUTO: ocena książek s$WERSJA p$PRZEBIEG [skip ci]" || true
           for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
