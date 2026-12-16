@@ -1,0 +1,23 @@
+name: G1 diagnostyka z artefaktów przebiegu oceny
+on:
+  push:
+    branches: [ claude/ocena-ksiazek ]
+    paths: [ g1.conf ]
+permissions: { contents: write, actions: read }
+jobs:
+  g1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parametry
+        run: cat g1.conf >> $GITHUB_ENV
+      - uses: actions/download-artifact@v4
+        with: { path: wynik, pattern: "ocena-*", merge-multiple: true, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - name: G1
+        run: |
+          python3 skrypty/ocena_ksiazek/g1.py wynik > dane/ocena_ksiazek/g1-$NAZWA.md; rc=$?
+          cat dane/ocena_ksiazek/g1-$NAZWA.md >> $GITHUB_STEP_SUMMARY
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/ocena_ksiazek; git commit -qm "AUTO: G1 $NAZWA [skip ci]" || true
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
+          exit $rc
