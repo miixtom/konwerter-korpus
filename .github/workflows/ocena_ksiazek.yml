@@ -40,6 +40,13 @@ jobs:
           git show origin/narzedzia-b:narzedzia-p.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
           git show origin/narzedzia-b:narzedzia-p.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
           sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          # dodatkowa paczka (wersja z gałęzi PR, np. 1483) obok narzedzia-p; czytnik PDF (dout, lib, gfx.py) bez zmian — z 1482
+          if [ -f narzedzia-p2.tar.xz.aes ]; then
+            gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+            base64 -d narzedzia-p2.klucz | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt -in narzedzia-p2.tar.xz.aes | tar xJ -C /home/claude; rm /tmp/p.txt
+            for d in /home/claude/port/v*/; do [ -d $d/dout ] || { for x in dout lib gfx.py; do [ -e /home/claude/port/v1482/$x ] && cp -r /home/claude/port/v1482/$x $d/; done; }; done
+          fi
           set -a; . ./ocena_ksiazek.conf; set +a
           for f in /home/claude/port/tools/hout$WERSJA/PortKt.class /home/claude/role$WERSJA/model.txt /home/claude/korpus/run_k.py /home/claude/struktura/wzorzec.py; do
             [ -e $f ] || { echo "::error::BRAK NARZĘDZI: $f (paczka narzedzia-p nie zawiera wersji $WERSJA)"; exit 1; }; done
