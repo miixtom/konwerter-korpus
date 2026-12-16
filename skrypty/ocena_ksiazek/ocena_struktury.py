@@ -140,7 +140,7 @@ def main(epub, wzf, spis_tsv=None):
             if len(c) >= 3 and c[1].strip().isdigit(): R.append({"t": c[2], "lvl": min(3, int(c[0])), "p": int(c[1])})
         res["wzorzec"] = "spis ręczny"
     elif W:
-        zk = [{"t": o["t"], "lvl": o["lvl"], "p": o["p_txt"]} for o in W["zakladki"] if o.get("ok")]
+        zk = [{"t": o["t"], "lvl": o["lvl"], "p": o["p_txt"], "d": o.get("depth")} for o in W["zakladki"] if o.get("ok")]
         sp = [{"t": e["t"], "lvl": e["lvl"], "p": e["p"]} for e in W["spis"] if e.get("ok")]
         typ = [{"t": l["t"], "lvl": l.get("lvl", 3), "p": i + 1} for i, pg in enumerate(W["strony_wiersze"]) for l in pg if l["role"] == "nag"]
         R, res["wzorzec"] = (zk, "zakładki") if len(zk) >= 5 else (sp, "spis drukowany") if len(sp) >= 5 else (typ, "typografia")
@@ -210,6 +210,49 @@ def main(epub, wzf, spis_tsv=None):
                          "poziom_przesuniecie": shift, "body_sz": body.most_common(1)[0][0] if body else None}
     except Exception as e:
         res["g1_blad"] = repr(e)[:200]
+    # ---- G2 (PLAN-przelom.md, 16.12, G2a-1b + G2a-2 krok 3): surowe dane grup stylów nagłówków i zakładek — nie zmienia miar.
+    # Na nagłówek EPUB: h, poziom wzorca (gdy dopasowany), styl wiersza we wzorcu (stopień, pogrubienie), wersaliki, numeracja,
+    # zakładka (głębokość) o tym tytule. Analiza i symulacje reguł: g2.py (bez ponownego przebiegu aplikacji).
+    try:
+        if W:
+            SW = W.get("strony_wiersze") or []
+            ref_of = {i: r for r, i in matched}
+            zk_ok = [o for o in W.get("zakladki", []) if o.get("ok")]
+            zp = defaultdict(list)
+            for o in zk_ok: zp[o["p_txt"]].append(o)
+            def caps(t):
+                l = [c for c in t if c.isalpha()]
+                return len(l) >= 3 and all(c.isupper() for c in l)
+            hs = []
+            for i in H:
+                t = B[i]["t"]; p = B[i]["p"]
+                best = (0, None)
+                for q in (p - 1, p, p + 1):
+                    if 1 <= q <= len(SW):
+                        for l in SW[q - 1]:
+                            s_ = sim(t, l.get("t", ""))
+                            if s_ > best[0]: best = (s_, l)
+                l = best[1] if best[0] >= 70 else None
+                zd = None
+                for q in (p - 1, p, p + 1):
+                    for o in zp.get(q, []):
+                        if sim(o["t"], t) >= 85: zd = o["depth"]; break
+                    if zd: break
+                r = ref_of.get(i)
+                tn = norm(t)
+                ok = i in used or any(sim(a["t"], t) >= 85 or (len(tn) >= 8 and tn in norm(a["t"])) for q in (p - 1, p, p + 1) for a in Ap.get(q, []))
+                hs.append([B[i]["lvl"], (r.get("d") or r["lvl"]) if r else None, 2 if i in used else int(ok), l["sz"] if l else None, int(bool(l and l.get("b"))),
+                           int(caps(t)), int(bool(NUMPFX.match(t + " "))), zd, (l or {}).get("role"), p, t[:60]])
+            # styl tekstu i wszystkich wierszy książki (stopień 0,5 pt + pogrubienie) z liczbą znaków — „rzadki styl”
+            st_ = Counter()
+            for pg in SW:
+                for l in pg:
+                    if l.get("sz"): st_[f"{round(l['sz'] * 2) / 2}|{int(bool(l.get('b')))}"] += len(l.get("t", ""))
+            res["g2"] = {"pola": "h,wz_poziom(zakładki: głębokość bez obcięcia do 3),dop(2 dopasowany do wzorca, 1 zgodny z innym źródłem, 0 nadmiarowy),sz,b,caps,num,zak_gl,wz_rola,p,t", "nag": hs, "body": W.get("body"),
+                         "zak_gl": dict(Counter(o["depth"] for o in zk_ok)), "zak_gl_wszystkie": dict(Counter(o["depth"] for o in W.get("zakladki", []))),
+                         "style": dict(st_.most_common(40)), "wzorzec": res.get("wzorzec")}
+    except Exception as e:
+        res["g2_blad"] = repr(e)[:200]
 
     # ---- linki spisu (nawigacja i drukowany spis w treści)
     def link_rate(entries):
