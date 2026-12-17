@@ -296,6 +296,22 @@ def se():
     log("SE: kandydatów", n, "stron listy", strona)
 
 
+def se_sonda():
+    """17.12: pobranie EPUB z Standard Ebooks daje nie-ZIP — co zwraca serwer (kod, typ, przekierowania, początek)?"""
+    for strona in ("https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",):
+        r = S.get(strona, timeout=60); log("SE sonda strona", r.status_code, len(r.text))
+        linki = sorted(set(re.findall(r'href="([^"]*?\.epub[^"]*)"', r.text))); log("SE sonda linki", linki[:8])
+        for l in linki[:4]:
+            u = l if l.startswith("http") else "https://standardebooks.org" + l
+            for h in ({}, {"Accept": "application/epub+zip"}):
+                rr = S.get(u, timeout=60, headers=h, allow_redirects=True)
+                log("SE sonda", rr.status_code, rr.headers.get("content-type", "")[:40], [x.status_code for x in rr.history], rr.url[8:120], "|",
+                    re.sub(r"\s+", " ", rr.text[:300]) if not rr.content.startswith(b"PK") else "ZIP")
+                time.sleep(2)
+            if 'text/html' in rr.headers.get("content-type", ""):
+                log("SE sonda linki w odpowiedzi", sorted(set(re.findall(r'(?:href|content)="([^"]*?\.epub[^"]*)"', rr.text)))[:6])
+
+
 def _walk(o):
     if isinstance(o, dict):
         for v in o.values(): yield from _walk(v)
