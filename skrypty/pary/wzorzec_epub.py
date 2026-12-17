@@ -28,13 +28,14 @@ HCLS = re.compile(r"(?:^|[\s_-])(?:h([1-6])|title\d?|tytul|heading|naglowek|nag�
                   r"part-?title|subtitle|podtytul|head)(?:$|[\s_-]|\d)", re.I)
 CAPCLS = re.compile(r"caption|podpis|figure-?title|fig-?cap|legend|(?:^|\s)cap(?:$|\s)", re.I)   # „cap” = podpis w EPUB aplikacji
 LICLS = re.compile(r"(?:^|[\s_-])(?:li|list-?item|bullet|item)(?:$|[\s_-]|\d)", re.I)
+CID = re.compile(r"\(cid:\d+\)")
 PAGENUM = re.compile(r"^\s*[\[(]?(\d{1,4}|[ivxlcdm]{1,7})[\])]?\s*$", re.I)
 
 
 def chars(s):
     """strumień porównania: litery i cyfry, małe (NFKC: ligatury → litery); reszta (spacje, łączniki, znaki) znika"""
-    s = unicodedata.normalize("NFKC", s).lower()
-    return "".join(c for c in s if c.isalnum())
+    s = unicodedata.normalize("NFKC", CID.sub("\x00", s)).lower()   # (cid:N): glif bez mapy Unicode (WL: „j”) → znak-dżoker
+    return "".join(c for c in s if c.isalnum() or c == "\x00")
 
 
 class _Blocks(HTMLParser):
@@ -51,12 +52,13 @@ class _Blocks(HTMLParser):
         elif tag in ("p", "div"):
             m = HCLS.search(cls)
             if CAPCLS.search(cls): typ = "podpis"   # przed nagłówkiem: „figure-title” to podpis
-            elif m and not re.search(r"(?:^|\s)(?:toc|spis|nav|footnote|przypis)", cls, re.I):
+            elif m and not re.search(r"(?:^|\s)(?:toc|spis|nav|footnote|przypis)|page|wrap|container|box", cls, re.I):
                 typ, lvl = "nagk", int(m.group(1) or 0)   # nagłówek z klasy: przyjęty, gdy krótki (koniec bloku)
             elif LICLS.search(cls): typ = "lista"
         # dziecko-blok wewnątrz nagłówka/podpisu/li dziedziczy rolę (np. <h2><span class=num>…</span><br/>Tytuł</h2>)
         par = next((b for b in reversed(self.stack) if b), None)
-        if par is not None and par["typ"] != "tekst" and typ == "tekst": typ, lvl = par["typ"], par["lvl"]
+        # (nagłówek z klasy „nagk” nie dziedziczy się: WL <div class="title-page"> obejmuje całą stronę tytułową)
+        if par is not None and par["typ"] in ("nag", "lista", "podpis") and typ == "tekst": typ, lvl = par["typ"], par["lvl"]
         b = {"typ": typ, "lvl": lvl, "t": ""}
         self.out.append(b); return b
 
@@ -196,12 +198,20 @@ def etykiety_z_epub(W, blocks):
     mpos = {k: sorted(v)[len(v) // 2] for k, v in pos.items() if len(v) >= 0.5 * len(P[k])}
     hlv = sorted({b["lvl"] for b in blocks if b["typ"] == "nag"})
     rank = {v: min(3, i + 1) for i, v in enumerate(hlv)}
-    G = W["strony_wiersze"]; st = Counter(); A = [None] * len(L)
+    G = W["strony_wiersze"]; st = Counter(); A = [None] * len(L); SEQ = set()
+
+    def jedyne(q):
+        """pozycja jedynego wystąpienia q w E (dżoker \\x00 = dowolny znak) albo None"""
+        if "\x00" not in q: return E.find(q) if E.count(q) == 1 else None
+        rx = re.compile(".".join(re.escape(x) for x in q.split("\x00")))
+        f = [mm.start() for _, mm in zip(range(2), rx.finditer(E))]
+        return f[0] if len(f) == 1 else None
     # 1: większość znaków wiersza dopasowana; wiersz długi — jedyne wystąpienie w EPUB; krótki — w oknie wokół sąsiadów
     for k, (pi, li) in enumerate(L):
         n = len(P[k])
-        if n and hit[k] >= 0.5 * n: A[k] = votes[k].most_common(1)[0][0]
-        elif n >= 24 and E.count(P[k]) == 1: A[k] = eb[E.find(P[k])]; st["drugi_przebieg"] += 1
+        q = P[k].lstrip("0123456789")   # przypis: „¹słowo — objaśnienie” (numer przypisu nie występuje w tekście przypisu EPUB)
+        if n and hit[k] >= 0.5 * n: A[k] = votes[k].most_common(1)[0][0]; SEQ.add(k)
+        elif len(q) >= 24 and (f := jedyne(q)) is not None: A[k] = eb[f]; st["drugi_przebieg"] += 1
         elif n >= 3:   # krótki fragment poza kolejnością (pdfminer dzieli wiersz justowany)
             ctx = [mpos[j] for j in range(max(0, k - 4), min(len(L), k + 5)) if j != k and mpos.get(j) is not None and L[j][0] == pi]
             if ctx:
@@ -236,6 +246,15 @@ def etykiety_z_epub(W, blocks):
                 if o < 0: break
                 o += len(w)
             if o >= 0: A[k] = bj; st["kawalki"] += 1; break
+    # brzeg strony: tylko dopasowanie w kolejności, i nie tekst powtarzany na ≥ 3 stronach (żywa pagina „AUTOR Tytuł”
+    # pasuje do strony tytułowej EPUB — WL, 17.12)
+    rep = defaultdict(set)
+    for k, (pi, li) in enumerate(L):
+        if len(P[k]) >= 3: rep[re.sub(r"\d+", "", P[k])].add(pi)
+    for k, (pi, li) in enumerate(L):
+        l = G[pi][li]; h = W["strony_wym"][pi][1] if W.get("strony_wym") else 0
+        if A[k] is not None and h and (l["top"] < 0.09 * h or l["bot"] > 0.91 * h):
+            if k not in SEQ or len(rep[re.sub(r"\d+", "", P[k])]) >= 3: A[k] = None; st["brzeg_odrzucony"] += 1
     # pierwszy wiersz bloku (lista, podpis) — geometrycznie: najwcześniejsza strona, najwyżej, najbardziej z lewej
     first = {}
     for k, bi in enumerate(A):
