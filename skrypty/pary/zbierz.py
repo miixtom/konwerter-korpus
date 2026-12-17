@@ -39,7 +39,7 @@ def get(url, host_gap=1.0, **kw):
             r = S.get(url, timeout=90, **kw)
             if r.status_code == 200: return r
             if r.status_code in (429, 500, 502, 503, 504): time.sleep(15 * (a + 1)); continue
-            log("HTTP", r.status_code, url[:140]); return None
+            log("HTTP", r.status_code, url[:140], "|", re.sub(r"\s+", " ", r.text[:160])); return None
         except Exception as e:
             log("wyjątek", type(e).__name__, str(e)[:100], url[:120]); time.sleep(10 * (a + 1))
     return None
@@ -242,7 +242,10 @@ def pressbooks():
     for siec in PB_SIECI:
         strona = 1
         while n < LIM.get("pressbooks", 100000) and time.time() < T_END:
-            r = get(f"https://{siec}/wp-json/pressbooks/v2/books", params={"per_page": 100, "page": strona}, host_gap=1.5)
+            r = None
+            for pp in (getattr(pressbooks, "pp", None) or (100, 50, 20, 10)):
+                r = get(f"https://{siec}/wp-json/pressbooks/v2/books", params={"per_page": pp, "page": strona}, host_gap=1.5)
+                if r is not None: pressbooks.pp = (pp,); break
             if r is None: bez[f"sieć bez API {siec}"] += strona == 1; break
             try: ks = r.json()
             except Exception: bez["nie JSON"] += 1; break
