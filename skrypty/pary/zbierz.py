@@ -19,7 +19,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 ZRODLA = os.environ.get("ZRODLA", "wl,oapen,loc").split(",")
-LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc", "pressbooks", "se")}
+LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc", "pressbooks", "se", "gutenberg")}
 LIM["oapen"] = LIM["oapen"]
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "60"))
 S = requests.Session()
@@ -310,6 +310,27 @@ def se_sonda():
                 time.sleep(2)
             if 'text/html' in rr.headers.get("content-type", ""):
                 log("SE sonda linki w odpowiedzi", sorted(set(re.findall(r'(?:href|content)="([^"]*?\.epub[^"]*)"', rr.text)))[:6])
+
+
+# ---- 18.12: Project Gutenberg (domena publiczna, EN) — oficjalny katalog CSV; PDF składany w CI z EPUB (renderuj.py).
+# Standard Ebooks odpada: plik EPUB zastąpiony stroną „Your Download Has Started!” (zachęta dla ludzi, nie dla masowego pobierania).
+def gutenberg():
+    import csv, io as _io
+    r = get("https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv", host_gap=2.0)
+    if r is None: log("GUT: brak katalogu"); return
+    wiersze = list(csv.DictReader(_io.StringIO(r.content.decode("utf8", "replace"))))
+    log("GUT: pozycji w katalogu", len(wiersze))
+    wiersze = [w for w in wiersze if w.get("Type") == "Text" and (w.get("Language") or "").strip() in ("en", "pl")]
+    wiersze.sort(key=lambda w: hashlib.md5(w["Text#"].encode()).hexdigest())
+    n = 0; per = collections.Counter()
+    for w in wiersze:
+        if n >= LIM.get("gutenberg", 100000): break
+        N = w["Text#"].strip(); jez = w["Language"].strip()
+        k = dict(id=f"PG-{N}", zrodlo="gutenberg", jezyk=jez, licencja="pd", pdf="render:weasyprint",
+                 epub=f"https://www.gutenberg.org/cache/epub/{N}/pg{N}-images-3.epub", tytul=(w.get("Title") or "")[:160],
+                 rodzaj="ksiazka")
+        if dodaj(k): n += 1; per[jez] += 1
+    log("GUT: kandydatów", n, dict(per))
 
 
 def _walk(o):
