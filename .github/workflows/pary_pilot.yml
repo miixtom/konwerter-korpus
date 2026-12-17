@@ -1,0 +1,75 @@
+name: Pary — pilotaż (1 przebieg, poza kolejką rund)
+# 17.12 p5: sprawdzenie ścieżki treningu na nowych źródłach (Pressbooks, Standard Ebooks) bez czekania na rundę pary.yml.
+# Parametry: pary.conf + nadpisania z pary_pilot.conf (push na gałąź pary).
+on:
+  push:
+    branches: [ pary ]
+    paths: [ pary_pilot.conf ]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pary-pilot
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp dane/pary/kandydaci.jsonl .; : > zebrane.txt
+          set -a; . ./pary_pilot.conf; set +a
+          grep -E "\"zrodlo\": \"($ZRODLA_PILOT)\"" kandydaci.jsonl > k2.jsonl; mv k2.jsonl kandydaci.jsonl; wc -l kandydaci.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: plan-p, path: "kandydaci.jsonl\nzebrane.txt" }
+  trening:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SH: 0
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "JOB_T0=$(date +%s)" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Narzędzia (paczka narzedzia-b — ta sama co struktura B)
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation fonts-dejavu fonts-freefont-ttf >/dev/null || echo '::warning::pango/czcionki podstawowe'
+          for f in tex-gyre fonts-sil-charis fonts-sil-gentiumplus fonts-linuxlibertine fonts-crosextra-caladea fonts-noto-core; do sudo apt-get install -y -qq $f >/dev/null 2>&1 || echo "brak $f"; done
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy weasyprint
+          R=${{ github.repository }}
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          git fetch -q origin narzedzia-b
+          git show origin/narzedzia-b:narzedzia-b.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+          git show origin/narzedzia-b:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          ls /home/claude; nproc
+      - uses: actions/download-artifact@v4
+        with: { name: plan-p }
+      - name: Pary (rola trening, shard)
+        run: |
+          set -a; . ./pary.conf; . ./pary_pilot.conf; set +a
+          KANDYDACI=kandydaci.jsonl ROLA=trening SHARD=$SH NSHARD=1 BUDZET=$BUDZET_P UDZIAL_PL=$UDZIAL_PL ZEBRANE=zebrane.txt \
+            OUT=b CZAS=40 python3 skrypty/pary/zbior_p.py | tail -30; ls b/docs 2>/dev/null | wc -l
+      - name: Wzorzec z EPUB, skan, harness, cechy, etykiety
+        run: |
+          set -a; . ./pary.conf; . ./pary_pilot.conf; set +a; mkdir -p b/docs
+          python3 skrypty/pary/wzorzec_epub.py --test
+          bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN_P
+          cat wyj/wzorzec_epub.log 2>/dev/null | sed -E 's|/home/[^ ]*/||' | cut -c1-260 | tail -40
+      - name: Strażnik i wynik do wydania struktura-p
+        if: always()
+        run: |
+          set -a; . ./pary.conf; . ./pary_pilot.conf; set +a; R=${{ github.repository }}; mkdir -p b/docs wyj
+          gh release view struktura-p -R $R >/dev/null 2>&1 || gh release create struktura-p -R $R -t "Struktura P: role wierszy z par PDF+EPUB" -n "Cechy wierszy OCR + rola z EPUB (bez tekstu). G2b KonwerterPDF; źródła i licencje w *.meta.jsonl." || true
+          P=b_r${RUNDA_P}_s$SH
+          python3 skrypty/pary/straznik_p.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
+          for m in b/docs/*/meta.json; do [ -f "$m" ] && { cat $m; echo; }; done > $P.meta.jsonl
+          F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
+          for i in 1 2 3 4 5; do gh release upload struktura-p $F --clobber -R $R && break; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
+          exit $(cat straznik.rc)
