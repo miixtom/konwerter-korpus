@@ -98,6 +98,22 @@ def wl():
     log("WL: kandydatów", n)
 
 
+def oapen_sonda():
+    """17.12 p1: /rest/search → 403 z runnera GitHub. Które adresy OAPEN odpowiadają (kod, typ, początek treści)?"""
+    for u in ("https://library.oapen.org/rest/search?query=language:pol&limit=1",
+              "https://library.oapen.org/rest/items?limit=1&expand=metadata,bitstreams",
+              "https://library.oapen.org/oai/request?verb=Identify",
+              "https://library.oapen.org/oai/request?verb=ListRecords&metadataPrefix=oai_dc&set=col_20.500.12657_6",
+              "https://library.oapen.org/discover?query=language:pol",
+              "https://www.oapen.org/", "https://directory.doabooks.org/rest/search?query=language:pol&limit=1",
+              "https://directory.doabooks.org/oai/request?verb=Identify"):
+        try:
+            r = S.get(u, timeout=60, headers={"Accept": "application/json"} if "/rest/" in u else {})
+            log("OAPEN sonda", r.status_code, r.headers.get("content-type", "")[:40], r.headers.get("server", "")[:20], u[8:90], "|", re.sub(r"\s+", " ", r.text[:100]))
+        except Exception as e: log("OAPEN sonda wyjątek", type(e).__name__, u[8:90])
+        time.sleep(2)
+
+
 def oapen():
     """DSpace REST: /rest/search z expand=metadata,bitstreams; para = bitstream PDF i EPUB w pakiecie ORIGINAL."""
     n = 0; per_lang = collections.Counter()
@@ -106,7 +122,10 @@ def oapen():
         while n < LIM["oapen"] and time.time() < T_END:
             r = get("https://library.oapen.org/rest/search", params={"query": q, "expand": "metadata,bitstreams", "limit": 100, "offset": off},
                     headers={"Accept": "application/json"}, host_gap=1.5)
-            if r is None: log("OAPEN: brak odpowiedzi", q, off); break
+            if r is None:
+                log("OAPEN: brak odpowiedzi", q, off)
+                if not getattr(oapen, "sonda", False): oapen.sonda = True; oapen_sonda()
+                break
             try: items = r.json()
             except Exception: log("OAPEN: nie JSON", r.text[:120]); break
             if isinstance(items, dict): items = items.get("items") or items.get("results") or []
