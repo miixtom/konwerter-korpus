@@ -104,7 +104,9 @@ jobs:
       - name: Narzędzia (paczka narzedzia-b — ta sama co struktura B)
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation fonts-dejavu fonts-freefont-ttf tex-gyre fonts-sil-charis fonts-sil-gentiumplus fonts-linuxlibertine fonts-crosextra-caladea fonts-noto-core >/dev/null
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation fonts-dejavu fonts-freefont-ttf >/dev/null || echo '::warning::pango/czcionki podstawowe'
+          for f in tex-gyre fonts-sil-charis fonts-sil-gentiumplus fonts-linuxlibertine fonts-crosextra-caladea fonts-noto-core; do sudo apt-get install -y -qq $f >/dev/null 2>&1 || echo "brak $f"; done
           pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy weasyprint
           R=${{ github.repository }}
           id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
