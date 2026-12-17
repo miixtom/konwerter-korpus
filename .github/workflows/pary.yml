@@ -26,7 +26,7 @@ jobs:
           pip install -q requests pdfplumber
           mkdir -p dane/pary
           if [[ " $ETAPY " == *" zbierz "* ]]; then
-            CZAS=$CZAS_ZBIERANIA python3 skrypty/pary/zbierz.py dane/pary/kandydaci.jsonl dane/pary/sonda-p$PRZEBIEG.md || true
+            SCAL=1 CZAS=$CZAS_ZBIERANIA python3 skrypty/pary/zbierz.py dane/pary/kandydaci.jsonl dane/pary/sonda-p$PRZEBIEG.md || true
             cat dane/pary/sonda-p$PRZEBIEG.md >> $GITHUB_STEP_SUMMARY
           fi
           if [[ " $ETAPY " == *" probki "* ]] && [ -s dane/pary/kandydaci.jsonl ]; then

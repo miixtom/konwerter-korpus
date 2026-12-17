@@ -1,0 +1,32 @@
+name: Pary — zbieranie kandydatów (osobno od rundy treningu)
+# 17.12 p5: zbieranie (same metadane) bez czekania na trwającą rundę pary.yml (wspólna grupa „pary” kolejkuje).
+# Parametry: pary_zbierz.conf (push na gałąź pary). Wynik scalany do dane/pary/kandydaci.jsonl (SCAL=1: wpisy innych źródeł zostają).
+on:
+  push:
+    branches: [ pary ]
+    paths: [ pary_zbierz.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pary-zbierz
+  cancel-in-progress: false
+jobs:
+  zbierz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kandydaci
+        run: |
+          set -a; . ./pary_zbierz.conf; set +a
+          pip install -q requests
+          mkdir -p dane/pary
+          SCAL=1 CZAS=$CZAS_ZBIERANIA python3 skrypty/pary/zbierz.py dane/pary/kandydaci.jsonl dane/pary/sonda-z$PRZEBIEG.md || true
+          cat dane/pary/sonda-z$PRZEBIEG.md >> $GITHUB_STEP_SUMMARY
+      - name: Zapis metadanych
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/pary 2>/dev/null || true; git commit -qm "AUTO: pary — kandydaci (zbieranie osobne) [skip ci]" || true
+          for i in 1 2 3 4; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done

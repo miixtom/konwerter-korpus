@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 ZRODLA = os.environ.get("ZRODLA", "wl,oapen,loc").split(",")
 LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc")}
+LIM["oapen"] = LIM["oapen"]
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "60"))
 S = requests.Session()
 S.headers["User-Agent"] = "konwerter-korpus/1.0 (research corpus of open-access PDF+EPUB pairs; github.com/miixtom/konwerter-korpus)"
@@ -151,6 +152,87 @@ def oapen():
     log("OAPEN: kandydatów", n, dict(per_lang))
 
 
+# ---- 17.12 p5: OAI-PMH (REST /rest/* i /discover zwracają 403 dla runnerów; /oai/request odpowiada 200)
+import xml.etree.ElementTree as ET
+OAI_NS = "{http://www.openarchives.org/OAI/2.0/}"
+def _xoai_pola(rec):
+    """Płaskie pola rekordu xoai DSpace: [(ścieżka nazw elementów, nazwa pola, wartość)]."""
+    out = []
+    def rek(el, path):
+        for ch in el:
+            tag = ch.tag.split("}")[-1]
+            if tag == "element": rek(ch, path + [ch.get("name") or ""])
+            elif tag == "field": out.append((path, ch.get("name") or "", (ch.text or "").strip()))
+            else: rek(ch, path)
+    rek(rec, []); return out
+
+def _bitstreamy(rec):
+    """Bitstreamy z pakietu ORIGINAL: [{name, format, url}]."""
+    bs = []
+    for el in rec.iter():
+        if el.tag.split("}")[-1] == "element" and el.get("name") == "bundle":
+            nazwa = next((f.text for f in el if f.tag.endswith("field") and f.get("name") == "name"), "")
+            if (nazwa or "ORIGINAL").upper() != "ORIGINAL": continue
+            for b in el.iter():
+                if b.tag.split("}")[-1] == "element" and b.get("name") == "bitstream":
+                    d = {f.get("name"): (f.text or "").strip() for f in b if f.tag.endswith("field")}
+                    bs.append(d)
+    return bs
+
+def oai(nazwa, baza, prefiks_id, host_gap=1.5, zestaw=None):
+    """ListRecords metadataPrefix=xoai z resumptionToken; para = PDF i EPUB w ORIGINAL; język en/pl (inne odrzucone)."""
+    n = 0; per_lang = collections.Counter(); bez = collections.Counter()
+    r = get(baza + "?verb=ListMetadataFormats", host_gap=host_gap)
+    if r is not None: log(nazwa, "formaty OAI:", ",".join(re.findall(r"<metadataPrefix>([^<]+)<", r.text)))
+    params = {"verb": "ListRecords", "metadataPrefix": "xoai"}
+    if zestaw: params["set"] = zestaw
+    strony = 0; proba = []
+    while n < LIM.get(nazwa, 100000) and time.time() < T_END:
+        r = get(baza, params=params, host_gap=host_gap)
+        if r is None: log(nazwa, "OAI: brak odpowiedzi po", strony, "stronach"); break
+        strony += 1
+        try: root = ET.fromstring(r.content)
+        except Exception as e: log(nazwa, "OAI: zły XML", str(e)[:80], r.text[:120]); break
+        err = root.find(f"{OAI_NS}error")
+        if err is not None: log(nazwa, "OAI błąd", err.get("code"), (err.text or "")[:100]); break
+        for rec in root.iter(f"{OAI_NS}record"):
+            hdr = rec.find(f"{OAI_NS}header")
+            if hdr is None or hdr.get("status") == "deleted": continue
+            ident = (hdr.findtext(f"{OAI_NS}identifier") or "").split(":")[-1]
+            md = rec.find(f"{OAI_NS}metadata")
+            if md is None: continue
+            pola = _xoai_pola(md); bits = _bitstreamy(md)
+            def jest(b, typ): return typ in ((b.get("format") or "") + " " + (b.get("name") or "")).lower()
+            pdf = next((b.get("url") for b in bits if jest(b, "pdf") and b.get("url")), None)
+            epub = next((b.get("url") for b in bits if jest(b, "epub") and b.get("url")), None)
+            if not pdf or not epub: bez["bez pary"] += 1; continue
+            lang = " ".join(v for p, f, v in pola if "language" in p).lower()
+            jez = "pl" if re.search(r"\bpo[lr]", lang) else "en" if re.search(r"\ben", lang) else (lang[:12] or "?")
+            if jez not in ("en", "pl"): bez[f"język {jez[:8]}"] += 1; continue
+            lic = licencja(" ".join(v for p, f, v in pola if any(k in " ".join(p).lower() for k in ("rights", "license", "licence"))))
+            tytul = next((v for p, f, v in pola if p[:2] == ["dc", "title"]), "")
+            w = dict(id=prefiks_id + re.sub(r"\W", "-", ident)[-40:], zrodlo=nazwa, jezyk=jez, licencja=lic, pdf=pdf, epub=epub,
+                     tytul=tytul[:160], rodzaj="ksiazka")
+            if dodaj(w):
+                n += 1; per_lang[jez] += 1
+                if len(proba) < 3: proba.append(w)
+        tok = root.find(f".//{OAI_NS}resumptionToken")
+        if tok is None or not (tok.text or "").strip(): break
+        params = {"verb": "ListRecords", "resumptionToken": tok.text.strip()}
+        if strony % 20 == 0: log(nazwa, f"OAI: stron {strony}, kandydatów {n}", dict(per_lang), dict(bez.most_common(4)))
+    log(nazwa, f"OAI: stron {strony}, kandydatów {n}", dict(per_lang), "odrzucone:", dict(bez.most_common(8)))
+    # czy pliki dają się pobrać z runnera (ochrona przed botami)?
+    for w in proba[:2]:
+        for u in (w["pdf"], w["epub"]):
+            try:
+                rr = S.get(u, timeout=60, stream=True); head = next(rr.iter_content(8), b""); rr.close()
+                log(nazwa, "pobranie próbne", rr.status_code, rr.headers.get("content-type", "")[:30], head[:5], u[8:110])
+            except Exception as e: log(nazwa, "pobranie próbne wyjątek", type(e).__name__, u[8:110])
+            time.sleep(2)
+
+def oapen_oai(): oai("oapen", "https://library.oapen.org/oai/request", "OA-")
+
+
 def _walk(o):
     if isinstance(o, dict):
         for v in o.values(): yield from _walk(v)
@@ -162,7 +244,7 @@ def _walk(o):
 def loc():
     n = 0; per_lang = collections.Counter(); sp = 1
     while n < LIM["loc"] and time.time() < T_END:
-        r = get("https://www.loc.gov/search/", params={"fa": "partof:open access books", "fo": "json", "c": 100, "sp": sp}, host_gap=3.0)
+        r = get("https://www.loc.gov/collections/open-access-books/", params={"fo": "json", "c": 100, "sp": sp}, host_gap=3.0)
         if r is None: break
         d = r.json(); res = d.get("results") or []
         if not res: break
@@ -202,6 +284,12 @@ if __name__ == "__main__":
         if time.time() > T_END: log("koniec czasu przed", z); break
         try: globals()[z]()
         except Exception as e: log(f"{z}: BŁĄD {type(e).__name__}: {e}")
+    if os.environ.get("SCAL") == "1" and os.path.exists(OUT):
+        zrodla_teraz = {w["zrodlo"] for w in out} | {z.replace("_oai", "") for z in ZRODLA}
+        stare = [json.loads(l) for l in open(OUT) if l.strip()]
+        zost = [w for w in stare if w["zrodlo"] not in zrodla_teraz and w["id"] not in seen]
+        log(f"scalanie: zostaje {len(zost)} wpisów innych źródeł ({collections.Counter(w['zrodlo'] for w in zost)})")
+        out[:0] = zost
     with open(OUT, "w") as f:
         for w in out: f.write(json.dumps(w, ensure_ascii=False) + "\n")
     c = collections.Counter((w["zrodlo"], w["jezyk"], w["rola"]) for w in out)
