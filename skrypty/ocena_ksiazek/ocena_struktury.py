@@ -9,6 +9,8 @@ Miary (każda osobno dla książki; „—”, gdy brak wzorca):
   nav_link    % pozycji wzorca, dla których nawigacja EPUB ma pozycję prowadzącą na właściwą stronę
   druk_link   to samo dla drukowanego spisu w treści (p.toc z linkiem); nav_smieci — pozycje nawigacji spoza wzorców
   paginy      % stron (z paginą/numerem we wzorcu), na których pagina albo numer strony został w treści
+  paginy2     paginy, miarka v2 (17.12): bez podpisów „Tabela N” oznaczonych we wzorcu jako pagina; częściowe trafienie
+              tylko dla paginy ≥ 2 słów i ≥ 12 znaków
   paginy_wyj  to samo bez wzorca: krótkie bloki powtarzane na brzegach stron (≥ 3 str. i ≥ 2%)
   listy_P/R/F1, podpisy_P/R/F1  pozycje list / podpisy wzorca wobec li / p.cap (początek tekstu, strona ±1)
   kolejnosc   % wspólnych 4-gramów słów w kolejności wzorca (najdłuższy podciąg rosnący)
@@ -297,6 +299,24 @@ def main(epub, wzf, spis_tsv=None):
                 if hit: break
             left += hit
         res["paginy"] = left / pages_with if pages_with else None
+        # miarka v2 (17.12): wzorzec oznacza czasem podpis tabeli jako paginę („Tabela 2” nad tabelą, B305/B606/B708),
+        # a jednowyrazowa pagina („czynności”) trafiała w koniec dowolnego długiego akapitu (B502/B501/B708).
+        # v2: bez wierszy-podpisów; dopasowanie częściowe tylko dla paginy ≥ 2 słów i ≥ 12 znaków.
+        CAPREF = re.compile(r"^(tabela|tab|rys|rycina|ryc|wykres|schemat|fot|table|figure|fig)\s*\d")
+        pw2, left2 = 0, 0
+        for pi, pg in enumerate(W["strony_wiersze"], 1):
+            refs = [norm(l["t"]) for l in pg if l["role"] in ("pagina", "numer")]
+            refs = [r for r in refs if r and not CAPREF.match(r)]
+            if not refs: continue
+            pw2 += 1
+            outs = [bt(i) for i in by_page.get(pi, [])]
+            hit = False
+            for r in refs:
+                isnum = r.replace(" ", "").isdigit() or re.fullmatch(r"[ivxlcdm]+", r)
+                part = not isnum and len(r) >= 12 and " " in r
+                if any(o == r or (part and (o.startswith(r + " ") or o.endswith(" " + r))) for o in outs): hit = True; break
+            left2 += hit
+        res["paginy2"] = left2 / pw2 if pw2 else None
     edge = defaultdict(set)
     for p, ii in by_page.items():
         for i in ii[:2] + ii[-2:]:

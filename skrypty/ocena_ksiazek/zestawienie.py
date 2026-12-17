@@ -3,7 +3,7 @@
 Wiersz na książkę + średnie osobno: tor cyfrowy, „jako skan” (_skan) i całość."""
 import os, sys, json
 COLS = ["wzorzec", "nag_F1", "nag_P", "nag_R", "poziom", "poziom_wzgl", "nav_link", "druk_link", "nav_smieci", "paginy", "paginy_wyj",
-        "listy_F1", "podpisy_F1", "kolejnosc", "bow_F1", "nag_wzorzec", "nag_wyj", "nav", "stron"]
+        "listy_F1", "podpisy_F1", "kolejnosc", "bow_F1", "nag_wzorzec", "nag_wyj", "nav", "stron", "paginy2"]
 fmt = lambda v: "—" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
 
 
