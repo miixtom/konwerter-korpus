@@ -17,8 +17,10 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}" }
       - name: Kandydaci
         run: |
+          git pull -q origin ${{ github.ref_name }} || true   # kandydaci z poprzedniego zbierania (scalanie)
           set -a; . ./pary_zbierz.conf; set +a
           pip install -q requests
           mkdir -p dane/pary

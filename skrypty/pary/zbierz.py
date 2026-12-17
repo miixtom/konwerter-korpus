@@ -19,7 +19,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 ZRODLA = os.environ.get("ZRODLA", "wl,oapen,loc").split(",")
-LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc")}
+LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc", "pressbooks")}
 LIM["oapen"] = LIM["oapen"]
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "60"))
 S = requests.Session()
@@ -231,6 +231,45 @@ def oai(nazwa, baza, prefiks_id, host_gap=1.5, zestaw=None):
             time.sleep(2)
 
 def oapen_oai(): oai("oapen", "https://library.oapen.org/oai/request", "OA-")
+
+
+# ---- 17.12 p5: Pressbooks — otwarte podręczniki (głównie CC BY, angielskie); PDF i EPUB z jednego źródła (jak WL)
+PB_SIECI = os.environ.get("PB_SIECI", "opentextbc.ca,ecampusontario.pressbooks.pub,open.lib.umn.edu,pressbooks.bccampus.ca,"
+                          "uta.pressbooks.pub,open.library.okstate.edu,pressbooks.lib.vt.edu,iu.pressbooks.pub,"
+                          "openpress.usask.ca,pressbooks.library.torontomu.ca,kpu.pressbooks.pub,psu.pb.unizin.org").split(",")
+def pressbooks():
+    n = 0; per = collections.Counter(); bez = collections.Counter(); proba = []
+    for siec in PB_SIECI:
+        strona = 1
+        while n < LIM.get("pressbooks", 100000) and time.time() < T_END:
+            r = get(f"https://{siec}/wp-json/pressbooks/v2/books", params={"per_page": 100, "page": strona}, host_gap=1.5)
+            if r is None: bez[f"sieć bez API {siec}"] += strona == 1; break
+            try: ks = r.json()
+            except Exception: bez["nie JSON"] += 1; break
+            if not isinstance(ks, list) or not ks: break
+            for k in ks:
+                md = k.get("metadata") or {}; link = (k.get("link") or md.get("url") or "").rstrip("/")
+                if not link: continue
+                lic = md.get("license"); lic = lic.get("url") if isinstance(lic, dict) else lic
+                lic = licencja(str(lic or "")) or licencja(json.dumps(md.get("license"), ensure_ascii=False))
+                lang = str(md.get("inLanguage") or "en").lower()
+                jez = "pl" if lang.startswith("pl") else "en" if lang.startswith("en") else lang[:5]
+                if jez not in ("en", "pl"): bez[f"język {jez}"] += 1; continue
+                w = dict(id="PB-" + re.sub(r"\W", "-", link.split("//")[-1])[-40:], zrodlo="pressbooks", jezyk=jez, licencja=lic,
+                         pdf=link + "/open/download?type=pdf", epub=link + "/open/download?type=epub",
+                         tytul=(md.get("name") or "")[:160], rodzaj="podrecznik")
+                if dodaj(w):
+                    n += 1; per[siec] += 1
+                    if len(proba) < 2: proba.append(w)
+            strona += 1
+    log("PB: kandydatów", n, dict(per), "odrzucone:", dict(bez.most_common(8)))
+    for w in proba:
+        for u in (w["pdf"], w["epub"]):
+            try:
+                rr = S.get(u, timeout=90, stream=True); head = next(rr.iter_content(8), b""); rr.close()
+                log("PB pobranie próbne", rr.status_code, rr.headers.get("content-type", "")[:30], head[:5], u[8:110])
+            except Exception as e: log("PB pobranie próbne wyjątek", type(e).__name__, u[8:110])
+            time.sleep(2)
 
 
 def _walk(o):
