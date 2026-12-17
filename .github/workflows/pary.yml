@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
+  actions: write   # łańcuch nocny: gh workflow run (następna runda)
 concurrency:
   group: pary
   cancel-in-progress: false
@@ -164,3 +164,22 @@ jobs:
           print(f"- odrzucone: {dict(odr)}")
           if pok: pok.sort(); print(f"- pokrycie EPUB: mediana {pok[len(pok)//2]}, min {pok[0]}, n {len(pok)}")
           PY
+      - name: Następna runda (łańcuch do KONIEC_LANCUCHA)
+        if: always()
+        run: |
+          set -a; . ./pary.conf; set +a
+          [ -n "$KONIEC_LANCUCHA" ] || { echo "łańcuch wyłączony"; exit 0; }
+          [ $(date -u +%s) -lt $(date -u -d "$KONIEC_LANCUCHA" +%s) ] || { echo "po $KONIEC_LANCUCHA — koniec łańcucha"; exit 0; }
+          N=$(python3 -c "import json,glob;print(sum(d['stan']=='kompletny' for f in glob.glob('rap/*.raport.json') for d in json.load(open(f))['dokumenty'].values()))")
+          [ "$N" -gt 0 ] || { echo "::warning::runda r$RUNDA_P bez kompletnych dokumentów — łańcuch zatrzymany"; exit 0; }
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull -q origin ${{ github.ref_name }}
+          # ktoś zmienił pary.conf w trakcie (inna runda / stop) → nie dokładamy własnej
+          grep -q "^RUNDA_P=$RUNDA_P$" pary.conf || { echo "pary.conf zmieniony w trakcie — bez łańcucha"; exit 0; }
+          NR=$((RUNDA_P + 1)); NP=$((PRZEBIEG + 1))
+          sed -i "s/^RUNDA_P=.*/RUNDA_P=$NR/; s/^PRZEBIEG=.*/PRZEBIEG=$NP/" pary.conf
+          echo "# $(TZ=Europe/Warsaw date '+%d.%m %H:%M') p$NP/r$NR: AUTO łańcuch (r$RUNDA_P: $N kompletnych dok.)" >> pary.conf
+          git commit -qam "AUTO: pary — łańcuch r$NR [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
+          gh workflow run pary.yml --ref ${{ github.ref_name }} -R ${{ github.repository }}
+          echo "### Łańcuch: uruchomiono r$NR" >> $GITHUB_STEP_SUMMARY
