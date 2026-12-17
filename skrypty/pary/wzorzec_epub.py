@@ -50,9 +50,9 @@ class _Blocks(HTMLParser):
         elif tag in ("figcaption", "caption"): typ = "podpis"
         elif tag in ("p", "div"):
             m = HCLS.search(cls)
-            if m and not re.search(r"(?:^|\s)(?:toc|spis|nav|footnote|przypis)", cls, re.I):
+            if CAPCLS.search(cls): typ = "podpis"   # przed nagłówkiem: „figure-title” to podpis
+            elif m and not re.search(r"(?:^|\s)(?:toc|spis|nav|footnote|przypis)", cls, re.I):
                 typ, lvl = "nagk", int(m.group(1) or 0)   # nagłówek z klasy: przyjęty, gdy krótki (koniec bloku)
-            elif CAPCLS.search(cls): typ = "podpis"
             elif LICLS.search(cls): typ = "lista"
         # dziecko-blok wewnątrz nagłówka/podpisu/li dziedziczy rolę (np. <h2><span class=num>…</span><br/>Tytuł</h2>)
         par = next((b for b in reversed(self.stack) if b), None)
