@@ -70,9 +70,12 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
 # 17.12 G2b: pary PDF+EPUB (wydanie struktura-p, meta profil „pary”) tylko w treningu; PARY=0 = ramię porównania bez nich
 PARY = os.environ.get("PARY", "1") == "1"
+PARY_JEZ = set(filter(None, os.environ.get("PARY_JEZ", "").split(",")))   # 17.12: np. PARY_JEZ=pl — ramię bez angielskich par (G2c)
 docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all())
-              and (PARY or meta.get(k, {}).get("profil") != "pary"))
-print(f"pary PDF+EPUB w treningu: {sum(meta.get(k, {}).get('profil') == 'pary' for k in docs)} dok. (PARY={int(PARY)})", flush=True)
+              and (PARY or meta.get(k, {}).get("profil") != "pary")
+              and not (meta.get(k, {}).get("profil") == "pary" and PARY_JEZ and meta.get(k, {}).get("jezyk") not in PARY_JEZ))
+print(f"pary PDF+EPUB w treningu: {sum(meta.get(k, {}).get('profil') == 'pary' for k in docs)} dok., w tym en "
+      f"{sum(meta.get(k, {}).get('profil') == 'pary' and meta.get(k, {}).get('jezyk') == 'en' for k in docs)} (PARY={int(PARY)}, PARY_JEZ={','.join(sorted(PARY_JEZ)) or 'wszystkie'})", flush=True)
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
         "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",
