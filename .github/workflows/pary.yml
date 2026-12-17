@@ -1,0 +1,51 @@
+name: Pary PDF+EPUB (G2b — etykiety struktury z EPUB)
+# KonwerterPDF PLAN-przelom.md, krok G2b: pary PDF + EPUB tej samej książki z otwartych źródeł (Wolne Lektury, OAPEN,
+# Biblioteka Kongresu). EPUB daje pewne nagłówki, poziomy, listy i podpisy; wiersz z brzegu PDF, którego nie ma w EPUB,
+# to pagina. Parametry: pary.conf (push na gałąź pary). Wynik zbierania: dane/pary/ (same metadane, bez treści).
+on:
+  push:
+    branches: [ pary ]
+    paths: [ pary.conf ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pary
+  cancel-in-progress: false
+jobs:
+  zbierz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kandydaci (metadane) i próbki
+        run: |
+          set -a; . ./pary.conf; set +a
+          pip install -q requests pdfplumber
+          mkdir -p dane/pary
+          if [[ " $ETAPY " == *" zbierz "* ]]; then
+            CZAS=$CZAS_ZBIERANIA python3 skrypty/pary/zbierz.py dane/pary/kandydaci.jsonl dane/pary/sonda-p$PRZEBIEG.md || true
+            cat dane/pary/sonda-p$PRZEBIEG.md >> $GITHUB_STEP_SUMMARY
+          fi
+          if [[ " $ETAPY " == *" probki "* ]] && [ -s dane/pary/kandydaci.jsonl ]; then
+            # kilka par roli „trening” z każdego źródła do wydania pary-probki (otwarte licencje; test dopasowania lokalnie)
+            R=${{ github.repository }}; mkdir -p pr
+            for zs in $PROBKI; do z=${zs%%:*}; k=${zs##*:}
+              grep "\"zrodlo\": \"$z\"" dane/pary/kandydaci.jsonl | grep '"rola": "trening"' > kz.jsonl || true
+              KANDYDACI=kz.jsonl ROLA=trening SHARD=0 NSHARD=1 BUDZET=600 MAXSTR=250 MAXN=$k UDZIAL_PL=0 OUT=pr/$z CZAS=15 python3 skrypty/pary/zbior_p.py | tail -12 || true
+            done
+            find pr -name "*.pdf" -o -name "*.epub" -o -name "meta.json" | sort
+            gh release view pary-probki -R $R >/dev/null 2>&1 || gh release create pary-probki -R $R --prerelease -t "Pary PDF+EPUB — próbki" \
+              -n "Kilka par PDF+EPUB z otwartych źródeł (Wolne Lektury — domena publiczna/CC BY-SA; OAPEN, Biblioteka Kongresu — licencje CC, w meta) do testu dopasowania etykiet. Licencja i źródło każdej pary: pliki *.meta.json." || true
+            for d in pr/*/docs/*/; do ID=$(basename $d)
+              cp $d/meta.json $d/$ID.meta.json
+              gh release upload pary-probki $d/$ID.pdf $d/$ID.epub $d/$ID.meta.json --clobber -R $R || echo "::warning::wysyłka $ID"
+            done
+          fi
+      - name: Zapis metadanych
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane/pary 2>/dev/null || true; git commit -qm "AUTO: pary — kandydaci [skip ci]" || true
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
