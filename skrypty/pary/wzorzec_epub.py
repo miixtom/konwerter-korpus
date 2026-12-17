@@ -26,7 +26,7 @@ BLOCK = {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "figcaption", "ca
 SKIP = {"script", "style", "head", "title", "svg", "math"}
 HCLS = re.compile(r"(?:^|[\s_-])(?:h([1-6])|title\d?|tytul|heading|naglowek|nagłówek|chapter-?title|section-?title|"
                   r"part-?title|subtitle|podtytul|head)(?:$|[\s_-]|\d)", re.I)
-CAPCLS = re.compile(r"caption|podpis|figure-?title|fig-?cap|legend", re.I)
+CAPCLS = re.compile(r"caption|podpis|figure-?title|fig-?cap|legend|(?:^|\s)cap(?:$|\s)", re.I)   # „cap” = podpis w EPUB aplikacji
 LICLS = re.compile(r"(?:^|[\s_-])(?:li|list-?item|bullet|item)(?:$|[\s_-]|\d)", re.I)
 PAGENUM = re.compile(r"^\s*[\[(]?(\d{1,4}|[ivxlcdm]{1,7})[\])]?\s*$", re.I)
 
