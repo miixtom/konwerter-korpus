@@ -43,6 +43,43 @@ def epub_ok(content):
         return False
 
 
+MAXZNAKI = int(E.get("MAXZNAKI", "650000"))   # ≈ 300–400 str. A5 — dłuższe książki pomijane przed składem
+def zloz(k, used, odrz):
+    """Para ze źródła z samym EPUB (Standard Ebooks): EPUB ze strony książki → PDF składany renderuj.py (ziarno = md5 ID)."""
+    import re
+    from renderuj import renderuj
+    url = k["epub"]
+    if not url.endswith(".epub"):
+        s = get(url, host_gap=2.0)
+        if s is None: odrz["strona książki nie pobrana"] += 1; return 0
+        linki = re.findall(r'href="([^"]+?\.epub)(?:\?[^"]*)?"', s.text)
+        linki = [l for l in linki if "kepub" not in l] 
+        if not linki: odrz["brak linku EPUB"] += 1; return 0
+        l = next((l for l in linki if "advanced" not in l), linki[0])
+        url = l if l.startswith("http") else "https://standardebooks.org" + l
+    e = get(url, host_gap=2.0)
+    if e is None or not epub_ok(e.content): odrz["epub nie pobrano/uszkodzony"] += 1; return 0
+    try:
+        z = zipfile.ZipFile(io.BytesIO(e.content))
+        znaki = sum(z.getinfo(n).file_size for n in z.namelist() if n.endswith((".xhtml", ".html")))
+    except Exception: odrz["epub nieczytelny"] += 1; return 0
+    if znaki > MAXZNAKI * 1.6: odrz["epub za długi"] += 1; return 0
+    ID = k["id"]; d = f"{OUT}/docs/{ID}"; os.makedirs(d, exist_ok=True)
+    ziarno = int(hashlib.md5(ID.encode()).hexdigest()[:8], 16)
+    try: p = renderuj(e.content, f"{d}/{ID}.pdf", ziarno, k.get("tytul", ""))
+    except Exception as ex:
+        odrz[f"skład: {type(ex).__name__}"] += 1; import shutil; shutil.rmtree(d, ignore_errors=True); return 0
+    stron = p["stron"]
+    if not MINSTR <= stron <= MAXSTR or sum(used.values()) + stron > BUDZET * 1.1:
+        odrz["stron poza zakresem/budżet"] += 1; import shutil; shutil.rmtree(d, ignore_errors=True); return 0
+    open(f"{d}/{ID}.epub", "wb").write(e.content)
+    meta = dict(id=ID, oai=ID, rodzaj="para", zrodlo=k["zrodlo"], jezyk=k["jezyk"], licencja=k["licencja"], stron=stron,
+                tytul=k["tytul"], pdf="skład WeasyPrint z EPUB", epub=url, rola=ROLA, profil="pary", sklad=p)
+    json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
+    log(f"{ID} [se en cc0, skład {p['format']} {p['kroj']} {p['stopien']} pt] {stron} str.")
+    return stron
+
+
 def main():
     K = [json.loads(l) for l in open(E["KANDYDACI"]) if l.strip()]
     K = [k for k in K if k["rola"] == ROLA and shard_of(k["id"]) == SH and k["id"] not in ZEBRANE]
@@ -56,6 +93,10 @@ def main():
             if time.time() > T_END or n >= MAXN: break
             if sum(used.values()) >= BUDZET or used[grupa] >= cel: break
             if os.path.exists(f"{OUT}/docs/{k['id']}/meta.json"): continue
+            if k["pdf"].startswith("render:"):
+                r = zloz(k, used, odrz)
+                if r: n += 1; used[grupa] += r
+                continue
             p = get(k["pdf"], host_gap=1.0)
             if p is None or not p.content.startswith(b"%PDF"): odrz["pdf nie pobrano"] += 1; continue
             if len(p.content) > MAXMB * 1e6: odrz["pdf za duży"] += 1; continue

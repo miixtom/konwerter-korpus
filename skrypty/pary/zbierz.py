@@ -19,7 +19,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 ZRODLA = os.environ.get("ZRODLA", "wl,oapen,loc").split(",")
-LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc", "pressbooks")}
+LIM = {z: int(os.environ.get(f"N_{z.upper()}", "100000")) for z in ("wl", "oapen", "loc", "pressbooks", "se")}
 LIM["oapen"] = LIM["oapen"]
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "60"))
 S = requests.Session()
@@ -273,6 +273,27 @@ def pressbooks():
                 log("PB pobranie próbne", rr.status_code, rr.headers.get("content-type", "")[:30], head[:5], u[8:110])
             except Exception as e: log("PB pobranie próbne wyjątek", type(e).__name__, u[8:110])
             time.sleep(2)
+
+
+# ---- 17.12 p5: Standard Ebooks (CC0, angielskie; staranne znaczniki EPUB) — PDF składany w CI z EPUB (renderuj.py)
+def se():
+    n = 0; strona = 1; puste = 0
+    while n < LIM.get("se", 100000) and time.time() < T_END:
+        r = get("https://standardebooks.org/ebooks", params={"page": strona, "per-page": 48}, host_gap=2.0)
+        if r is None: break
+        sciezki = sorted(set(re.findall(r'href="(/ebooks/[a-z0-9-]+/[a-z0-9-]+(?:/[a-z0-9_-]+)?)"', r.text)))
+        sciezki = [x for x in sciezki if not re.search(r"/(downloads|text|images)\b", x)]
+        nowe = 0
+        for x in sciezki:
+            w = dict(id="SE-" + re.sub(r"\W", "-", x[8:])[-40:], zrodlo="se", jezyk="en", licencja="cc0",
+                     pdf="render:weasyprint", epub="https://standardebooks.org" + x, tytul=x.split("/")[3].replace("-", " ")[:160],
+                     rodzaj="ksiazka")
+            if dodaj(w): n += 1; nowe += 1
+        if strona == 1: log("SE: pierwsza strona listy — ścieżek", len(sciezki), sciezki[:3])
+        puste = puste + 1 if nowe == 0 else 0
+        if puste >= 2 or not sciezki: break
+        strona += 1
+    log("SE: kandydatów", n, "stron listy", strona)
 
 
 def _walk(o):
