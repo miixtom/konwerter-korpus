@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: pary
   cancel-in-progress: false
@@ -49,3 +50,115 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dane/pary 2>/dev/null || true; git commit -qm "AUTO: pary — kandydaci [skip ci]" || true
           for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep 20; done
+
+  # ---- trening: pary roli „trening” → ten sam etap_b.sh co struktura B (wzorzec z EPUB) → wydanie struktura-p
+  plan:
+    needs: zbierz
+    if: always() && contains(needs.zbierz.result, 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      mp: ${{ steps.p.outputs.mp }}
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}" }   # z kandydatami zapisanymi przez zadanie zbierz
+      - id: p
+        run: |
+          set -a; . ./pary.conf; set +a; R=${{ github.repository }}
+          git pull -q origin ${{ github.ref_name }} || true
+          if [[ " $ETAPY " != *" trening "* ]] || [ ! -s dane/pary/kandydaci.jsonl ]; then echo 'shards=[]' >> $GITHUB_OUTPUT; echo "mp=1" >> $GITHUB_OUTPUT; echo "trening wyłączony"; exit 0; fi
+          # bez zakłóceń (D3: najwyżej 16 z 20 zadań konta; 4 miejsca na APK/emulator): zajęte teraz w tym repo odejmujemy
+          ZAJ=0
+          for id in $(gh api "repos/$R/actions/runs?status=in_progress&per_page=50" --jq '.workflow_runs[].id') $(gh api "repos/$R/actions/runs?status=queued&per_page=50" --jq '.workflow_runs[].id'); do
+            [ "$id" = "${{ github.run_id }}" ] && continue
+            n=$(gh api "repos/$R/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[]|select(.status!="completed")]|length' || echo 0); ZAJ=$((ZAJ + n)); done
+          MP=$(( ${LIMIT_ZADAN:-16} - ZAJ )); [ $MP -lt 2 ] && MP=2; [ $MP -gt $NSHARD_P ] && MP=$NSHARD_P
+          echo "shards=$(python3 -c "import json,os;s=os.environ.get('SHARDS_P','').split();print(json.dumps([int(x) for x in s] if s else list(range($NSHARD_P))))")" >> $GITHUB_OUTPUT
+          echo "mp=$MP" >> $GITHUB_OUTPUT
+          echo "### Plan rundy par r$RUNDA_P: $NSHARD_P przebiegów, naraz $MP (zajęte inne zadania repo: $ZAJ, limit ${LIMIT_ZADAN:-16})" >> $GITHUB_STEP_SUMMARY
+          # pary już przetworzone (meta poprzednich rund struktura-p) → nie wracają
+          mkdir -p rap; gh release download struktura-p -R $R -p '*.meta.jsonl' -D rap 2>/dev/null || true
+          cat rap/*.meta.jsonl 2>/dev/null | python3 -c "import sys,json;[print(json.loads(l)['id']) for l in sys.stdin if l.strip()]" > zebrane.txt || true
+          echo "już przetworzone: $(wc -l < zebrane.txt)"; cp dane/pary/kandydaci.jsonl .
+      - uses: actions/upload-artifact@v4
+        with: { name: plan-p, path: "kandydaci.jsonl\nzebrane.txt" }
+  trening:
+    needs: plan
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJson(needs.plan.outputs.mp) }}
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "JOB_T0=$(date +%s)" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Narzędzia (paczka narzedzia-b — ta sama co struktura B)
+        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libpdfbox-java libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow augraphy
+          R=${{ github.repository }}
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          git fetch -q origin narzedzia-b
+          git show origin/narzedzia-b:narzedzia-b.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt; rm /tmp/k.pem
+          git show origin/narzedzia-b:narzedzia-b.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          ls /home/claude; nproc
+      - uses: actions/download-artifact@v4
+        with: { name: plan-p }
+      - name: Pary (rola trening, shard)
+        run: |
+          set -a; . ./pary.conf; set +a
+          KANDYDACI=kandydaci.jsonl ROLA=trening SHARD=$SH NSHARD=$NSHARD_P BUDZET=$BUDZET_P UDZIAL_PL=$UDZIAL_PL ZEBRANE=zebrane.txt \
+            OUT=b CZAS=40 python3 skrypty/pary/zbior_p.py | tail -30; ls b/docs 2>/dev/null | wc -l
+      - name: Wzorzec z EPUB, skan, harness, cechy, etykiety
+        run: |
+          set -a; . ./pary.conf; set +a; mkdir -p b/docs
+          python3 skrypty/pary/wzorzec_epub.py --test
+          bash skrypty/etap_b.sh $PWD/b $PWD/wyj $MIN_P
+          cat wyj/wzorzec_epub.log 2>/dev/null | sed -E 's|/home/[^ ]*/||' | cut -c1-260 | tail -40
+      - name: Strażnik i wynik do wydania struktura-p
+        if: always()
+        run: |
+          set -a; . ./pary.conf; set +a; R=${{ github.repository }}; mkdir -p b/docs wyj
+          gh release view struktura-p -R $R >/dev/null 2>&1 || gh release create struktura-p -R $R -t "Struktura P: role wierszy z par PDF+EPUB" -n "Cechy wierszy OCR + rola z EPUB (bez tekstu). G2b KonwerterPDF; źródła i licencje w *.meta.jsonl." || true
+          P=b_r${RUNDA_P}_s$SH
+          python3 skrypty/pary/straznik_p.py b wyj $P.raport.json && echo 0 > straznik.rc || echo 1 > straznik.rc
+          for m in b/docs/*/meta.json; do [ -f "$m" ] && { cat $m; echo; }; done > $P.meta.jsonl
+          F="$P.meta.jsonl $P.raport.json"; [ -f wyj/dane.jsonl.gz ] && cp wyj/dane.jsonl.gz $P.jsonl.gz && F="$F $P.jsonl.gz"
+          for i in 1 2 3 4 5; do gh release upload struktura-p $F --clobber -R $R && break; echo "ponawiam wysyłkę ($i)"; sleep $((60 * i)); done
+          exit $(cat straznik.rc)
+  podsumowanie:
+    needs: trening
+    if: always() && needs.trening.result != 'skipped'
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -a; . ./pary.conf; set +a; R=${{ github.repository }}; mkdir -p rap
+          gh release download struktura-p -R $R -p "b_r${RUNDA_P}_s*.raport.json" -D rap || true
+          python3 - <<'PY' | tee -a $GITHUB_STEP_SUMMARY
+          import json, glob, collections
+          D = {}; odr = collections.Counter(); pok = []
+          for f in glob.glob("rap/*.raport.json"):
+              r = json.load(open(f)); D.update(r["dokumenty"])
+              for o in r["odrzucone"]: odr[o["powod"].split(" (")[0]] += 1
+              pok += r["zalozenia"].get("P4_etykiety", {}).get("pokrycie", [])
+          st = collections.Counter(d["stan"] for d in D.values())
+          zr = collections.Counter((d.get("zrodlo"), d.get("jezyk")) for d in D.values() if d["stan"] == "kompletny")
+          print(f"### Runda par: raportów {len(glob.glob('rap/*.json'))}, dokumentów {len(D)}, stany {dict(st)}")
+          print(f"- kompletne wg źródła i języka: {dict(zr)}")
+          print(f"- odrzucone: {dict(odr)}")
+          if pok: pok.sort(); print(f"- pokrycie EPUB: mediana {pok[len(pok)//2]}, min {pok[0]}, n {len(pok)}")
+          PY

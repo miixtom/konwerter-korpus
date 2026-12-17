@@ -25,6 +25,9 @@ pobierz)
   for i in 1 2 3; do gh release download $TAG -R $R "${P[@]}" -D $D --clobber && break; sleep $((30 * i)); done
   if gh release view $ARCH -R $R >/dev/null 2>&1; then
     for i in 1 2 3; do gh release download $ARCH -R $R "${P[@]}" -D $D --clobber && break; sleep $((30 * i)); done; fi
+  # 17.12 G2b: pary PDF+EPUB (pary.yml) — osobne wydanie, rundy b_r2NN (bez kolizji nazw z struktura-b)
+  if gh release view struktura-p -R $R >/dev/null 2>&1; then
+    for i in 1 2 3; do gh release download struktura-p -R $R "${P[@]}" -D $D --clobber && break; sleep $((30 * i)); done; fi
   for t in $D/b_r*.tar; do [ -f "$t" ] || continue; tar xkf "$t" -C $D 2>/dev/null || true; rm -f "$t"; done   # k: luzem wygrywa
   for f in $ODT/*; do [ -f "$f" ] || continue; case $f in *.jsonl.gz) [ "$4" = dane ] || continue;; esac; [ -f $D/$(basename $f) ] || cp $f $D/; done
   echo "wydanie_b pobierz: raportów $(ls $D/*.raport.json 2>/dev/null | wc -l), meta $(ls $D/*.meta.jsonl 2>/dev/null | wc -l), danych $(ls $D/*.jsonl.gz 2>/dev/null | wc -l)" ;;

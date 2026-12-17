@@ -68,7 +68,11 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
         docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
         docs_o[k] = np.array([[a[3], a[4]] for a in v], dtype=np.float32)
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
-docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all()))
+# 17.12 G2b: pary PDF+EPUB (wydanie struktura-p, meta profil „pary”) tylko w treningu; PARY=0 = ramię porównania bez nich
+PARY = os.environ.get("PARY", "1") == "1"
+docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all())
+              and (PARY or meta.get(k, {}).get("profil") != "pary"))
+print(f"pary PDF+EPUB w treningu: {sum(meta.get(k, {}).get('profil') == 'pary' for k in docs)} dok. (PARY={int(PARY)})", flush=True)
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
         "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",

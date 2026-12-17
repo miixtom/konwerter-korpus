@@ -70,7 +70,9 @@ def main():
             ID = k["id"]; d = f"{OUT}/docs/{ID}"; os.makedirs(d, exist_ok=True)
             open(f"{d}/{ID}.pdf", "wb").write(p.content); open(f"{d}/{ID}.epub", "wb").write(e.content)
             meta = dict(id=ID, oai=ID, rodzaj="para", zrodlo=k["zrodlo"], jezyk=k["jezyk"], licencja=k["licencja"], stron=stron,
-                        tytul=k["tytul"], pdf=k["pdf"], epub=k["epub"], rola=ROLA)
+                        tytul=k["tytul"], pdf=k["pdf"], epub=k["epub"], rola=ROLA,
+                        profil="pary")   # trenuj_c.py: dokument z profilem tylko w treningu — test C zostaje typowy (BN), porównywalny
+
             json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
             used[grupa] += stron; n += 1
             log(f"{n}. {ID} [{k['zrodlo']} {k['jezyk']} {k['licencja']}] {stron} str.")
