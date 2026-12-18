@@ -16,10 +16,20 @@ for d in bn/docs/*; do
   python3 "$H/struktura/wzorzec.py" "$d/$id.pdf" "wz/$id.json" | tail -1
 done
 for v in before after; do
-  HOUT=$v python3 "$H/korpus/run_k.py" "$v"
+  case "$(cat wariant_bn.txt)" in
+    standard) export HOUT=$v TABKEEP=90 ;;
+    tabele)
+      export HOUT=after TABKEEP=90
+      if [ "$v" = after ]; then export TABKEEP=85; fi ;;
+    *) echo "Nieznany wariant"; exit 1 ;;
+  esac
+  python3 "$H/korpus/run_k.py" "$v"
   for d in bn/docs/*; do
     id=${d##*/}
     python3 "$S/ocena_struktury.py" "run/$v/$id/wynik.epub" "wz/$id.json" > "wynik/$id.$v.json"
+    # Tylko liczniki, bez treści stron.
+    grep -h -o 'tabela odrzucona na rzecz tekstu: dobre tokeny [0-9]* < [0-9]*% z [0-9]*' \
+      "run/$v/$id"/work/scan/*.log 2>/dev/null | sed -E 's/.*tokeny ([0-9]+) < [0-9]+% z ([0-9]+)/\1 \2/' > "wynik/$id.$v.odrzuty" || true
     cp "run/$v/$id/stat.tsv" "wynik/$id.$v.tsv"
   done
 done

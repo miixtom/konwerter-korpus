@@ -2,7 +2,7 @@ name: Porównanie dwóch wersji na 80 książkach BN
 on:
   push:
     branches: ['codex/pomiar-bn']
-    paths: [narzedzia-p2.tar.xz.aes]
+    paths: [narzedzia-p2.tar.xz.aes, wariant_bn.txt]
 permissions:
   contents: read
 concurrency: porownanie-bn
