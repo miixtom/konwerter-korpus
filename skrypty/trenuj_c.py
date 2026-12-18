@@ -70,9 +70,13 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
 # 17.12 G2b: pary PDF+EPUB (wydanie struktura-p, meta profil „pary”) tylko w treningu; PARY=0 = ramię porównania bez nich
 PARY = os.environ.get("PARY", "1") == "1"
-PARY_JEZ = set(filter(None, os.environ.get("PARY_JEZ", "").split(",")))   # 17.12: np. PARY_JEZ=pl — ramię bez angielskich par (G2c)
+PARY_JEZ = set(filter(None, os.environ.get("PARY_JEZ", "").split(",")))
+# 18.12 diagnoza G2b: TEST_PARY=1 — test na odłożonych parach (15% par wg koszyka FOLD; reszta BN wraca do treningu), żeby
+#   zobaczyć, czy model w ogóle uczy się z etykiet EPUB; TYLKO_PARY=1 — trening tylko na parach (walidacja BN bez zmian)
+TEST_PARY = os.environ.get("TEST_PARY", "0") == "1"; TYLKO_PARY = os.environ.get("TYLKO_PARY", "0") == "1"
+def jest_para(k): return meta.get(k, {}).get("profil") == "pary"   # 17.12: np. PARY_JEZ=pl — ramię bez angielskich par (G2c)
 docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all())
-              and (PARY or meta.get(k, {}).get("profil") != "pary")
+              and (PARY or TEST_PARY or meta.get(k, {}).get("profil") != "pary")
               and not (meta.get(k, {}).get("profil") == "pary" and PARY_JEZ and meta.get(k, {}).get("jezyk") not in PARY_JEZ))
 print(f"pary PDF+EPUB w treningu: {sum(meta.get(k, {}).get('profil') == 'pary' for k in docs)} dok., w tym en "
       f"{sum(meta.get(k, {}).get('profil') == 'pary' and meta.get(k, {}).get('jezyk') == 'en' for k in docs)} (PARY={int(PARY)}, PARY_JEZ={','.join(sorted(PARY_JEZ)) or 'wszystkie'})", flush=True)
@@ -154,7 +158,9 @@ test_first = {}
 for k in docs:
     # DocLayNet i dokumenty wyboru ukierunkowanego (meta „profil”, od r20 — Z9: nag3 ×4) nigdy w teście: test zostaje typowy
     # i porównywalny z wcześniejszymi modelami; w treningu są
-    if h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
+    if TEST_PARY:
+        if h15(grp(k)) and jest_para(k): test_first.setdefault(grp(k), k)
+    elif h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
 # 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
 # lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
@@ -182,11 +188,15 @@ for gi, k in enumerate(docs):
     if k.startswith("D"):
         if not DLN_T: continue
         is_te = False
+    if TEST_PARY and is_te and k not in TEST_DOCS: is_te = False   # przy teście na parach BN z koszyka testu → trening
+    if not is_te and jest_para(k) and not PARY: continue            # PARY=0: pary tylko jako test (TEST_PARY)
+    if not is_te and jest_para(k) and PARY_JEZ and meta[k].get("jezyk") not in PARY_JEZ: continue
     if is_te and k not in TEST_DOCS:
         # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
         if bez_profilu(k) or grp(k) in test_first: continue
         is_te = False
     is_wal = k in WAL_DOCS
+    if TYLKO_PARY and not is_te and not is_wal and not jest_para(k): continue
     if not is_te and not is_wal and grp(k) in wal_first: continue   # kopia OAI z walidacji — nie do treningu
     if not is_te and not is_wal:
         kopie[grp(k)] += 1
@@ -384,4 +394,4 @@ print("\nrola        P      R      F1     n")
 for r in role_used: print(f"{r:10s} {per[r]['P']:.3f}  {per[r]['R']:.3f}  {per[r]['F1']:.3f}  {per[r]['n']}")
 print("makro-F1", macro); print("macierz (wiersze = prawda):", role_used); [print(" ", r, list(c)) for r, c in zip(role_used, cm)]
 print("ważność:", ", ".join(f"{n}" for n, _ in imp[:15]))
-sys.exit(1 if bad else 0)
+sys.exit(0 if (TEST_PARY or TYLKO_PARY) else (1 if bad else 0))   # eksperymenty diagnozy: wynik zawsze zapisany

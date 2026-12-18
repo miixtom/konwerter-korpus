@@ -76,7 +76,7 @@ def zloz(k, used, odrz):
     meta = dict(id=ID, oai=ID, rodzaj="para", zrodlo=k["zrodlo"], jezyk=k["jezyk"], licencja=k["licencja"], stron=stron,
                 tytul=k["tytul"], pdf="skład WeasyPrint z EPUB", epub=url, rola=ROLA, profil="pary", sklad=p)
     json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
-    log(f"{ID} [se en cc0, skład {p['format']} {p['kroj']} {p['stopien']} pt] {stron} str.")
+    log(f"{ID} [{k['zrodlo']} {k['jezyk']} {k['licencja']}, skład {p['format']} {p['kroj']} {p['stopien']} pt] {stron} str.")
     return stron
 
 
