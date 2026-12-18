@@ -40,7 +40,7 @@ def czekaj(warunek, opis, limit=45):
             return wynik
         time.sleep(1)
     # Wyłącznie czysty emulator z syntetycznymi próbkami. Bez treści dokumentów.
-    widok = sorted({(e.get("package"), e.get("resource-id"), e.get("content-desc"))
+    widok = sorted({(e.get("package"), e.get("resource-id"), e.get("content-desc"), e.get("text") if pole(e, "title") or pole(e, "root_title") else "")
                     for e in elementy() if e.get("resource-id") or e.get("content-desc")})
     print("Elementy ekranu przy przekroczeniu czasu:", widok[:45], flush=True)
     raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
@@ -66,33 +66,48 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_lokalizacje(nazwy):
+def wybierz_lokalizacje(nazwy, cel, folder=None):
+    """Start bywa w pamięci wewnętrznej, ostatnim katalogu lub na liście ostatnich."""
     def dysk(e):
         return pole(e, "root_title") and e.get("text") in nazwy
 
-    def lokalizacja_lub_menu():
+    def akcja():
         widok = elementy()
-        # DocumentsUI może już pokazywać panel, szczególnie po pierwszym uruchomieniu.
         for e in widok:
+            if pole(e, "title") and e.get("text") == cel:
+                return "cel", e
+        for e in widok:
+            if folder and pole(e, "title") and e.get("text") == folder:
+                return "folder", e
             if dysk(e):
-                return e
+                return "dysk", e
         for e in widok:
             if e.get("content-desc") in {"Show roots", "Open navigation drawer", "Show navigation drawer"}:
-                return e
+                return "menu", e
+            if pole(e, "drawer_edge"):
+                return "krawędź", e
         return None
 
-    cel = czekaj(lokalizacja_lub_menu, "menu lokalizacji dokumentów")
-    dotknij(cel)
-    if not dysk(cel):
+    rodzaj, e = czekaj(akcja, "lokalizacja lub plik w DocumentsUI")
+    print("DocumentsUI:", rodzaj, cel, flush=True)
+    if rodzaj == "krawędź":
+        _, top, _, bottom = map(int, re.findall(r"\d+", e["bounds"]))
+        y = str((top + bottom) // 2)
+        adb("shell", "input", "swipe", "1", y, "800", y, "400")
+    else:
+        dotknij(e)
+    if rodzaj == "cel":
+        return
+    if rodzaj in ("menu", "krawędź"):
         dotknij_gdy(dysk, "lokalny dysk urządzenia")
+    dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == cel, f"otwarcie {cel}")
 
 
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
     model = adb("shell", "getprop", "ro.product.model")
-    wybierz_lokalizacje({model, "Internal storage"})
-    dotknij_gdy(lambda e: e.get("text") == "Documents", "folder Documents")
+    wybierz_lokalizacje({model, "Internal storage"}, "Documents")
     dotknij_gdy(lambda e: e.get("text") == "KonwerterWyniki", "folder wynikowy")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
@@ -102,8 +117,7 @@ def wybierz_folder_wyniku():
 def uruchom_konwersje(nazwa):
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
-    wybierz_lokalizacje({"Downloads"})
-    dotknij_gdy(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
+    wybierz_lokalizacje({"Downloads"}, nazwa, "Download")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
