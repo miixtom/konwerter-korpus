@@ -13,7 +13,7 @@ from zipfile import BadZipFile, ZipFile
 
 APP = "pl.arena.konwerterpdf"
 WYNIKI = "/sdcard/Documents/KonwerterWyniki"
-EKRAN = "/sdcard/konwerter-ci.xml"
+EKRAN = "/data/local/tmp/konwerter-ci.xml"
 
 
 def adb(*args, limit=25):
@@ -52,6 +52,7 @@ def szukaj(warunek):
 
 def dotknij(element):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
+    print("Dotknięcie", element.get("resource-id"), element.get("bounds"), flush=True)
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 
@@ -66,7 +67,7 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_lokalizacje(nazwy, cel, folder=None):
+def wybierz_lokalizacje(nazwy, cel, folder=None, oczekiwany=None):
     """Start bywa w pamięci wewnętrznej, ostatnim katalogu lub na liście ostatnich."""
     def dysk(e):
         return pole(e, "root_title") and e.get("text") in nazwy
@@ -96,18 +97,30 @@ def wybierz_lokalizacje(nazwy, cel, folder=None):
         adb("shell", "input", "swipe", "1", y, "800", y, "400")
     else:
         dotknij(e)
-    if rodzaj == "cel":
-        return
     if rodzaj in ("menu", "krawędź"):
         dotknij_gdy(dysk, "lokalny dysk urządzenia")
-    dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == cel, f"otwarcie {cel}")
+    if rodzaj != "cel":
+        dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == cel, f"otwarcie {cel}")
+    if oczekiwany:
+        # Podczas pierwszego odświeżenia lista może się przesunąć. Ponawiamy
+        # wyłącznie dotknięcie tego samego katalogu, nigdy potwierdzenie uprawnień.
+        def otwarty():
+            widok = elementy()
+            if any(pole(item, "title") and item.get("text") == oczekiwany for item in widok):
+                return True
+            for item in widok:
+                if pole(item, "title") and item.get("text") == cel:
+                    dotknij(item)
+                    break
+            return False
+        czekaj(otwarty, f"zawartość katalogu {cel}")
 
 
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
     model = adb("shell", "getprop", "ro.product.model")
-    wybierz_lokalizacje({model, "Internal storage"}, "Documents")
+    wybierz_lokalizacje({model, "Internal storage"}, "Documents", oczekiwany="KonwerterWyniki")
     dotknij_gdy(lambda e: e.get("text") == "KonwerterWyniki", "folder wynikowy")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
