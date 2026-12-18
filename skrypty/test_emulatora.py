@@ -39,6 +39,10 @@ def czekaj(warunek, opis, limit=45):
         if wynik:
             return wynik
         time.sleep(1)
+    # Wyłącznie czysty emulator z syntetycznymi próbkami. Bez treści dokumentów.
+    widok = sorted({(e.get("package"), e.get("resource-id"), e.get("content-desc"))
+                    for e in elementy() if e.get("resource-id") or e.get("content-desc")})
+    print("Elementy ekranu przy przekroczeniu czasu:", widok[:45], flush=True)
     raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
 
 
@@ -63,8 +67,24 @@ def otworz_aplikacje():
 
 
 def wybierz_lokalizacje(nazwy):
-    dotknij_gdy(lambda e: e.get("content-desc") == "Show roots", "menu lokalizacji dokumentów")
-    dotknij_gdy(lambda e: pole(e, "root_title") and e.get("text") in nazwy, "lokalny dysk urządzenia")
+    def dysk(e):
+        return pole(e, "root_title") and e.get("text") in nazwy
+
+    def lokalizacja_lub_menu():
+        widok = elementy()
+        # DocumentsUI może już pokazywać panel, szczególnie po pierwszym uruchomieniu.
+        for e in widok:
+            if dysk(e):
+                return e
+        for e in widok:
+            if e.get("content-desc") in {"Show roots", "Open navigation drawer", "Show navigation drawer"}:
+                return e
+        return None
+
+    cel = czekaj(lokalizacja_lub_menu, "menu lokalizacji dokumentów")
+    dotknij(cel)
+    if not dysk(cel):
+        dotknij_gdy(dysk, "lokalny dysk urządzenia")
 
 
 def wybierz_folder_wyniku():
