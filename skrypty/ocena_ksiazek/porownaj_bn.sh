@@ -27,9 +27,19 @@ for v in before after; do
   for d in bn/docs/*; do
     id=${d##*/}
     python3 "$S/ocena_struktury.py" "run/$v/$id/wynik.epub" "wz/$id.json" > "wynik/$id.$v.json"
-    # Tylko liczniki, bez treści stron.
-    grep -h -o 'tabela odrzucona na rzecz tekstu: dobre tokeny [0-9]* < [0-9]*% z [0-9]*' \
-      "run/$v/$id"/work/scan/*.log 2>/dev/null | sed -E 's/.*tokeny ([0-9]+) < [0-9]+% z ([0-9]+)/\1 \2/' > "wynik/$id.$v.odrzuty" || true
+    # run_k.py usuwa work. Log zbiorczy zostaje w katalogu wyniku.
+    python3 - "run/$v/$id/skan0.log" > "wynik/$id.$v.odrzuty" <<'PYLOG'
+from pathlib import Path
+import sys, re
+log = Path(sys.argv[1])
+if log.exists():
+    for line in log.read_text().splitlines():
+        for pair in re.findall(r"tabela odrzucona na rzecz tekstu: dobre tokeny (?:siatki )?(\d+)(?: < \d+% z |, tekstu )(\d+)", line):
+            print(*pair)
+PYLOG
+    if [ "$v" = after ]; then
+      python3 "$S/porownaj_tresc.py" "run/before/$id" "run/after/$id" > "wynik/$id.diff"
+    fi
     cp "run/$v/$id/stat.tsv" "wynik/$id.$v.tsv"
   done
 done
