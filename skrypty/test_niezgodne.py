@@ -5,7 +5,8 @@ import unittest
 
 import numpy as np
 from niezgodne import zapisz
-from proba_o2 import dopasuj
+import random
+from proba_o2 import dopasuj, z_roznych_dokumentow
 
 
 class TestNiezgodne(unittest.TestCase):
@@ -19,6 +20,12 @@ class TestNiezgodne(unittest.TestCase):
             rows = list(map(json.loads, out.read_text().splitlines()))
             self.assertEqual([(r["typ"], r["p"], r["f"]["x"]) for r in rows],
                              [("FP", 1, 1), ("FN", 3, 3)])
+
+    def test_proba(self):
+        rows = [{"oai": k} for k in "aaaaabcc"]
+        sample = z_roznych_dokumentow(rows, random.Random(3))
+        self.assertEqual(len(rows), len(sample))
+        self.assertEqual({r["oai"] for r in sample[:3]}, set("abc"))
 
     def test_jednoznacznosc(self):
         f = dict(y0=.1, y1=.2, x0=.3, x1=.4, chars=5)

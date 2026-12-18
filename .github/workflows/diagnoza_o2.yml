@@ -2,9 +2,10 @@ name: Porównanie definicji nagłówka w BN i parach
 on:
   push:
     branches: [codex/g2b-diagnoza]
-    paths: [diagnoza_o2.txt]
+    paths: [diagnoza_o2.txt, proba_o2.txt]
 permissions:
   contents: read
+  actions: read
 concurrency: diagnoza-o2
 jobs:
   diagnoza:
@@ -19,16 +20,31 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Źródło wyników
+        run: |
+          if [ -f proba_o2.txt ] && [ "$(cat proba_o2.txt)" != pelny ]; then
+            grep -Ex '[0-9]+' proba_o2.txt
+            echo "RUN_ID=$(cat proba_o2.txt)" >> "$GITHUB_ENV"
+          fi
+          pip install -q requests
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+      - uses: actions/download-artifact@v4
+        if: env.RUN_ID != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          name: ${{ matrix.kierunek }}
       - name: Pobranie danych cech publicznych zbiorów
+        if: env.RUN_ID == ''
         env:
           GH_TOKEN: ${{ github.token }}
           Z_PARAMI: '1'
         run: |
-          pip install -q lightgbm numpy requests
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils
+          pip install -q lightgbm numpy
           bash skrypty/wydanie_b.sh pobierz "$GITHUB_REPOSITORY" dane_b dane
       - name: Niezgodności na odłożonych dokumentach
+        if: env.RUN_ID == ''
         env:
           KIERUNEK: ${{ matrix.kierunek }}
           ZRZUT_O2: rozbieznosci.jsonl

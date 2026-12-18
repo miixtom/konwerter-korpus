@@ -54,6 +54,22 @@ def dopasuj(f, rows):
     return matches[0] if len(matches) == 1 else None
 
 
+def z_roznych_dokumentow(rows, rng):
+    # Jedna pozycja z każdego dokumentu, potem po drugiej itd.
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["oai"]].append(row)
+    result = []
+    while groups:
+        keys = sorted(groups)
+        rng.shuffle(keys)
+        for key in keys:
+            result.append(groups[key].pop())
+            if not groups[key]:
+                del groups[key]
+    return result
+
+
 def main(source, output):
     rng = random.Random(20261218)
     docs = defaultdict(list)
@@ -68,7 +84,8 @@ def main(source, output):
     with tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "d.pdf"
         for url in urls:
-            if min(map(len, samples.values())) >= 100:
+            if all(len(rows) >= 100 and len({r["oai"] for r in rows}) >= 25
+                   for rows in samples.values()):
                 break
             try:
                 if not pobierz(url, pdf):
@@ -77,7 +94,10 @@ def main(source, output):
                 continue
             pages = {}
             rng.shuffle(docs[url])
+            counts = defaultdict(int)
             for row in docs[url]:
+                if counts[row["typ"]] >= 15:
+                    continue
                 p = row["p"]
                 if p not in pages:
                     try:
@@ -86,11 +106,12 @@ def main(source, output):
                         pages[p] = []
                 text = dopasuj(row["f"], pages[p])
                 if text and (url, p, text) not in seen:
+                    counts[row["typ"]] += 1
                     seen.add((url, p, text))
                     samples[row["typ"]].append(dict(row, tekst_pdf=text))
     chosen = []
-    for rows in samples.values():
-        rng.shuffle(rows)
+    for key in samples:
+        rows = samples[key] = z_roznych_dokumentow(samples[key], rng)
         chosen.extend(rows[:100])
     chosen.extend((samples["FP"][100:] + samples["FN"][100:])[:200-len(chosen)])
     print("Zgodne z geometrią i długością", {k: len(v) for k, v in samples.items()}, "próba", len(chosen))
