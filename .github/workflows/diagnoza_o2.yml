@@ -1,0 +1,55 @@
+name: Porównanie definicji nagłówka w BN i parach
+on:
+  push:
+    branches: [codex/g2b-diagnoza]
+    paths: [diagnoza_o2.txt]
+permissions:
+  contents: read
+concurrency: diagnoza-o2
+jobs:
+  diagnoza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        kierunek: [bn_na_parach, pary_na_bn]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Pobranie danych cech publicznych zbiorów
+        env:
+          GH_TOKEN: ${{ github.token }}
+          Z_PARAMI: '1'
+        run: |
+          pip install -q lightgbm numpy requests
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          bash skrypty/wydanie_b.sh pobierz "$GITHUB_REPOSITORY" dane_b dane
+      - name: Niezgodności na odłożonych dokumentach
+        env:
+          KIERUNEK: ${{ matrix.kierunek }}
+          ZRZUT_O2: rozbieznosci.jsonl
+        run: |
+          export POMIN_ROLE=ilustracja KOREKTY=$PWD/dane/korekty_b KRZYWA=0 FOLD=0 SZYBKO=1
+          export POCHODNE=1 AUG=1 AUG_FRAC=0.5
+          case "$KIERUNEK" in
+            bn_na_parach) export TEST_PARY=1 PARY=0 ;;
+            pary_na_bn) export TYLKO_PARY=1 PARY=1 ;;
+          esac
+          # Diagnostyka dwóch źródeł. Niski F1 nie wyklucza analizy błędów.
+          python3 skrypty/trenuj_c.py dane_b dane/ocena_bn.txt wyj || test -s wyj/wyniki.json
+          python3 -c 'import json; d=json.load(open("wyj/wyniki.json"))["zalozenia"]; assert all(d[k]["ok"] for k in ("C1_rozlacznosc_po_dokumentach", "C3_bez_ksiazek_oceny"))'
+      - name: Dopasowanie krótkich wierszy z publicznego PDF
+        run: python3 skrypty/proba_o2.py rozbieznosci.jsonl proba.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.kierunek }}
+          path: |
+            rozbieznosci.jsonl
+            proba.jsonl
+            wyj/wyniki.json
+          retention-days: 7

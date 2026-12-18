@@ -53,6 +53,9 @@ def runda_ok(f):
     if not RUNDY: return True
     a, b = map(int, RUNDY.split("-")); r = int(os.path.basename(f).split("_")[1][1:]); return a <= r <= b
 cur = collections.defaultdict(list)
+ZRZUT_O2 = os.environ.get("ZRZUT_O2")
+strony_pdf = {}
+test_pdf = []
 docs_y, docs_f, docs_p, docs_o = {}, {}, {}, {}
 # 10.12 E1 test górnej granicy: ORAKUL=1 dokłada typografię wzorca z cyfrowego PDF (etykiety.py „ob” pogrubienie, „osz”
 #    stopień/tekst; wiersz + sąsiedzi) — NIE dla aplikacji, tylko miara, ile dałaby cecha pogrubienia. ORAKUL_TYLKO=1: tylko
@@ -63,12 +66,24 @@ for f in sorted(glob.glob(f"{D}/b_r*_s*.jsonl.gz")):
     cur.clear()
     for l in gzip.open(f, "rt"):
         d = json.loads(l)
-        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"]), d.get("ob", np.nan), d.get("osz", np.nan)))   # v: strona modelu (rozkładówka → 2 połówki)
+        if d["k"] in ok_doc: cur[d["k"]].append((d["y"], d["f"], d.get("v", d["p"]), d.get("ob", np.nan), d.get("osz", np.nan), d["p"]))   # v: strona modelu (rozkładówka → 2 połówki)
     for k, v in cur.items():
         docs_y[k] = np.array([a[0] for a in v]); docs_f[k] = np.array([a[1] for a in v], dtype=np.float32); docs_p[k] = np.array([a[2] for a in v])
+        if ZRZUT_O2: strony_pdf[k] = np.array([a[5] for a in v], dtype=np.int32)
         docs_o[k] = np.array([[a[3], a[4]] for a in v], dtype=np.float32)
 brak_udz = {k: float((y == "brak").mean()) for k, y in docs_y.items()}
-docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all()))
+# 17.12 G2b: pary PDF+EPUB (wydanie struktura-p, meta profil „pary”) tylko w treningu; PARY=0 = ramię porównania bez nich
+PARY = os.environ.get("PARY", "0") == "1"
+PARY_JEZ = set(filter(None, os.environ.get("PARY_JEZ", "").split(",")))
+# 18.12 diagnoza G2b: TEST_PARY=1 — test na odłożonych parach (15% par wg koszyka FOLD; reszta BN wraca do treningu), żeby
+#   zobaczyć, czy model w ogóle uczy się z etykiet EPUB; TYLKO_PARY=1 — trening tylko na parach (walidacja BN bez zmian)
+TEST_PARY = os.environ.get("TEST_PARY", "0") == "1"; TYLKO_PARY = os.environ.get("TYLKO_PARY", "0") == "1"
+def jest_para(k): return meta.get(k, {}).get("profil") == "pary"   # 17.12: np. PARY_JEZ=pl — ramię bez angielskich par (G2c)
+docs = sorted(k for k in docs_y if brak_udz[k] <= 0.15 and k not in kolizje and (not ORAKUL_TYLKO or not np.isnan(docs_o[k][:, 0]).all())
+              and (PARY or TEST_PARY or meta.get(k, {}).get("profil") != "pary")
+              and not (meta.get(k, {}).get("profil") == "pary" and PARY_JEZ and meta.get(k, {}).get("jezyk") not in PARY_JEZ))
+print(f"pary PDF+EPUB w treningu: {sum(meta.get(k, {}).get('profil') == 'pary' for k in docs)} dok., w tym en "
+      f"{sum(meta.get(k, {}).get('profil') == 'pary' and meta.get(k, {}).get('jezyk') == 'en' for k in docs)} (PARY={int(PARY)}, PARY_JEZ={','.join(sorted(PARY_JEZ)) or 'wszystkie'})", flush=True)
 odrz_brak = sorted(k for k in docs_y if brak_udz[k] > 0.15)
 BAZA = ["y0", "y1", "x0", "x1", "wid_reg", "h_body", "h_rank", "h_pct", "h_prev", "h_next",
         "gap_up", "gap_dn", "indent", "rgap", "center", "first_reg", "last_reg", "first_pg", "last_pg", "n_reg",
@@ -147,7 +162,9 @@ test_first = {}
 for k in docs:
     # DocLayNet i dokumenty wyboru ukierunkowanego (meta „profil”, od r20 — Z9: nag3 ×4) nigdy w teście: test zostaje typowy
     # i porównywalny z wcześniejszymi modelami; w treningu są
-    if h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
+    if TEST_PARY:
+        if h15(grp(k)) and jest_para(k): test_first.setdefault(grp(k), k)
+    elif h15(grp(k)) and not k.startswith("D") and bez_profilu(k): test_first.setdefault(grp(k), k)
 TEST_DOCS = set(test_first.values())
 # 10.12 walidacja z treningu (10% grup OAI, ten sam dobór co test): wczesne zatrzymanie (dotąd na teście — wynik testu
 # lekko zawyżony) i przesunięcia decyzji na klasę pod makro-F1 (nag3: P 0,12 przy R 0,62 — 12,5 tys. wierszy tekstu jako nag3)
@@ -175,11 +192,15 @@ for gi, k in enumerate(docs):
     if k.startswith("D"):
         if not DLN_T: continue
         is_te = False
+    if TEST_PARY and is_te and k not in TEST_DOCS: is_te = False   # przy teście na parach BN z koszyka testu → trening
+    if not is_te and jest_para(k) and not PARY: continue            # PARY=0: pary tylko jako test (TEST_PARY)
+    if not is_te and jest_para(k) and PARY_JEZ and meta[k].get("jezyk") not in PARY_JEZ: continue
     if is_te and k not in TEST_DOCS:
         # ukierunkowany z koszyka testu → trening, chyba że jego grupa OAI ma dokument w teście (ta sama książka w obu)
         if bez_profilu(k) or grp(k) in test_first: continue
         is_te = False
     is_wal = k in WAL_DOCS
+    if TYLKO_PARY and not is_te and not is_wal and not jest_para(k): continue
     if not is_te and not is_wal and grp(k) in wal_first: continue   # kopia OAI z walidacji — nie do treningu
     if not is_te and not is_wal:
         kopie[grp(k)] += 1
@@ -194,6 +215,7 @@ for gi, k in enumerate(docs):
         a_, sy_ = rs.uniform(0.0, 0.12), rs.uniform(0.75, 1.0); ax_, sx_ = rs.uniform(0.0, 0.1), rs.uniform(0.8, 1.0)
         XS.append(ork(okno(wektor(margines(F, a_, min(sy_, 1 - a_), ax_, min(sx_, 1 - ax_)), pa)))[keep]); YS.append(y[keep]); GS.append(np.full(keep.sum(), gi))
     if is_te:
+        if ZRZUT_O2: test_pdf.append(strony_pdf[k][keep])
         XM.append(ork(okno(wektor(margines(F), pa)))[keep])
         if len(PROBKA_P) < 3: PROBKA_P.append((pa, F))   # strażnik zgodności LineRoles.derive (pochodne.tsv)
 X = np.vstack(XS); Y = np.concatenate(YS); G = np.concatenate(GS); del XS, YS, GS
@@ -325,6 +347,12 @@ if NAG and wa.sum():
     pw = m.predict(X[wa], num_iteration=m.best_iteration); pt = m.predict(X[te], num_iteration=m.best_iteration)
     th = max(np.arange(0.1, 0.96, 0.025), key=lambda t: f1n(pw, Y[wa], t)[0])
     f_t, p_t, r_t = f1n(pt, Y[te], th); f_a, p_a, r_a = f1n(pt, Y[te], 0.5)
+    if ZRZUT_O2:
+        from niezgodne import zapisz
+        if oai_te & oai_tr or EVAL & (oai_te | oai_tr):
+            raise ValueError("Nierozłączne zbiory OAI")
+        zapisz(ZRZUT_O2, pt, th, NAG, ROLE, Y[te], G[te], np.concatenate(test_pdf),
+               docs, meta, X, np.flatnonzero(te), cechy, TEST_PARY)
     hit = (pt[:, NAG].sum(1) >= th) & np.isin(Y[te], NAG)
     lvl = float((np.array(NAG)[pt[hit][:, NAG].argmax(1)] == Y[te][hit]).mean()) if hit.any() else 0.0
     zal["C10_cele_O2_O3"] = {"ok": True, "O2_F1": round(f_t, 4), "O2_P": round(p_t, 4), "O2_R": round(r_t, 4), "prog": round(float(th), 3),
