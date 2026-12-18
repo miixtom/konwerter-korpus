@@ -1,0 +1,45 @@
+name: Porównanie dwóch wersji na 80 książkach BN
+on:
+  push:
+    branches: ['codex/pomiar-bn']
+    paths: [narzedzia-p2.tar.xz.aes]
+permissions:
+  contents: read
+concurrency: porownanie-bn
+jobs:
+  ocena:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Narzędzia (paczka narzedzia-p)
+        env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow
+          R=${{ github.repository }}
+          id=$(gh api repos/$R/releases/tags/dane --jq '.assets[]|select(.name=="ci_rsa.pem.enc")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/k.pem
+          git fetch -q origin narzedzia-b
+          git show origin/narzedzia-b:narzedzia-p.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt
+          git show origin/narzedzia-b:narzedzia-p.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
+          sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
+          base64 -d narzedzia-p2.klucz | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt -in narzedzia-p2.tar.xz.aes | tar xJ -C /home/claude; rm /tmp/p.txt
+          rm /tmp/k.pem
+      - name: Pobranie i konwersja BN
+        run: bash skrypty/ocena_ksiazek/porownaj_bn.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bn-${{ matrix.shard }}
+          path: wynik
+          retention-days: 7
