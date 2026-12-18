@@ -1,0 +1,264 @@
+{
+ "role_uzyte": [
+  "tekst",
+  "nag1",
+  "nag2",
+  "nag3",
+  "pagina",
+  "numer",
+  "spis",
+  "lista",
+  "podpis"
+ ],
+ "miary": {
+  "tekst": {
+   "P": 0.996,
+   "R": 0.972,
+   "F1": 0.984,
+   "n": 196320
+  },
+  "nag1": {
+   "P": 0.405,
+   "R": 0.537,
+   "F1": 0.462,
+   "n": 296
+  },
+  "nag2": {
+   "P": 0.847,
+   "R": 0.92,
+   "F1": 0.882,
+   "n": 5578
+  },
+  "nag3": {
+   "P": 0.287,
+   "R": 0.483,
+   "F1": 0.36,
+   "n": 422
+  },
+  "pagina": {
+   "P": 0.838,
+   "R": 0.921,
+   "F1": 0.878,
+   "n": 4655
+  },
+  "numer": {
+   "P": 0.856,
+   "R": 0.858,
+   "F1": 0.857,
+   "n": 1923
+  },
+  "spis": {
+   "P": 0.0,
+   "R": 0.0,
+   "F1": 0.0,
+   "n": 45
+  },
+  "lista": {
+   "P": 0.344,
+   "R": 0.789,
+   "F1": 0.48,
+   "n": 2506
+  },
+  "podpis": {
+   "P": 0.426,
+   "R": 0.736,
+   "F1": 0.539,
+   "n": 144
+  }
+ },
+ "makro_F1": 0.6047,
+ "zalozenia": {
+  "C1_rozlacznosc_po_dokumentach": {
+   "ok": true,
+   "grupa": "oai",
+   "wspolne_oai_trening_test": 0,
+   "remedium": ""
+  },
+  "C2_tylko_czyste": {
+   "ok": true,
+   "odrzucone_brak_ponad_15": 1,
+   "dok_niekompletne_lub_przeglad": 877
+  },
+  "C5_doclaynet": {
+   "ok": true,
+   "dokumentow_w_treningu": 0,
+   "wlaczone": false,
+   "remedium": ""
+  },
+  "C8_kopie_oai": {
+   "ok": true,
+   "limit": 999,
+   "pominieto_dokumentow": 0,
+   "najwiecej_kopii_przed_limitem": 1,
+   "remedium": ""
+  },
+  "C3_bez_ksiazek_oceny": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "C4_licznosc_rol": {
+   "ok": false,
+   "trening": {
+    "tekst": 188857,
+    "nag1": 4229,
+    "nag2": 45444,
+    "nag3": 4829,
+    "pagina": 40028,
+    "numer": 12599,
+    "spis": 132,
+    "lista": 34020,
+    "podpis": 2115
+   },
+   "test": {
+    "tekst": 196320,
+    "nag1": 296,
+    "nag2": 5578,
+    "nag3": 422,
+    "pagina": 4655,
+    "numer": 1923,
+    "spis": 45,
+    "lista": 2506,
+    "podpis": 144
+   },
+   "za_malo": [
+    "spis",
+    "podpis"
+   ],
+   "remedium": "więcej danych B dla tych ról (albo połączyć rolę)"
+  },
+  "C5_krzywa_uczenia": {
+   "ok": true,
+   "krzywa": [
+    {
+     "frac": 1.0,
+     "dok": 347,
+     "wierszy": 332253,
+     "makro_F1": 0.6047,
+     "iteracje": 45
+    }
+   ],
+   "wzrost_ostatni_krok_pkt": null,
+   "wniosek": "nie mierzono (KRZYWA=0)"
+  },
+  "C9_przesuniecia": {
+   "ok": false,
+   "makro_F1_argmax": 0.6045,
+   "makro_F1_przesuniete": 0.5802,
+   "delta": {
+    "tekst": 0.3,
+    "nag1": 1.5,
+    "nag2": -0.4,
+    "nag3": 1.9,
+    "pagina": -1.8,
+    "numer": -2.4,
+    "spis": 2.8,
+    "lista": 1.4,
+    "podpis": 1.0
+   },
+   "role_po": {
+    "tekst": {
+     "P": 0.996,
+     "R": 0.958,
+     "F1": 0.977
+    },
+    "nag1": {
+     "P": 0.272,
+     "R": 0.639,
+     "F1": 0.381
+    },
+    "nag2": {
+     "P": 0.928,
+     "R": 0.884,
+     "F1": 0.906
+    },
+    "nag3": {
+     "P": 0.176,
+     "R": 0.711,
+     "F1": 0.282
+    },
+    "pagina": {
+     "P": 0.922,
+     "R": 0.881,
+     "F1": 0.901
+    },
+    "numer": {
+     "P": 0.93,
+     "R": 0.81,
+     "F1": 0.866
+    },
+    "spis": {
+     "P": 0.008,
+     "R": 0.022,
+     "F1": 0.012
+    },
+    "lista": {
+     "P": 0.246,
+     "R": 0.86,
+     "F1": 0.383
+    },
+    "podpis": {
+     "P": 0.391,
+     "R": 0.75,
+     "F1": 0.514
+    }
+   },
+   "remedium": "przesunięcia z walidacji nie przenoszą się na test — PRZESUN=0 (aplikacja: brak przesuniecia.txt)"
+  },
+  "C10_cele_O2_O3": {
+   "ok": true,
+   "O2_F1": 0.8655,
+   "O2_P": 0.804,
+   "O2_R": 0.9371,
+   "prog": 0.45,
+   "O2_F1_prog_0_5": 0.8764,
+   "O3_poziom_trafny": 0.9349,
+   "cel_O2": 0.9,
+   "cel_O3": 0.85,
+   "remedium": "O2 poniżej celu — audyt 10.12: pogrubienie (E1), definicja etykiet, poziomy z dokumentu"
+  },
+  "C6_usuwanie_pagin": {
+   "ok": true,
+   "progi": {
+    "0.0": {
+     "P": 0.9011,
+     "R": 0.9652,
+     "usuniete_nie_pagina": 697,
+     "z_tego_tekst": 520
+    },
+    "0.5": {
+     "P": 0.9239,
+     "R": 0.9576,
+     "usuniete_nie_pagina": 519,
+     "z_tego_tekst": 388
+    },
+    "0.7": {
+     "P": 0.9567,
+     "R": 0.8971,
+     "usuniete_nie_pagina": 267,
+     "z_tego_tekst": 190
+    },
+    "0.9": {
+     "P": 0.9852,
+     "R": 0.7974,
+     "usuniete_nie_pagina": 79,
+     "z_tego_tekst": 54
+    }
+   }
+  },
+  "C7_marginesy": {
+   "ok": true,
+   "F1_zwykle": {
+    "pagina": 0.8775,
+    "numer": 0.8569
+   },
+   "F1_margines": {
+    "pagina": 0.8849,
+    "numer": 0.8487
+   },
+   "spadek_maks_pkt": 0.82,
+   "remedium": ""
+  }
+ },
+ "wynik": "ZŁAMANE: C4_licznosc_rol, C9_przesuniecia"
+}
