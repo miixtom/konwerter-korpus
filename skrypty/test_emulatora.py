@@ -69,30 +69,6 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_pdf(nazwa):
-    """Android 11 może otworzyć ostatni katalog lub listę ostatnio używanych plików."""
-    def tytul(e, nazwa):
-        return pole(e, "title") and e.get("text") == nazwa
-
-    def plik_lub_menu():
-        widok = elementy()
-        for e in widok:
-            if tytul(e, nazwa):
-                return e
-        return next((e for e in widok if e.get("content-desc") == "Show roots"), None)
-
-    cel = czekaj(plik_lub_menu, "lista dokumentów")
-    dotknij(cel)
-    if tytul(cel, nazwa):
-        return
-    # Pliki umieszczone przez adb push nie muszą być w bazie menedżera pobierania.
-    # Otwieramy katalog Download w pamięci urządzenia przez systemowy selektor.
-    model = adb("shell", "getprop", "ro.product.model")
-    dotknij_gdy(lambda e: tytul(e, model) or tytul(e, "Internal storage"), "pamięć urządzenia")
-    dotknij_gdy(lambda e: tytul(e, "Download"), "katalog Download")
-    dotknij_gdy(lambda e: tytul(e, nazwa), f"otwarcie {nazwa}")
-
-
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
@@ -112,9 +88,17 @@ def wybierz_folder_wyniku():
 
 
 def uruchom_konwersje(nazwa):
-    otworz_aplikacje()
-    dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
-    wybierz_pdf(nazwa)
+    # Systemowe „Otwórz za pomocą” dla syntetycznego PDF z Download.
+    # Uprawnienie dotyczy wyłącznie jednego pliku i jest tymczasowe.
+    if nazwa not in {"cyfrowy.pdf", "skan.pdf", "kolumny.pdf", "uszkodzony.pdf"}:
+        raise ValueError(nazwa)
+    uri = f"content://com.android.externalstorage.documents/document/primary%3ADownload%2F{nazwa}"
+    adb("shell", "am", "force-stop", APP)
+    wynik = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+                "-d", uri, "-t", "application/pdf", "--grant-read-uri-permission",
+                "-n", f"{APP}/.MainActivity")
+    if "Status: ok" not in wynik:
+        raise RuntimeError(f"Nie udało się otworzyć {nazwa}: {wynik}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
