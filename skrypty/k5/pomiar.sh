@@ -11,6 +11,10 @@ mapfile -t ids <ids
 test "${#ids[@]}" -gt 0
 export LINEDUMP=1 BOOK_HEADINGS=1 K5_TRACE=1 PREP=off
 
+if [ "$(cat k5.txt)" = dev ] && [ "${STALE_OCR:-0}" = 1 ]; then
+  source skrypty/k5/stale_dev.sh
+  exit
+fi
 if [ "$(cat k5.txt)" = izolacja-dev ]; then
   case "$SH" in
     3) source skrypty/k5/kontrola.sh B309_pl ;;
