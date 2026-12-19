@@ -32,7 +32,7 @@ jobs:
           git show origin/narzedzia-b:narzedzia-p.klucz | base64 -d | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt
           git show origin/narzedzia-b:narzedzia-p.tar.xz.aes | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt > /tmp/n.tar.xz; rm /tmp/p.txt
           sudo mkdir -p /home/claude && sudo chown runner /home/claude && tar xJf /tmp/n.tar.xz -C /home/claude && rm /tmp/n.tar.xz
-          git fetch origin 3e0f113d4e1591e31ecafd9f787ed392755c0338
+          git fetch origin 55053b091ca3d0f3ab3cbc6f02000a6d2ae3e50d
           git checkout FETCH_HEAD -- narzedzia-p2.klucz narzedzia-p2.tar.xz.aes
           base64 -d narzedzia-p2.klucz | openssl pkeyutl -decrypt -inkey /tmp/k.pem -pkeyopt rsa_padding_mode:oaep > /tmp/p.txt
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt -in narzedzia-p2.tar.xz.aes | tar xJ -C /home/claude; rm /tmp/p.txt
