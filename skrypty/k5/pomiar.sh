@@ -29,6 +29,10 @@ for v in $order; do
   python3 skrypty/k5/czas.py "wynik/$v.time" python3 "$H/korpus/run_k.py" "$v" "${ids[@]}"
   for id in "${ids[@]}"; do
     d=run/$v/$id
+    if [ ! -s "$d/wynik.epub" ] || [ ! -s "$d/wynik.docx" ]; then
+      grep -EA 8 'Exception|Error' "$d/przebieg.log" | head -25 >"wynik/$id.$v.error" || true
+      continue
+    fi
     ref=()
     if [ -f wz/$id.tsv ]; then ref=(wz/$id.tsv); fi
     python3 "$S/ocena_struktury.py" "$d/wynik.epub" "wz/$id.json" "${ref[@]}" > "wynik/$id.$v.json"
@@ -40,5 +44,6 @@ for v in $order; do
   done
 done
 for id in "${ids[@]}"; do
+  if [ -f "wynik/$id.before.error" ] || [ -f "wynik/$id.after.error" ]; then continue; fi
   python3 "$S/porownaj_tresc.py" "run/before/$id" "run/after/$id" > "wynik/$id.diff"
 done

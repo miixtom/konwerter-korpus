@@ -5,7 +5,7 @@ on:
     paths: [k5.txt, narzedzia-p2.tar.xz.aes]
 permissions:
   contents: read
-concurrency: k5-izolacja
+concurrency: k5-uzupelnienie
 jobs:
   ocena:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [3, 5]
+        shard: [10, 12]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -42,7 +42,7 @@ jobs:
           for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
           mkdir -p wynik wz
           export PYTHONPATH=.:/home/claude/struktura
-          python3 skrypty/k5/zrodla.py dev
+          python3 skrypty/k5/zrodla.py test
           if [ "$(cat k5.txt)" = kontrola ]; then
             cp ids wynik/
           else
