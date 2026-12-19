@@ -69,40 +69,28 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_lokalizacje(nazwy, cel, folder=None):
-    """Start bywa w pamięci wewnętrznej, ostatnim katalogu lub na liście ostatnich."""
-    def dysk(e):
-        return pole(e, "root_title") and e.get("text") in nazwy
+def wybierz_pdf(nazwa):
+    """Android 11 może otworzyć ostatni katalog lub listę ostatnio używanych plików."""
+    def tytul(e, nazwa):
+        return pole(e, "title") and e.get("text") == nazwa
 
-    def akcja():
+    def plik_lub_menu():
         widok = elementy()
         for e in widok:
-            if pole(e, "title") and e.get("text") == cel:
-                return "cel", e
-        for e in widok:
-            if folder and pole(e, "title") and e.get("text") == folder:
-                return "folder", e
-            if dysk(e):
-                return "dysk", e
-        for e in widok:
-            if e.get("content-desc") in {"Show roots", "Open navigation drawer", "Show navigation drawer"}:
-                return "menu", e
-            if pole(e, "drawer_edge"):
-                return "krawędź", e
-        return None
+            if tytul(e, nazwa):
+                return e
+        return next((e for e in widok if e.get("content-desc") == "Show roots"), None)
 
-    rodzaj, e = czekaj(akcja, "lokalizacja lub plik w DocumentsUI")
-    print("DocumentsUI:", rodzaj, cel, flush=True)
-    if rodzaj == "krawędź":
-        _, top, _, bottom = map(int, re.findall(r"\d+", e["bounds"]))
-        y = str((top + bottom) // 2)
-        adb("shell", "input", "swipe", "1", y, "800", y, "400")
-    else:
-        dotknij(e)
-    if rodzaj in ("menu", "krawędź"):
-        dotknij_gdy(dysk, "lokalny dysk urządzenia")
-    if rodzaj != "cel":
-        dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == cel, f"otwarcie {cel}")
+    cel = czekaj(plik_lub_menu, "lista dokumentów")
+    dotknij(cel)
+    if tytul(cel, nazwa):
+        return
+    # Pliki umieszczone przez adb push nie muszą być w bazie menedżera pobierania.
+    # Otwieramy katalog Download w pamięci urządzenia przez systemowy selektor.
+    model = adb("shell", "getprop", "ro.product.model")
+    dotknij_gdy(lambda e: tytul(e, model) or tytul(e, "Internal storage"), "pamięć urządzenia")
+    dotknij_gdy(lambda e: tytul(e, "Download"), "katalog Download")
+    dotknij_gdy(lambda e: tytul(e, nazwa), f"otwarcie {nazwa}")
 
 
 def wybierz_folder_wyniku():
@@ -126,7 +114,7 @@ def wybierz_folder_wyniku():
 def uruchom_konwersje(nazwa):
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
-    wybierz_lokalizacje({"Downloads"}, nazwa, "Download")
+    wybierz_pdf(nazwa)
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
