@@ -87,12 +87,21 @@ def wybierz_folder_wyniku():
     czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == Path(WYNIKI).name), "wybrany folder")
 
 
-def uruchom_konwersje(nazwa):
+def uruchom_konwersje(plik):
+    nazwa = plik.name
     # Systemowe „Otwórz za pomocą” dla syntetycznego PDF z Download.
     # Uprawnienie dotyczy wyłącznie jednego pliku i jest tymczasowe.
     if nazwa not in {"cyfrowy.pdf", "skan.pdf", "kolumny.pdf", "uszkodzony.pdf"}:
         raise ValueError(nazwa)
-    uri = f"content://com.android.externalstorage.documents/document/primary%3ADownload%2F{nazwa}"
+    # Właścicielem dokumentu w MediaStore jest proces testowy, który go utworzył.
+    wpis = adb("shell", "content", "insert", "--uri", "content://media/external/downloads",
+               "--bind", f"_display_name:s:{nazwa}", "--bind", "mime_type:s:application/pdf")
+    wynik_uri = re.search(r"content://media/[^ ]+/downloads/\d+", wpis)
+    if not wynik_uri:
+        raise RuntimeError(f"MediaStore nie zwrócił URI: {wpis}")
+    uri = wynik_uri.group()
+    subprocess.run(["adb", "shell", "content", "write", "--uri", uri],
+                   input=plik.read_bytes(), check=True, timeout=30)
     adb("shell", "am", "force-stop", APP)
     wynik = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
                 "-d", uri, "-t", "application/pdf", "--grant-read-uri-permission",
@@ -149,13 +158,13 @@ def sprawdz_offline():
     return bool(re.search(r"^\s*Active default network: (?:none|null)\s*$", lacznosc, re.M | re.I))
 
 
-def sprawdz_konwersje(katalog, negatywna):
+def sprawdz_konwersje(probki, katalog, negatywna):
     for nazwa in ("cyfrowy", "skan", "kolumny"):
-        uruchom_konwersje(f"{nazwa}.pdf")
+        uruchom_konwersje(probki / f"{nazwa}.pdf")
         czekaj(lambda: sprawdz_wyniki(nazwa, katalog), f"{nazwa}: gotowe pliki EPUB i DOCX", limit=120)
         print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX.", flush=True)
 
-    uruchom_konwersje("uszkodzony.pdf")
+    uruchom_konwersje(probki / "uszkodzony.pdf")
     komunikat = czekaj(powod_bledu, "czytelny powód odrzucenia uszkodzonego PDF")
     if negatywna:
         komunikat = ""
@@ -187,11 +196,8 @@ def main():
     if "android.permission.INTERNET" in uprawnienia:
         raise RuntimeError("W1: w zainstalowanym APK jest uprawnienie INTERNET.")
     adb("shell", "dumpsys", "deviceidle", "whitelist", f"+{APP}")
-    adb("shell", "mkdir", "-p", "/sdcard/Download")
-    for plik in sorted(opcje.probki.glob("*.pdf")):
-        adb("push", str(plik), f"/sdcard/Download/{plik.name}")
     wybierz_folder_wyniku()
-    sprawdz_konwersje(opcje.wyniki, opcje.proba_negatywna)
+    sprawdz_konwersje(opcje.probki, opcje.wyniki, opcje.proba_negatywna)
     if not sprawdz_offline():
         raise RuntimeError("W1: na końcu próby emulator miał działającą sieć domyślną.")
     print("W1: konwersja zakończona przy wyłączonej sieci.")
