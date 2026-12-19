@@ -39,11 +39,8 @@ def czekaj(warunek, opis, limit=45):
         if wynik:
             return wynik
         time.sleep(1)
-    # Wyłącznie czysty emulator z syntetycznymi próbkami. Bez treści dokumentów.
-    widok = sorted({(e.get("package"), e.get("resource-id"), e.get("content-desc"), e.get("text") if pole(e, "title") or pole(e, "root_title") else "")
-                    for e in elementy() if e.get("resource-id") or e.get("content-desc")})
-    print("Widok:", [(e.get("text", "")[:30], e.get("bounds"), e.get("enabled")) for e in elementy() if e.get("text")][:22], flush=True)
-    print("Elementy ekranu przy przekroczeniu czasu:", widok[:45], flush=True)
+    kontrolki = sorted({e["resource-id"] for e in elementy() if e.get("resource-id")})
+    print("Widoczne kontrolki:", kontrolki, flush=True)
     raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
 
 
@@ -53,7 +50,6 @@ def szukaj(warunek):
 
 def dotknij(element):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
-    print("Dotknięcie", element.get("resource-id"), element.get("bounds"), flush=True)
     x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
     adb("shell", "input", "touchscreen", "swipe", x, y, x, y, "100")
 
@@ -96,16 +92,16 @@ def uruchom_konwersje(plik):
     dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
     # W siatce tytuł należy do podpisu pod miniaturą. Kierujemy fokus
     # klawiatury na cały element RecyclerView i sprawdzamy etykietę przed Enter.
-    czekaj(lambda: szukaj(lambda e: pole(e, "title") and e.get("text") == nazwa), f"plik {nazwa}")
+    # Kolejne pliki mogą być poza widocznym obszarem. Tab przewija listę.
+    czekaj(lambda: szukaj(lambda e: pole(e, "item_root")), "lista dokumentów")
     for _ in range(24):
         adb("shell", "input", "keyevent", "KEYCODE_TAB")
         if "dumped to" not in adb("shell", "uiautomator", "dump", EKRAN):
             continue
         xml = ET.fromstring(adb("shell", "cat", EKRAN))
         fokus = xml.find(".//node[@focused='true']")
-        if fokus is None:
+        if fokus is None or not pole(fokus.attrib, "item_root"):
             continue
-        print("Fokus:", fokus.get("resource-id"), fokus.get("bounds"), flush=True)
         if any(pole(el.attrib, "title") and el.get("text") == nazwa for el in fokus.iter("node")):
             adb("shell", "input", "keyevent", "KEYCODE_ENTER")
             break
