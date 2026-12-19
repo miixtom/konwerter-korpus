@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [5]
+        shard: [3]
     env:
       SH: ${{ matrix.shard }}
     steps:
