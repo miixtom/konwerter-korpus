@@ -1,7 +1,7 @@
 name: K5 pomiar
 on:
   push:
-    branches: [codex/k5-bez-ubytkow]
+    branches: [codex/k5-dane]
     paths: [k5.txt]
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
           mode=$(cat k5.txt)
           if [ "$mode" = izolacja-dev ]; then mode=dev; fi
           python3 skrypty/k5/zrodla.py "$mode"
-          STALE_OCR=1 bash skrypty/k5/pomiar.sh
+          bash skrypty/k5/pomiar.sh
       - uses: actions/upload-artifact@v4
         if: always() && steps.wybor.outputs.run == 'yes'
         with:
