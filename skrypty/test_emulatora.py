@@ -12,7 +12,7 @@ from zipfile import BadZipFile, ZipFile
 
 
 APP = "pl.arena.konwerterpdf"
-WYNIKI = "/sdcard/00KonwerterWyniki"
+WYNIKI = "/sdcard/KonwerterWyniki"
 EKRAN = "/data/local/tmp/konwerter-ci.xml"
 
 
@@ -54,7 +54,8 @@ def szukaj(warunek):
 def dotknij(element):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
     print("Dotknięcie", element.get("resource-id"), element.get("bounds"), flush=True)
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
+    adb("shell", "input", "touchscreen", "swipe", x, y, x, y, "100")
 
 
 def dotknij_gdy(warunek, opis):
@@ -107,9 +108,17 @@ def wybierz_lokalizacje(nazwy, cel, folder=None):
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
-    model = adb("shell", "getprop", "ro.product.model")
-    wybierz_lokalizacje({model, "Internal storage"}, Path(WYNIKI).name)
-    dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
+    # Na Androidzie 11 katalog główny jest widoczny, ale nie można go zatwierdzić.
+    # Tworzymy nowy katalog z menu systemowego, które od razu otwiera go do wyboru.
+    dotknij_gdy(lambda e: pole(e, "option_menu_create_dir") or
+                e.get("text", "").upper() == "CREATE NEW FOLDER", "tworzenie folderu")
+    czekaj(lambda: szukaj(lambda e: e.get("class") == "android.widget.EditText" and
+                          e.get("focused") == "true"), "pole nazwy katalogu")
+    adb("shell", "input", "text", Path(WYNIKI).name)
+    dotknij_gdy(lambda e: e.get("text", "").upper() in {"OK", "CREATE"} and
+                e.get("enabled") == "true", "utworzenie katalogu")
+    dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER" and
+                e.get("enabled") == "true", "zatwierdzenie folderu")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == Path(WYNIKI).name), "wybrany folder")
 
@@ -206,7 +215,7 @@ def main():
     if "android.permission.INTERNET" in uprawnienia:
         raise RuntimeError("W1: w zainstalowanym APK jest uprawnienie INTERNET.")
     adb("shell", "dumpsys", "deviceidle", "whitelist", f"+{APP}")
-    adb("shell", "mkdir", "-p", WYNIKI, "/sdcard/Download")
+    adb("shell", "mkdir", "-p", "/sdcard/Download")
     for plik in sorted(opcje.probki.glob("*.pdf")):
         adb("push", str(plik), f"/sdcard/Download/{plik.name}")
     wybierz_folder_wyniku()
