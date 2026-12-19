@@ -1,0 +1,30 @@
+name: K5 kwalifikacja par
+on:
+  push:
+    branches: [codex/k5-dane]
+    paths: [skrypty/k5/kwalifikacja.py, .github/workflows/k5_dane.yml]
+permissions:
+  contents: read
+jobs:
+  kwalifikacja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sh: [0,1,2,3,4,5,6,7,8,9,10]
+    env:
+      SH: ${{ matrix.sh }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
+          git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
+          for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
+          pip install -q weasyprint pypdf requests
+          PYTHONPATH=. python3 skrypty/k5/kwalifikacja.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pary-${{ matrix.sh }}
+          path: lista.jsonl
