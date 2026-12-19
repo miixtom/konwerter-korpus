@@ -10,6 +10,7 @@ export KDOCS=$PWD/bn/docs KRUN=$PWD/run TD=$A/tessdata DICT=$A/dict \
 mapfile -t ids <ids
 test "${#ids[@]}" -gt 0
 export LINEDUMP=1 BOOK_HEADINGS=1 K5_TRACE=1 PREP=off
+if [ "$(cat k5.txt)" = kontrola-ocr ]; then source skrypty/k5/kontrola.sh B510_pl B506_pl; exit; fi
 order='before after'
 if ((SH % 2)); then order='after before'; fi
 if [ "$(cat k5.txt)" = dev ]; then order="$order late"; fi
