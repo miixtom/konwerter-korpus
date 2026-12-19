@@ -12,8 +12,8 @@ from zipfile import BadZipFile, ZipFile
 
 
 APP = "pl.arena.konwerterpdf"
-WYNIKI = "/sdcard/Documents/KonwerterWyniki"
-EKRAN = "/sdcard/konwerter-ci.xml"
+WYNIKI = "/sdcard/KonwerterWyniki"
+EKRAN = "/data/local/tmp/konwerter-ci.xml"
 
 
 def adb(*args, limit=25):
@@ -39,6 +39,8 @@ def czekaj(warunek, opis, limit=45):
         if wynik:
             return wynik
         time.sleep(1)
+    kontrolki = sorted({e["resource-id"] for e in elementy() if e.get("resource-id")})
+    print("Widoczne kontrolki:", kontrolki, flush=True)
     raise RuntimeError(f"Upłynął czas oczekiwania: {opis}.")
 
 
@@ -48,7 +50,8 @@ def szukaj(warunek):
 
 def dotknij(element):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", element["bounds"]))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
+    adb("shell", "input", "touchscreen", "swipe", x, y, x, y, "100")
 
 
 def dotknij_gdy(warunek, opis):
@@ -62,28 +65,48 @@ def otworz_aplikacje():
         raise RuntimeError(f"Nie udało się otworzyć aplikacji: {wynik}")
 
 
-def wybierz_lokalizacje(nazwy):
-    dotknij_gdy(lambda e: e.get("content-desc") == "Show roots", "menu lokalizacji dokumentów")
-    dotknij_gdy(lambda e: pole(e, "root_title") and e.get("text") in nazwy, "lokalny dysk urządzenia")
-
-
 def wybierz_folder_wyniku():
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
-    model = adb("shell", "getprop", "ro.product.model")
-    wybierz_lokalizacje({model, "Internal storage"})
-    dotknij_gdy(lambda e: e.get("text") == "Documents", "folder Documents")
-    dotknij_gdy(lambda e: e.get("text") == "KonwerterWyniki", "folder wynikowy")
-    dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER", "zatwierdzenie folderu")
+    # Na Androidzie 11 katalog główny jest widoczny, ale nie można go zatwierdzić.
+    # Tworzymy nowy katalog z menu systemowego, które od razu otwiera go do wyboru.
+    dotknij_gdy(lambda e: pole(e, "option_menu_create_dir") or
+                e.get("text", "").upper() == "CREATE NEW FOLDER", "tworzenie folderu")
+    czekaj(lambda: szukaj(lambda e: e.get("class") == "android.widget.EditText" and
+                          e.get("focused") == "true"), "pole nazwy katalogu")
+    adb("shell", "input", "text", Path(WYNIKI).name)
+    dotknij_gdy(lambda e: e.get("text", "").upper() in {"OK", "CREATE"} and
+                e.get("enabled") == "true", "utworzenie katalogu")
+    dotknij_gdy(lambda e: e.get("text", "").upper() == "USE THIS FOLDER" and
+                e.get("enabled") == "true", "zatwierdzenie folderu")
     dotknij_gdy(lambda e: e.get("text", "").upper() == "ALLOW", "nadanie dostępu do folderu")
-    czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == "KonwerterWyniki"), "wybrany folder")
+    czekaj(lambda: szukaj(lambda e: pole(e, "tvOut") and e.get("text") == Path(WYNIKI).name), "wybrany folder")
 
 
-def uruchom_konwersje(nazwa):
+def uruchom_konwersje(plik):
+    nazwa = plik.name
+    # DocumentsUI zapamiętuje katalog utworzony przez użytkownika. Na czystym
+    # emulatorze umieszczamy w nim tylko bieżącą próbkę i jej pliki wynikowe.
+    adb("push", str(plik), f"{WYNIKI}/{nazwa}")
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
-    wybierz_lokalizacje({"Downloads"})
-    dotknij_gdy(lambda e: e.get("text") == nazwa, f"otwarcie {nazwa}")
+    # W siatce tytuł należy do podpisu pod miniaturą. Kierujemy fokus
+    # klawiatury na cały element RecyclerView i sprawdzamy etykietę przed Enter.
+    # Kolejne pliki mogą być poza widocznym obszarem. Tab przewija listę.
+    czekaj(lambda: szukaj(lambda e: pole(e, "item_root")), "lista dokumentów")
+    for _ in range(24):
+        adb("shell", "input", "keyevent", "KEYCODE_TAB")
+        if "dumped to" not in adb("shell", "uiautomator", "dump", EKRAN):
+            continue
+        xml = ET.fromstring(adb("shell", "cat", EKRAN))
+        fokus = xml.find(".//node[@focused='true']")
+        if fokus is None or not pole(fokus.attrib, "item_root"):
+            continue
+        if any(pole(el.attrib, "title") and el.get("text") == nazwa for el in fokus.iter("node")):
+            adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+            break
+    else:
+        raise RuntimeError(f"Brak fokusu na {nazwa}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
@@ -134,13 +157,19 @@ def sprawdz_offline():
     return bool(re.search(r"^\s*Active default network: (?:none|null)\s*$", lacznosc, re.M | re.I))
 
 
-def sprawdz_konwersje(katalog, negatywna):
+def sprawdz_konwersje(probki, katalog, negatywna):
+    archiwum = "/sdcard/Documents/SprawdzoneProbki"
+    adb("shell", "mkdir", "-p", archiwum)
     for nazwa in ("cyfrowy", "skan", "kolumny"):
-        uruchom_konwersje(f"{nazwa}.pdf")
+        uruchom_konwersje(probki / f"{nazwa}.pdf")
         czekaj(lambda: sprawdz_wyniki(nazwa, katalog), f"{nazwa}: gotowe pliki EPUB i DOCX", limit=120)
         print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX.", flush=True)
+        # Zostaw w selektorze miejsce dla kolejnego wejścia. Oba wyniki po
+        # weryfikacji są też na runnerze w katalogu wskazanym przez test.
+        for ext in ("pdf", "docx", "epub"):
+            adb("shell", "mv", f"{WYNIKI}/{nazwa}.{ext}", f"{archiwum}/")
 
-    uruchom_konwersje("uszkodzony.pdf")
+    uruchom_konwersje(probki / "uszkodzony.pdf")
     komunikat = czekaj(powod_bledu, "czytelny powód odrzucenia uszkodzonego PDF")
     if negatywna:
         komunikat = ""
@@ -172,11 +201,8 @@ def main():
     if "android.permission.INTERNET" in uprawnienia:
         raise RuntimeError("W1: w zainstalowanym APK jest uprawnienie INTERNET.")
     adb("shell", "dumpsys", "deviceidle", "whitelist", f"+{APP}")
-    adb("shell", "mkdir", "-p", WYNIKI, "/sdcard/Download")
-    for plik in sorted(opcje.probki.glob("*.pdf")):
-        adb("push", str(plik), f"/sdcard/Download/{plik.name}")
     wybierz_folder_wyniku()
-    sprawdz_konwersje(opcje.wyniki, opcje.proba_negatywna)
+    sprawdz_konwersje(opcje.probki, opcje.wyniki, opcje.proba_negatywna)
     if not sprawdz_offline():
         raise RuntimeError("W1: na końcu próby emulator miał działającą sieć domyślną.")
     print("W1: konwersja zakończona przy wyłączonej sieci.")
