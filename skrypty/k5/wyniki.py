@@ -57,6 +57,9 @@ if mode=='test':
 diff=load('diff')
 assert diff.keys()==cats.keys()
 print('Różnice tekstu', [i for i,d in diff.items() if not all(v['identical'] for v in d.values())])
+if mode=="dev" and all((root/f"k5-{i}"/"stale-ocr").is_file() for i in range(8)):
+    print("Wspólny OCR, bez pomiaru czasu i pamięci całej konwersji.")
+    sys.exit(0)
 for group,rg in [('BN',range(8)),('pary i skany',range(8,16))]:
     if group!='BN' and mode=='dev':continue
     for v in ['before','after']:
