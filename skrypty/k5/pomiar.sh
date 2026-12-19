@@ -11,6 +11,13 @@ mapfile -t ids <ids
 test "${#ids[@]}" -gt 0
 export LINEDUMP=1 BOOK_HEADINGS=1 K5_TRACE=1 PREP=off
 
+if [ "$(cat k5.txt)" = izolacja-dev ]; then
+  case "$SH" in
+    3) source skrypty/k5/kontrola.sh B309_pl ;;
+    5) source skrypty/k5/kontrola.sh B510_pl ;;
+  esac
+  exit
+fi
 order='before after'
 if ((SH % 2)); then order='after before'; fi
 if [ "$(cat k5.txt)" = dev ]; then order="$order late"; fi

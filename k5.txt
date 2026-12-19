@@ -1,1 +1,1 @@
-izolacja
+izolacja-dev
