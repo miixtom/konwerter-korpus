@@ -5,7 +5,7 @@ on:
     paths: [k5.txt, narzedzia-p2.tar.xz.aes]
 permissions:
   contents: read
-concurrency: k5-uzupelnienie
+concurrency: k5-wejscie
 jobs:
   ocena:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [10, 12]
+        shard: [8]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -42,6 +42,14 @@ jobs:
           for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
           mkdir -p wynik wz
           export PYTHONPATH=.:/home/claude/struktura
+          # Jedna zakładka = jeden wiersz. Oba warianty, przed uruchomieniem PortKt.
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          p=Path('/home/claude/port/v1482/gfx.py')
+          s=p.read_text()
+          assert s.count("it.title.strip()")==1
+          p.write_text(s.replace("it.title.strip()", "' '.join(it.title.split())"))
+          PYFIX
           python3 skrypty/k5/zrodla.py test
           if [ "$(cat k5.txt)" = kontrola ]; then
             cp ids wynik/
