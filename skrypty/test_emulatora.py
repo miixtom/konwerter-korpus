@@ -97,9 +97,15 @@ def uruchom_konwersje(plik):
     wpis = adb("shell", "content", "insert", "--uri", "content://media/external/downloads",
                "--bind", f"_display_name:s:{nazwa}", "--bind", "mime_type:s:application/pdf")
     wynik_uri = re.search(r"content://media/[^ ]+/downloads/\d+", wpis)
-    if not wynik_uri:
-        raise RuntimeError(f"MediaStore nie zwrócił URI: {wpis}")
-    uri = wynik_uri.group()
+    if wynik_uri:
+        uri = wynik_uri.group()
+    else:
+        wpisy = adb("shell", "content", "query", "--uri", "content://media/external/downloads",
+                    "--projection", "_id:_display_name")
+        ids = re.findall(r"_id=(\d+), _display_name=" + re.escape(nazwa) + r"$", wpisy, re.M)
+        if len(ids) != 1:
+            raise RuntimeError(f"MediaStore: liczba wpisów {nazwa}: {len(ids)}. {wpis}")
+        uri = "content://media/external/downloads/" + ids[0]
     subprocess.run(["adb", "shell", "content", "write", "--uri", uri],
                    input=plik.read_bytes(), check=True, timeout=30)
     adb("shell", "am", "force-stop", APP)
