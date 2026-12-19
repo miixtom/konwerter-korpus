@@ -94,11 +94,23 @@ def uruchom_konwersje(plik):
     adb("push", str(plik), f"{WYNIKI}/{nazwa}")
     otworz_aplikacje()
     dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
-    dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == nazwa, f"plik {nazwa}")
-    # Część wersji DocumentsUI po pierwszym dotknięciu ustawia fokus zamiast otworzyć PDF.
-    time.sleep(1)
-    if szukaj(lambda e: pole(e, "title") and e.get("text") == nazwa):
-        adb("shell", "input", "keyevent", "KEYCODE_DPAD_CENTER")
+    # W siatce tytuł należy do podpisu pod miniaturą. Kierujemy fokus
+    # klawiatury na cały element RecyclerView i sprawdzamy etykietę przed Enter.
+    czekaj(lambda: szukaj(lambda e: pole(e, "title") and e.get("text") == nazwa), f"plik {nazwa}")
+    for _ in range(24):
+        adb("shell", "input", "keyevent", "KEYCODE_TAB")
+        if "dumped to" not in adb("shell", "uiautomator", "dump", EKRAN):
+            continue
+        xml = ET.fromstring(adb("shell", "cat", EKRAN))
+        fokus = xml.find(".//node[@focused='true']")
+        if fokus is None:
+            continue
+        print("Fokus:", fokus.get("resource-id"), fokus.get("bounds"), flush=True)
+        if any(pole(el.attrib, "title") and el.get("text") == nazwa for el in fokus.iter("node")):
+            adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+            break
+    else:
+        raise RuntimeError(f"Brak fokusu na {nazwa}")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
