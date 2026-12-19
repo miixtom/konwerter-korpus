@@ -158,10 +158,16 @@ def sprawdz_offline():
 
 
 def sprawdz_konwersje(probki, katalog, negatywna):
+    archiwum = "/sdcard/Documents/SprawdzoneProbki"
+    adb("shell", "mkdir", "-p", archiwum)
     for nazwa in ("cyfrowy", "skan", "kolumny"):
         uruchom_konwersje(probki / f"{nazwa}.pdf")
         czekaj(lambda: sprawdz_wyniki(nazwa, katalog), f"{nazwa}: gotowe pliki EPUB i DOCX", limit=120)
         print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX.", flush=True)
+        # Zostaw w selektorze miejsce dla kolejnego wejścia. Oba wyniki po
+        # weryfikacji są też na runnerze w katalogu wskazanym przez test.
+        for ext in ("pdf", "docx", "epub"):
+            adb("shell", "mv", f"{WYNIKI}/{nazwa}.{ext}", f"{archiwum}/")
 
     uruchom_konwersje(probki / "uszkodzony.pdf")
     komunikat = czekaj(powod_bledu, "czytelny powód odrzucenia uszkodzonego PDF")
