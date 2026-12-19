@@ -1,6 +1,7 @@
 """Źródła i materiał do adnotacji bez wyników aplikacji."""
 from pathlib import Path
-import os, json, csv, subprocess, sys
+import os, json, csv, subprocess, sys, shutil, tempfile, time
+import img2pdf
 from kwalifikacja import para
 from wzorzec_epub import epub_blocks, etykiety_z_epub
 import wzorzec
@@ -12,6 +13,7 @@ pairs=list(map(json.loads,open('dane/k5/pary.jsonl')))
 rows=list(csv.DictReader(open('dane/k5/bn.tsv'),delimiter='\t'))
 source={k['id']:k for k in map(json.loads,open('kandydaci.jsonl'))}
 mode=sys.argv[1]
+assert mode in ('dev','test','d3','kontrola')
 if sh<8:
     ids=[k['id'] for k in rows if int(k['id'][1])==sh and
          (k['id'] in d3 if mode=='d3' else k['split']==mode)]
@@ -27,9 +29,17 @@ else:
     for k in selected[sh-8::(2 if mode=='d3' else 8)]:
         name=k['id']
         assert source[name]['rola']=='ocena'
-        r=para(source[name],root)
+        for attempt in range(3):
+            try:
+                r=para(source[name],root)
+                break
+            except Exception:
+                if attempt==2: raise
+                time.sleep(8)
+
         assert r['epub']==k['sha'] and r['pages']==k['pages'], (name,r['pages'])
         ids.append(name)
+scans=[]
 for name in ids:
     d=root/name
     w=Path('wz')/(name+'.json')
@@ -38,7 +48,7 @@ for name in ids:
     if sh>=8:
         blocks=epub_blocks(str(d/(name+'.epub')))
         diag=etykiety_z_epub(a,blocks)
-        print(name,diag['pokrycie'])
+        print(name,diag['pokrycie'],flush=True)
         assert diag['pokrycie']>=.8
         seen=set()
         ref=[]
@@ -63,4 +73,19 @@ for name in ids:
                 for l in pg:
                     if l['role']=='nag' or l['b'] or l['sz']>a['body']+.5:
                         print(i,l['sz'],l['role'],l['t'][:130],file=f)
+        # Materiał źródłowy, bez wyników aplikacji.
+    if mode=='test' and name in Path('dane/k5/skany.txt').read_text().split():
+        scan='scan-'+name
+        dst=root/scan
+        dst.mkdir()
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['pdftoppm','-gray','-jpeg','-r','180',str(d/(name+'.pdf')),tmp+'/p'],check=True)
+            pages=sorted(Path(tmp).glob('p*.jpg'))
+            assert len(pages)==a['strony']
+            with (dst/(scan+'.pdf')).open('wb') as f:
+                img2pdf.convert(*map(str,pages),outputstream=f)
+        for suffix in ['.json','.tsv']:
+            shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
+        scans.append(scan)
+ids+=scans
 Path('ids').write_text('\n'.join(ids))

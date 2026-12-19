@@ -5,7 +5,7 @@ on:
     paths: [k5.txt, narzedzia-p2.tar.xz.aes]
 permissions:
   contents: read
-concurrency: k5-pomiar
+concurrency: k5-kontrola
 jobs:
   ocena:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [8, 9, 10, 11, 12, 13, 14, 15]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -43,7 +43,11 @@ jobs:
           mkdir -p wynik wz
           export PYTHONPATH=.:/home/claude/struktura
           python3 skrypty/k5/zrodla.py "$(cat k5.txt)"
-          bash skrypty/k5/pomiar.sh
+          if [ "$(cat k5.txt)" = kontrola ]; then
+            cp ids wynik/
+          else
+            bash skrypty/k5/pomiar.sh
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
