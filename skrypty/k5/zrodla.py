@@ -49,7 +49,8 @@ for name in ids:
         blocks=epub_blocks(str(d/(name+'.epub')))
         diag=etykiety_z_epub(a,blocks)
         print(name,diag['pokrycie'],flush=True)
-        assert diag['pokrycie']>=.8
+        # Zapisać również słabe dopasowania. Oddzielny raport dla progu G2b.
+        Path('wynik/'+name+'.coverage').write_text(str(diag['pokrycie']))
         seen=set()
         ref=[]
         for i,pg in enumerate(a['strony_wiersze'],1):
@@ -73,7 +74,6 @@ for name in ids:
                 for l in pg:
                     if l['role']=='nag' or l['b'] or l['sz']>a['body']+.5:
                         print(i,l['sz'],l['role'],l['t'][:130],file=f)
-        # Materiał źródłowy, bez wyników aplikacji.
     if mode=='test' and name in Path('dane/k5/skany.txt').read_text().split():
         scan='scan-'+name
         dst=root/scan

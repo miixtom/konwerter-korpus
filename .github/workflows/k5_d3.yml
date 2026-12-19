@@ -2,7 +2,7 @@ name: K5 źródła D3
 on:
   push:
     branches: [codex/k5-dane]
-    paths: [skrypty/k5/zrodla.py, .github/workflows/k5_d3.yml]
+    paths: [dane/k5/d3.txt]
 permissions:
   contents: read
 concurrency: k5-dane

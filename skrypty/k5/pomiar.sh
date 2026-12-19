@@ -16,7 +16,7 @@ for v in $order; do
   export HOUT=$v OCRC=$PWD/cache-$v
   export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
   mkdir -p "$OCRC"
-  /usr/bin/time -f '%e %M' -o "wynik/$v.time" python3 "$H/korpus/run_k.py" "$v" "${ids[@]}"
+  python3 skrypty/k5/czas.py "wynik/$v.time" python3 "$H/korpus/run_k.py" "$v" "${ids[@]}"
   for id in "${ids[@]}"; do
     d=run/$v/$id
     ref=()
