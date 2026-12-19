@@ -22,3 +22,8 @@
 6. Po rozpakowaniu artefaktów k5-0 itd. w katalogu D uruchomić
    `python3 skrypty/k5/wyniki.py D dev` lub `python3 skrypty/k5/wyniki.py D test`.
    Pominięte nieokreślone miary nie są zerami. Analiza zmian na podstawie *.trace.
+
+Zamrożenie po [drugim dev](https://github.com/miixtom/konwerter-korpus/actions/runs/50460567806).
+Identyczne miary struktury w obu kolejnościach (F1 0,896090, R 0,965318, nav_link 0,958292).
+Wybór przed szkieletem spisu zachowuje możliwość przywrócenia wpisów. Do testu bez przebudowy
+narzędzi od rewizji f572932. Na teście żadnego wariantu alternatywnego ani strojenia.
