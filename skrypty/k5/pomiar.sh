@@ -12,8 +12,10 @@ test "${#ids[@]}" -gt 0
 export LINEDUMP=1 BOOK_HEADINGS=1 K5_TRACE=1 PREP=off
 order='before after'
 if ((SH % 2)); then order='after before'; fi
+if [ "$(cat k5.txt)" = dev ]; then order="$order late"; fi
 for v in $order; do
   export HOUT=$v OCRC=$PWD/cache-$v
+  if [ "$v" = late ]; then export HOUT=after K5_LATE=1; fi
   export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
   mkdir -p "$OCRC"
   python3 skrypty/k5/czas.py "wynik/$v.time" python3 "$H/korpus/run_k.py" "$v" "${ids[@]}"
