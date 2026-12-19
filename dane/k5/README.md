@@ -27,3 +27,18 @@ Zamrożenie po [drugim dev](https://github.com/miixtom/konwerter-korpus/actions/
 Identyczne miary struktury w obu kolejnościach (F1 0,896090, R 0,965318, nav_link 0,958292).
 Wybór przed szkieletem spisu zachowuje możliwość przywrócenia wpisów. Do testu bez przebudowy
 narzędzi od rewizji f572932. Na teście żadnego wariantu alternatywnego ani strojenia.
+
+## Uruchamianie
+Tylko w konwerter-korpus. Workflow k5_pomiar na gałęzi codex/k5-dane wymaga
+zaszyfrowanej paczki CI narzedzia-p2.tar.xz.aes i narzedzia-p2.klucz jak w porownanie_bn,
+wariantów before/after oraz gfx.py z zapisem zakładki w jednym wierszu w obu wariantach.
+Paczka robocza nie wchodzi do main. W k5.txt wpisz dev (z porównaniem miejsca modułu),
+izolacja-dev (kontrola na tych samych wejściach) lub test (tylko po zamrożeniu).
+Zmiana tego pliku inicjuje przebieg. Nie wznawiać zakończonych testów K5.
+
+Przebieg 50462104173 zachowuje wyniki BN i par poza przerwanymi częściami 10 i 12.
+W tych dwóch częściach stary format wielowierszowych zakładek przerwał etap bazowy
+przed oceną modułu. 50462693303 uzupełnia brakujące porównania. 50463925277 obsługuje
+tylko PG-25301, PG-29557 i PG-57716, w których oba warianty zatrzymał parser.
+W obu wariantach sprowadzono białe znaki w tytule zakładki do jednej spacji.
+Czas uzupełnienia jest osobny. Nie łączyć go z wynikami 40 BN.
