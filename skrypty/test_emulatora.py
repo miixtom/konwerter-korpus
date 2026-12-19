@@ -89,31 +89,16 @@ def wybierz_folder_wyniku():
 
 def uruchom_konwersje(plik):
     nazwa = plik.name
-    # Systemowe „Otwórz za pomocą” dla syntetycznego PDF z Download.
-    # Uprawnienie dotyczy wyłącznie jednego pliku i jest tymczasowe.
-    if nazwa not in {"cyfrowy.pdf", "skan.pdf", "kolumny.pdf", "uszkodzony.pdf"}:
-        raise ValueError(nazwa)
-    # Właścicielem dokumentu w MediaStore jest proces testowy, który go utworzył.
-    wpis = adb("shell", "content", "insert", "--uri", "content://media/external/downloads",
-               "--bind", f"_display_name:s:{nazwa}", "--bind", "mime_type:s:application/pdf")
-    wynik_uri = re.search(r"content://media/[^ ]+/downloads/\d+", wpis)
-    if wynik_uri:
-        uri = wynik_uri.group()
-    else:
-        wpisy = adb("shell", "content", "query", "--uri", "content://media/external/downloads",
-                    "--projection", "_id:_display_name")
-        ids = re.findall(r"_id=(\d+), _display_name=" + re.escape(nazwa) + r"$", wpisy, re.M)
-        if len(ids) != 1:
-            raise RuntimeError(f"MediaStore: liczba wpisów {nazwa}: {len(ids)}. {wpis}")
-        uri = "content://media/external/downloads/" + ids[0]
-    subprocess.run(["adb", "shell", "content", "write", "--uri", uri],
-                   input=plik.read_bytes(), check=True, timeout=30)
-    adb("shell", "am", "force-stop", APP)
-    wynik = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
-                "-d", uri, "-t", "application/pdf", "--grant-read-uri-permission",
-                "-n", f"{APP}/.MainActivity")
-    if "Status: ok" not in wynik:
-        raise RuntimeError(f"Nie udało się otworzyć {nazwa}: {wynik}")
+    # DocumentsUI zapamiętuje katalog utworzony przez użytkownika. Na czystym
+    # emulatorze umieszczamy w nim tylko bieżącą próbkę i jej pliki wynikowe.
+    adb("push", str(plik), f"{WYNIKI}/{nazwa}")
+    otworz_aplikacje()
+    dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
+    dotknij_gdy(lambda e: pole(e, "title") and e.get("text") == nazwa, f"plik {nazwa}")
+    # Część wersji DocumentsUI po pierwszym dotknięciu ustawia fokus zamiast otworzyć PDF.
+    time.sleep(1)
+    if szukaj(lambda e: pole(e, "title") and e.get("text") == nazwa):
+        adb("shell", "input", "keyevent", "KEYCODE_DPAD_CENTER")
     czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
     dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
 
