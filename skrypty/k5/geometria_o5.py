@@ -13,6 +13,9 @@ from zrodla_o5 import pobierz
 def geometria(pdf, count):
     xml = subprocess.run(["pdftotext", "-bbox-layout", "-", "-"], input=pdf,
                          timeout=90, check=True, capture_output=True).stdout
+    # Poppler może zwrócić znaki sterujące PDF niedozwolone w XML 1.0.
+    # Pomijamy je tylko w roboczej geometrii, źródło pozostaje niezmienione.
+    xml = re.sub(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]", b"", xml)
     pages = ET.fromstring(xml).findall(".//{*}page")
     assert len(pages) == count
     liczby = defaultdict(set)

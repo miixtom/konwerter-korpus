@@ -2,7 +2,7 @@ name: O5 – geometria poza E1
 on:
   push:
     branches: [codex/audyt-1.50]
-    paths: [dane/k5/paginy-zrodla.tsv]
+    paths: [dane/k5/paginy-zrodla.tsv, skrypty/k5/geometria_o5.py]
 permissions:
   contents: read
 jobs:
