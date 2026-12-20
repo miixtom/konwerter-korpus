@@ -25,8 +25,12 @@ if sh<8:
             assert oai==next(x['oai'] for x in rows if x['id']==name)
 else:
     selected=[k for k in pairs if k['id'] in d3] if mode=='d3' else pairs
+    if mode=='test' and Path('braki.txt').exists():
+        missing=Path('braki.txt').read_text().split()
+        assert set(missing)<={r['id'] for r in pairs}
+        selected=[x for x in selected if x['id'] in missing]
     ids=[]
-    for k in selected[sh-8::(2 if mode=='d3' else 8)]:
+    for k in selected[sh-8::(2 if mode=='d3' else 1 if Path('braki.txt').exists() else 8)]:
         name=k['id']
         assert source[name]['rola']=='ocena'
         for attempt in range(3):
