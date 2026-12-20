@@ -13,6 +13,7 @@ while read -r id || [[ -n "$id" ]]; do
   if ((SH%2)); then order="candidate base"; fi
   for v in $order; do
     export HOUT=$v OCRC=$PWD/cache-$v-$id
+    if [[ $v == candidate ]]; then export HOUT=experiment; fi
     export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
     mkdir -p "$OCRC"
     python3 skrypty/k5/czas.py "$v.time" python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null

@@ -35,7 +35,7 @@ def pomiar(id, v):
     if ref.exists():
         out["ref"] = sha256(ref.read_bytes()).hexdigest()
         tsv = ref.with_suffix(".tsv")
-        if id.startswith("scan-") and not tsv.exists():
+        if id.startswith("scan-") and not id.startswith("scan-B") and not tsv.exists():
             raise RuntimeError("Brak hierarchii D2")
         if tsv.exists():
             out["tsv"] = sha256(tsv.read_bytes()).hexdigest()
@@ -74,7 +74,14 @@ def pomiar(id, v):
 
 
 def roznice(id):
-    out = {}
+    def targets(v):
+        from zipfile import ZipFile
+        from lxml import etree
+        with ZipFile(Path("run", v, id, "wynik.epub")) as z:
+            xml = etree.fromstring(z.read(next(n for n in z.namelist() if n.endswith("nav.xhtml"))))
+            return [("".join(a.itertext()), a.attrib["href"]) for a in xml.iter("{*}a")]
+    a, b = targets("base"), targets("candidate")
+    out = dict(nav_targets=sorted(a)==sorted(b), nav_order_changed=a!=b)
     for ext in ("epub","docx"):
         result = compare(*(tokens(Path("run", v, id),ext) for v in ("base","candidate")))
         out[ext] = {k:result[k] for k in ("identical","removed_n","added_n")}

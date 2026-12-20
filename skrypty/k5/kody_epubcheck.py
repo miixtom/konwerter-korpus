@@ -7,7 +7,7 @@ import sys
 
 
 def podsumuj(status, log):
-    kody = Counter(re.findall(r"\b([A-Z]{2,6}-[0-9]{3})\b", log))
+    kody = Counter(re.findall(r"(?:ERROR|WARNING|FATAL|INFO)\(([A-Z]{2,6}-[0-9]{3})\)", log))
     return {"exit": status, "codes": dict(kody)}
 
 
