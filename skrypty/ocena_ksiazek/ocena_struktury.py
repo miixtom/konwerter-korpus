@@ -304,6 +304,7 @@ def main(epub, wzf, spis_tsv=None):
         # v2: bez wierszy-podpisów; dopasowanie częściowe tylko dla paginy ≥ 2 słów i ≥ 12 znaków.
         CAPREF = re.compile(r"^(tabela|tab|rys|rycina|ryc|wykres|schemat|fot|table|figure|fig)\s*\d")
         pw2, left2 = 0, 0
+        res["typ5"]=Counter()
         for pi, pg in enumerate(W["strony_wiersze"], 1):
             refs = [norm(l["t"]) for l in pg if l["role"] in ("pagina", "numer")]
             refs = [r for r in refs if r and not CAPREF.match(r)]
@@ -314,7 +315,9 @@ def main(epub, wzf, spis_tsv=None):
             for r in refs:
                 isnum = r.replace(" ", "").isdigit() or re.fullmatch(r"[ivxlcdm]+", r)
                 part = not isnum and len(r) >= 12 and " " in r
-                if any(o == r or (part and (o.startswith(r + " ") or o.endswith(" " + r))) for o in outs): hit = True; break
+                if any(o == r or (part and (o.startswith(r + " ") or o.endswith(" " + r))) for o in outs):
+                    res["typ5"]["numer" if isnum else "caly" if r in outs else "fragment"]+=1
+                    hit = True; break
             left2 += hit
         res["paginy2"] = left2 / pw2 if pw2 else None
     edge = defaultdict(set)
@@ -335,11 +338,16 @@ def main(epub, wzf, spis_tsv=None):
         ref = [(p, t) for p, t in ref if len(t) >= 4]
         start = lambda i: " ".join(norm(LEAD.sub("", B[i]["t"])).split()[:5])
         tpR = 0
+        misses=Counter()
         for p, t in ref:
             for i in near(p):
                 s = start(i)
                 if s and (s.startswith(t) or t.startswith(s) and len(s) >= 8):
-                    tpR += B[i]["k"] == kind; break
+                    tpR += B[i]["k"] == kind
+                    if B[i]["k"]!=kind: misses[B[i]["k"]]+=1
+                    break
+            else: misses["brak"]+=1
+        if role=="lista": res["typ6"]=misses
         outs = [i for i, b in enumerate(B) if b["k"] == kind]
         refp = defaultdict(list)
         for p, t in ref: refp[p].append(t)

@@ -26,7 +26,8 @@ if sh<8:
 else:
     selected=[k for k in pairs if k['id'] in d3] if mode=='d3' else pairs
     ids=[]
-    for k in selected[sh-8::(2 if mode=='d3' else 8)]:
+    selected=[k for k in pairs if k['id'] in Path('dane/k5/skany.txt').read_text().split()]
+    for k in selected[sh-8::3]:
         name=k['id']
         assert source[name]['rola']=='ocena'
         for attempt in range(3):
@@ -74,7 +75,7 @@ for name in ids:
                 for l in pg:
                     if l['role']=='nag' or l['b'] or l['sz']>a['body']+.5:
                         print(i,l['sz'],l['role'],l['t'][:130],file=f)
-    if mode=='test' and name in Path('dane/k5/skany.txt').read_text().split():
+    if (mode=='dev' and sh<3 and name==ids[0]) or (mode=='test' and sh>=8):
         scan='scan-'+name
         dst=root/scan
         dst.mkdir()
@@ -87,5 +88,5 @@ for name in ids:
         for suffix in ['.json','.tsv']:
             shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
         scans.append(scan)
-ids+=scans
+ids=scans if sh>=8 else ids+scans
 Path('ids').write_text('\n'.join(ids))
