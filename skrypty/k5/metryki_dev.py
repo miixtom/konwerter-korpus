@@ -1,0 +1,53 @@
+"""Publiczny dev. Zapisujemy tylko liczniki, miary i skróty, bez tekstu wyników."""
+from pathlib import Path
+from hashlib import sha256
+import json
+import re
+import sys
+import ocena_struktury as ocena
+from porownaj_tresc import compare, tokens
+from sprawdz_rozklad import policz
+
+
+def pomiar(id, v):
+    d = Path("run", v, id)
+    if json.loads((d/"status.json").read_text())["rc"] != 0:
+        raise RuntimeError("konwersja")
+    pdf = Path("bn/docs", id, id+".pdf")
+    ref = Path("wz", id+".json")
+    t, peak = Path(v+".time").read_text().split()
+    out = dict(seconds=float(t), rss_kib=int(peak), pdf=sha256(pdf.read_bytes()).hexdigest(),
+               epubcheck="fail" not in Path(v+".check").read_text().splitlines())
+    if ref.exists():
+        out["ref"] = sha256(ref.read_bytes()).hexdigest()
+        r = ocena.main(str(d/"wynik.epub"), str(ref))
+        out.update({k: r.get(k) for k in (
+            "stron","nag_F1","poziom","nav_link","druk_link","druk_link_v3","druk_wzorzec_v3",
+            "paginy2","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
+            "bow_F1","typ5","typ6","typ4d_v3")})
+    elif id in ("rozklad","zmiana","prawa"):
+        for ext in ("epub","docx"):
+            f = d/("wynik."+ext)
+            out[ext] = [*policz(f),tokens(d,ext).count("Nie,")]
+    log = "\n".join(f.read_text(errors="ignore") for f in d.glob("*.log"))
+    stages = {k:int(n)/1e9 for k,n in re.findall(r"^ETAP (\w+) (\d+)",log,re.M)}
+    stages["render"] += sum(map(float,re.findall(r"^RENDER ([0-9.]+)",log,re.M)))
+    stages.update({k:int(n)/1000 for k,n in re.findall(r"^CZAS (.+?): (\d+) ms",log,re.M)})
+    out["stages"] = stages
+    return out
+
+
+def roznice(id):
+    out = {}
+    for ext in ("epub","docx"):
+        result = compare(*(tokens(Path("run", v, id),ext) for v in ("base","candidate")))
+        out[ext] = {k:result[k] for k in ("identical","removed_n","added_n")}
+    return out
+
+
+if __name__ == "__main__":
+    id, v = sys.argv[1:]
+    data = roznice(id) if v == "diff" else pomiar(id,v)
+    row = json.dumps(data,ensure_ascii=False)
+    Path("wynik", id+"."+v+".json").write_text(row)
+    print("PARA",id,v,row,flush=True)

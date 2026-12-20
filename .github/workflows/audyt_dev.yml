@@ -1,0 +1,76 @@
+name: Audyt JVM 1.49.4 i ochrona treści OCR na dev
+on:
+  push:
+    branches: [codex/audyt-1.50]
+    paths: [audyt-dev.txt]
+permissions:
+  contents: read
+concurrency: audyt-jvm-dev
+jobs:
+  para:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    strategy:
+      max-parallel: 11
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10]
+    env:
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Zależności
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils tesseract-ocr libbcprov-java fonts-dejavu-core >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow weasyprint psutil reportlab
+          curl -fsSL --retry 3 https://github.com/w3c/epubcheck/releases/download/v5.3.0/epubcheck-5.3.0.zip -o check.zip
+          echo '6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5  check.zip' | sha256sum -c
+          unzip -q check.zip
+      - name: Narzędzia pomiarowe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sha256sum -c audyt-dev.txt
+          k=$(mktemp -d)
+          trap 'rm -f "$k/key" "$k/p"; rmdir "$k"' EXIT
+          gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$k/key"
+          base64 -d dev.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          sudo mkdir /home/claude
+          sudo chown runner /home/claude
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in dev.aes | tar xJ -C /home/claude
+      - name: Tylko dev i próbki syntetyczne
+        run: |
+          mkdir -p wynik wz
+          export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek
+          if ((SH < 8)); then
+            git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
+            git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
+            for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
+            python3 skrypty/k5/zrodla.py dev
+          elif ((SH < 10)); then
+            python3 skrypty/k5/dlugi.py
+          else
+            python3 skrypty/probki_emulatora.py gen
+            for id in rozklad zmiana prawa; do
+              mkdir -p bn/docs/$id
+              cp gen/$id.pdf bn/docs/$id/
+              echo "$id" >> ids
+            done
+          fi
+          bash skrypty/k5/para_dev.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-${{ matrix.shard }}
+          path: wynik/*.json
+          retention-days: 7

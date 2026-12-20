@@ -126,6 +126,17 @@ def lis_len(seq):
 def words(s): return [w for w in re.findall(r"[^\W\d_]{2,}", unicodedata.normalize("NFKC", s).lower())]
 
 
+def cele_druku(w):
+    rows = [e for e in w["spis"] if e.get("ok")] if w else []
+    return rows if len(rows) >= 5 else []
+
+
+def listy_v3(nr, no, f1):
+    if nr == 0:
+        return None, "nadmiar" if no else "brak"
+    return (f1, "pomiar") if no else (0.0, "pominięte")
+
+
 def main(epub, wzf, spis_tsv=None):
     B, NAV = epub_blocks(epub)
     W = json.load(open(wzf)) if wzf != "-" else None
@@ -257,7 +268,7 @@ def main(epub, wzf, spis_tsv=None):
         res["g2_blad"] = repr(e)[:200]
 
     # ---- linki spisu (nawigacja i drukowany spis w treści)
-    def link_rate(entries, key):
+    def link_rate(entries, key, R=R):
         res[key] = Counter()
         if not R: return None
         if not entries:
@@ -286,6 +297,10 @@ def main(epub, wzf, spis_tsv=None):
     res["druk_toc_wyj"] = sum(1 for b in B if b["k"] == "toc")
     has_printed = bool(spis_tsv) or (W and len(W["spis"]) >= 5)
     res["druk_link"] = link_rate(toc,"typ4d") if has_printed else None
+    # v3 obok historycznego wyniku. TSV z hierarchią nagłówków nie dowodzi istnienia spisu.
+    druk = cele_druku(W)
+    res["druk_wzorzec_v3"] = len(druk)
+    res["druk_link_v3"] = link_rate(toc, "typ4d_v3", druk) if druk else None
     if A:
         res["nav_smieci"] = sum(1 for e in NAV if not any(sim(e["t"], a["t"]) >= 70 for a in A))
 
@@ -365,6 +380,8 @@ def main(epub, wzf, spis_tsv=None):
         r = items(role, kind)
         if r:
             (P_, R_, F_), nr, no = r
+            if role == "lista":
+                res["listy_F1_v3"], res["listy_stan"] = listy_v3(nr, no, F_)
             res.update({f"{nm}_P": P_, f"{nm}_R": R_, f"{nm}_F1": F_, f"{nm}_wzorzec": nr, f"{nm}_wyj": no})
 
     # ---- worek słów i kolejność czytania
