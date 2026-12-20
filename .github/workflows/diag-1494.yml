@@ -1,0 +1,84 @@
+name: Jednorazowa diagnostyka walidacji EPUB bazy 1.49.4
+on:
+  push:
+    branches: [codex/audyt-1.50]
+    paths: [diag-1494.txt]
+permissions:
+  contents: read
+concurrency: diag-1494
+jobs:
+  para:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        shard: [0]
+    env:
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Zależności
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils tesseract-ocr libbcprov-java fonts-dejavu-core >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow weasyprint psutil reportlab
+          curl -fsSL --retry 3 https://github.com/w3c/epubcheck/releases/download/v5.3.0/epubcheck-5.3.0.zip -o check.zip
+          echo '6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5  check.zip' | sha256sum -c
+          unzip -q check.zip
+      - name: Narzędzia pomiarowe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sha256sum -c audyt-dev.txt
+          k=$(mktemp -d)
+          trap 'rm -f "$k/key" "$k/p"; rmdir "$k"' EXIT
+          gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$k/key"
+          base64 -d dev.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          sudo mkdir /home/claude
+          sudo chown runner /home/claude
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in dev.aes | tar xJ -C /home/claude
+      - name: Tylko kod i liczebność zgłoszeń EPUBCheck dla bazy
+        run: |
+          set -euo pipefail
+          H=/home/claude
+          A=$H/apk/assets
+          export KDOCS=$PWD/bn/docs KRUN=$PWD/run TD=$A/tessdata DICT=$A/dict \
+            LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx \
+            TABMODE=k INVGATE=on WORKERS=1 OMP_THREAD_LIMIT=1 TABKEEP=90 \
+            KSTD=$H/kc/kotlinc/lib/kotlin-stdlib.jar ROLEMODEL=$H/roles PTOOLS=$H/port/v1494
+          export PREP=off BATCH=0 TIMING=1 LINEDUMP=1 KEEPWORK=1
+          id=B007_pl
+          mkdir -p "bn/docs/$id"
+          curl -fsSL --retry 2 https://bibliotekanauki.pl/books/2012678.pdf -o "bn/docs/$id/$id.pdf"
+          sha256sum -c diag-1494.txt
+          export HOUT=base OCRC=$PWD/cache
+          export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
+          mkdir -p "$OCRC"
+          python3 "$H/korpus/run_k.py" base "$id" </dev/null > conversion.log 2>&1
+          test -s "run/base/$id/wynik.epub"
+          status=0
+          java -jar epubcheck-5.3.0/epubcheck.jar -q --failonwarnings "run/base/$id/wynik.epub" > check.log 2>&1 || status=$?
+          python3 skrypty/k5/kody_epubcheck.py "$status" check.log
+          python3 - <<'PYCODE'
+          import re, collections, pathlib, zipfile
+          from lxml import etree as et
+          log=pathlib.Path("check.log").read_text(errors="replace")
+          print("CHECK", collections.Counter(re.findall(r"(?:ERROR|WARNING|FATAL|INFO)\(([A-Z]+-\d+)\)", log)))
+          with zipfile.ZipFile("run/base/B007_pl/wynik.epub") as z:
+              nav=et.fromstring(z.read("OEBPS/nav.xhtml")).find(".//{*}nav[@id='toc']")
+              print("DEPTH",collections.Counter(len(list(a.iterancestors('{*}ol'))) for a in nav.iter('{*}a')))
+              print("TYPE",collections.Counter(pathlib.Path(n).suffix for n in z.namelist()))
+              print("DUP",sum(len(ids)-len(set(ids)) for n in z.namelist() if n.endswith('xhtml') for ids in [et.fromstring(z.read(n)).xpath('//@id')]))
+          PYCODE
+          test "$status" -eq 0
