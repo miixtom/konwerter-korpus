@@ -25,6 +25,15 @@ def pomiar(id, v):
             "stron","nag_F1","poziom","nav_link","druk_link","druk_link_v3","druk_wzorzec_v3",
             "paginy2","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
             "bow_F1","typ5","typ6","typ4d_v3")})
+    elif id.startswith("paginy-"):
+        from paginy_dev import ocen
+        ref = Path("wzor.json")
+        out["ref"] = sha256(ref.read_bytes()).hexdigest()
+        wzor = json.loads(ref.read_text())
+        bloki, _ = ocena.epub_blocks(str(d/"wynik.epub"))
+        out["sonda"] = ocen(bloki, wzor)
+        docx = " ".join(tokens(d, "docx"))
+        out["sonda"]["kontrola_w4_docx"] = sum(docx.count(r["tekst"]) == 1 for r in wzor)
     elif id in ("rozklad","zmiana","prawa"):
         for ext in ("epub","docx"):
             f = d/("wynik."+ext)
