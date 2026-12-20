@@ -20,7 +20,7 @@ def prawa(oai):
             xml = ET.fromstring(pobierz(url + "&metadataPrefix=" + fmt))
         except (ET.ParseError, subprocess.SubprocessError):
             continue
-        if not any(e.text == oai for e in xml.iter("{*}identifier")):
+        if not any(e.text == oai for e in xml.findall(".//{*}identifier")):
             continue
         lic = " ".join((e.text or "") + " " + e.attrib.get("uri", "") for e in xml.iter()
                        if e.tag.split("}")[-1] in ("licenseCondition", "rights"))
