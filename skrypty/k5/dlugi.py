@@ -7,7 +7,7 @@ d=Path('bn/docs')/name
 d.mkdir(parents=True)
 pdf=d/(name+'.pdf')
 c=Canvas(str(pdf),pagesize=(320,440))
-for i in range(301):
+for i in range(int(os.getenv('STRONY', '301'))):
     c.setFont('Helvetica-Bold',14)
     c.drawString(20,405,'Chapter %d'%(i+1))
     c.setFont('Helvetica',10)

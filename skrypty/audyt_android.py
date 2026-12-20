@@ -8,6 +8,22 @@ import test_emulatora as ui
 from ocena_ksiazek import ocena_struktury as ocena
 
 
+def czasy():
+    def znajdz(id):
+        for _ in range(7):
+            el=ui.szukaj(lambda e:ui.pole(e,id))
+            if el:
+                return el
+            ui.adb("shell","input","swipe","500","1450","500","380","400")
+        raise RuntimeError(id)
+    time.sleep(2)
+    ui.dotknij(znajdz("btnResReport"))
+    time.sleep(1)
+    ui.dotknij(znajdz("techToggle"))
+    txt=znajdz("tvReport").get("text","")
+    return re.findall(r"Rozbicie czasu: [\w •/]+|model struktury tabel: \d+ tabel \(średnio \d+ ms\)",txt)
+
+
 def pomiar(probki, katalog, negatywna):
     out = Path("metryki")
     out.mkdir(exist_ok=True)
@@ -28,6 +44,10 @@ def pomiar(probki, katalog, negatywna):
 
         ui.czekaj(gotowe, name, limit=3600)
         dt = time.monotonic() - start
+        try:
+            print("ETAPY", name, czasy(), flush=True)
+        except Exception as exc:
+            print("Brak czasów",type(exc).__name__)
         r = {}
         ref = Path("wz", name + ".json")
         if ref.exists():
@@ -42,7 +62,7 @@ def pomiar(probki, katalog, negatywna):
         r = {k:v for k,v in r.items() if isinstance(v,(int,float)) or k in ("typ2","typ3","typ5","typ6")}
         # G1 bez cytatów
         (out / (name+".json")).write_text(json.dumps(r))
-        print(name, round(dt,2), peak, flush=True)
+        print("METRYKI", name, json.dumps(r), flush=True)
         for ext in ("pdf","docx","epub"):
             ui.adb("shell","mv",f"{ui.WYNIKI}/tom.{ext}",f"/sdcard/Documents/{name}.{ext}")
 
