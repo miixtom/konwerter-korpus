@@ -16,8 +16,9 @@ def pomiar(id, v):
     pdf = Path("bn/docs", id, id+".pdf")
     ref = Path("wz", id+".json")
     t, peak = Path(v+".time").read_text().split()
+    check = json.loads(Path(v+".check.json").read_text())
     out = dict(seconds=float(t), rss_kib=int(peak), pdf=sha256(pdf.read_bytes()).hexdigest(),
-               epubcheck="fail" not in Path(v+".check").read_text().splitlines())
+               epubcheck=check["exit"] == 0, diagnostyka=check)
     raport = (d/"raport.txt").read_text()
     if "ROLE: BŁĄD" in raport:
         raise RuntimeError("Błąd klasyfikatora")

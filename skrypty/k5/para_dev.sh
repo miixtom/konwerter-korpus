@@ -18,7 +18,9 @@ while read -r id || [[ -n "$id" ]]; do
     python3 skrypty/k5/czas.py "$v.time" python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null
     d=run/$v/$id
     test -s "$d/wynik.docx" && test -s "$d/wynik.epub" || exit 1
-    java -jar epubcheck-5.3.0/epubcheck.jar -q --failonwarnings "$d/wynik.epub" > "$v.check" 2>&1 || echo "fail" > "$v.check"
+    status=0
+    java -jar epubcheck-5.3.0/epubcheck.jar -q --failonwarnings "$d/wynik.epub" > "$v.check" 2>&1 || status=$?
+    python3 skrypty/k5/kody_epubcheck.py "$status" "$v.check" > "$v.check.json"
     python3 skrypty/k5/metryki_dev.py "$id" "$v"
     rm -rf -- "$d/work"
   done
