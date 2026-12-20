@@ -42,6 +42,7 @@ jobs:
             echo '::warning title=W1/W2 nie sprawdzono::brak wydania apk-test — potrzebny build KonwerterPDF z sekretami KORPUS_TOKEN i APK_KLUCZ'
             echo 'brak=1' >> "$GITHUB_OUTPUT"; exit 0
           fi
+          test "$tag" = v1.49.4-b86
           printf 'id=%s\ntag=%s\n' "$tag" "$tag" >> "$GITHUB_OUTPUT"
       - name: Sprawdź, czy wydanie ma zielony wynik
         if: github.event_name != 'workflow_dispatch' && steps.release.outputs.brak != '1'
@@ -49,7 +50,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: ${{ runner.temp }}/konwerter-emulator.log
-          key: emulator-w1-w2-v1-${{ steps.release.outputs.id }}
+          key: audyt-rozklad-${{ steps.release.outputs.id }}
           lookup-only: true
 
   konwersja:
@@ -111,9 +112,3 @@ jobs:
           if [[ -f "$RUNNER_TEMP/konwerter-emulator.log" ]]; then
             cat "$RUNNER_TEMP/konwerter-emulator.log" >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Zapisz zaliczenie wydania
-        if: success() && !inputs.proba_negatywna
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
-        with:
-          path: ${{ runner.temp }}/konwerter-emulator.log
-          key: emulator-w1-w2-v1-${{ needs.wydanie.outputs.id }}

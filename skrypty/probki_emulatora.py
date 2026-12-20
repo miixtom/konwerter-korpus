@@ -46,3 +46,17 @@ if __name__ == "__main__":
     skan(katalog / "skan.pdf")
     cyfrowy(katalog / "kolumny.pdf", [(48, WIERSZE * 2), (322, tuple(reversed(WIERSZE)) * 2)])
     (katalog / "uszkodzony.pdf").write_bytes(b"%PDF-1.7\nUszkodzony syntetyczny dokument.\n")
+
+    # Audyt 1.49.4, wyłącznie autorska próbka. Brak numeru 84 jest zamierzony.
+    pdf = canvas.Canvas(str(katalog / "rozklad.pdf"), pagesize=(960, 640))
+    obraz = Image.new("RGB", (2400, 1600), "white")
+    draw = ImageDraw.Draw(obraz)
+    font = ImageFont.truetype("DejaVuSans.ttf", 33)
+    for i, rzecz in enumerate(("most", "obraz", "zegar", "stolik", "fotel", "wagon", "rower", "garnek",
+                               "kubek", "pociag", "telefon", "notes", "komin", "parasol", "wazon", "talerz")):
+        x, y = 90 + 1200 * (i // 8), 90 + 180 * (i % 8)
+        numer = "" if i == 12 else f"{72+i}. "
+        draw.text((x, y), numer + f"Czy {rzecz} ma kolor zielony?", font=font, fill="black")
+        draw.text((x + 45, y + 54), "A. Tak, po lewej stronie.   B. Nie, po prawej.", font=font, fill="black")
+    pdf.drawImage(ImageReader(obraz), 0, 0, 960, 640)
+    pdf.save()
