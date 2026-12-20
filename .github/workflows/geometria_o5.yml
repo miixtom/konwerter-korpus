@@ -1,0 +1,19 @@
+name: O5 – geometria poza E1
+on:
+  push:
+    branches: [codex/audyt-1.50]
+    paths: [dane/k5/paginy-zrodla.tsv]
+permissions:
+  contents: read
+jobs:
+  zrodla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils >/dev/null
+          python3 skrypty/k5/geometria_o5.py
