@@ -1,4 +1,4 @@
-"""Publiczny dev. Zapisujemy tylko liczniki, miary i skróty, bez tekstu wyników."""
+"""Publiczne pary. Zapisujemy tylko liczniki, miary i skróty, bez tekstu wyników."""
 from pathlib import Path
 from hashlib import sha256
 import json
@@ -33,7 +33,12 @@ def pomiar(id, v):
         raise RuntimeError("Brak danych dla modelu ról")
     if ref.exists():
         out["ref"] = sha256(ref.read_bytes()).hexdigest()
-        r = ocena.main(str(d/"wynik.epub"), str(ref))
+        tsv = ref.with_suffix(".tsv")
+        if id.startswith("scan-") and not tsv.exists():
+            raise RuntimeError("Brak hierarchii D2")
+        if tsv.exists():
+            out["tsv"] = sha256(tsv.read_bytes()).hexdigest()
+        r = ocena.main(str(d/"wynik.epub"), str(ref), str(tsv) if tsv.exists() else None)
         out.update({k: r.get(k) for k in (
             "stron","nag_F1","poziom","nav_link","druk_link","druk_link_v3","druk_wzorzec_v3",
             "paginy2","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
