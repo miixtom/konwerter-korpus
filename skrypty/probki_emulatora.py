@@ -60,3 +60,18 @@ if __name__ == "__main__":
         draw.text((x + 45, y + 54), "A. Tak, po lewej stronie.   B. Nie, po prawej.", font=font, fill="black")
     pdf.drawImage(ImageReader(obraz), 0, 0, 960, 640)
     pdf.save()
+    for nazwa, obraz2 in [("prawa", obraz.crop((1200,0,2400,1600))),
+                          ("zmiana", obraz.copy())]:
+        if nazwa=="zmiana":
+            d = ImageDraw.Draw(obraz2)
+            for i, tekst in enumerate(("Co znajduje sie na stole?", "Czy otwarto juz okno?",
+                                       "Jak daleko jest do parku?", "Czy pociag jedzie na polnoc?",
+                                       "Czy komin jest czysty?", "Kto znalazl klucz?",
+                                       "Gdzie lezy ksiazka?", "Ile drzew rosnie w lesie?")):
+                y=90+180*i
+                d.rectangle((1200,y,2399,y+50),fill="white")
+                d.text((1290,y),("" if i==4 else f"{80+i}. ")+tekst,font=font,fill="black")
+        w=obraz2.width/2.5
+        p=canvas.Canvas(str(katalog / (nazwa+".pdf")), pagesize=(w,640))
+        p.drawImage(ImageReader(obraz2),0,0,w,640)
+        p.save()

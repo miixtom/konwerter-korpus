@@ -160,13 +160,13 @@ def sprawdz_offline():
 def sprawdz_konwersje(probki, katalog, negatywna):
     archiwum = "/sdcard/Documents/SprawdzoneProbki"
     adb("shell", "mkdir", "-p", archiwum)
-    for nazwa in ("rozklad", "cyfrowy", "skan", "kolumny"):
+    for nazwa in ("rozklad", "prawa", "zmiana"):
         uruchom_konwersje(probki / f"{nazwa}.pdf")
         start = time.monotonic()
         czekaj(lambda: sprawdz_wyniki(nazwa, katalog), f"{nazwa}: gotowe pliki EPUB i DOCX", limit=120)
         print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX.", flush=True)
         print(f"Od kliknięcia do odczytu obu pakietów {time.monotonic()-start:.2f} s")
-        if nazwa == "rozklad":
+        if nazwa in ("rozklad","prawa","zmiana"):
             for ext in ("epub", "docx"):
                 with ZipFile(katalog / f"{nazwa}.{ext}") as z:
                     files = [x for x in z.namelist() if x.endswith(".xhtml") and "nav" not in x.lower()] if ext=="epub" else ["word/document.xml"]
@@ -174,6 +174,8 @@ def sprawdz_konwersje(probki, katalog, negatywna):
                     blocks = ["".join(el.itertext()) for x in files for el in ET.fromstring(z.read(x)).iter()
                               if el.tag.split("}")[-1] in tags]
                     txt = " ".join(blocks).lower()
+                    full = " ".join(" ".join(ET.fromstring(z.read(x)).itertext()) for x in files).lower()
+                    print(nazwa,ext,"cały XML",full.count("?"),full.count("komin"),"obrazy bajty",[i.file_size for i in z.infolist() if i.filename.lower().endswith((".png",".jpg",".jpeg"))])
                     print(ext, "liczby", re.findall(r"\b\d+\b",txt), "fotel", txt.count("fotel"),
                           "komin", txt.count("komin"), "pytajniki", txt.count("?"))
         # Zostaw w selektorze miejsce dla kolejnego wejścia. Oba wyniki po
