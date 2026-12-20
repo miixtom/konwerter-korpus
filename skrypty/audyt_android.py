@@ -59,7 +59,7 @@ def pomiar(probki, katalog, negatywna):
         g = r.get("g1",{})
         r["typ2"] = Counter(x.get("wz_rola") or "brak" for x in g.get("fp",[]))
         r["typ3"] = g.get("poziom_macierz",{})
-        r = {k:v for k,v in r.items() if isinstance(v,(int,float)) or k in ("typ2","typ3","typ5","typ6")}
+        r = {k:v for k,v in r.items() if isinstance(v,(int,float)) or k in ("typ2","typ3","typ4n","typ4d","typ5","typ6")}
         # G1 bez cytatów
         (out / (name+".json")).write_text(json.dumps(r))
         print("METRYKI", name, json.dumps(r), flush=True)

@@ -257,9 +257,12 @@ def main(epub, wzf, spis_tsv=None):
         res["g2_blad"] = repr(e)[:200]
 
     # ---- linki spisu (nawigacja i drukowany spis w treści)
-    def link_rate(entries):
+    def link_rate(entries, key):
+        res[key] = Counter()
         if not R: return None
-        if not entries: return 0.0
+        if not entries:
+            res[key]["brak wpisu"]=len(R)
+            return 0.0
         used_e = set(); ok = 0
         for r in R:
             best, be = 0, None
@@ -267,17 +270,22 @@ def main(epub, wzf, spis_tsv=None):
                 if k in used_e: continue
                 s = sim(r["t"], e["t"])
                 if s > best: best, be = s, k
-            if best < 85: continue
+            if best < 85:
+                res[key]["brak dopasowania"]+=1
+                continue
             used_e.add(be); c = entries[be]["cel"]
-            if c is None: continue
+            if c is None:
+                res[key]["brak celu"]+=1
+                continue
             tp = B[c]["p"]
             if tp == r["p"] or (abs(tp - r["p"]) <= 1 and any(sim(r["t"], B[x]["t"]) >= 70 for x in range(c, min(c + 3, len(B))))): ok += 1
+            else: res[key]["strona"]+=1
         return ok / len(R)
-    res["nav_link"] = link_rate(NAV)
+    res["nav_link"] = link_rate(NAV,"typ4n")
     toc = [{"t": b["t"], "cel": b["cel"]} for b in B if b["k"] == "toc" and b["cel"] is not None]
     res["druk_toc_wyj"] = sum(1 for b in B if b["k"] == "toc")
     has_printed = bool(spis_tsv) or (W and len(W["spis"]) >= 5)
-    res["druk_link"] = link_rate(toc) if has_printed else None
+    res["druk_link"] = link_rate(toc,"typ4d") if has_printed else None
     if A:
         res["nav_smieci"] = sum(1 for e in NAV if not any(sim(e["t"], a["t"]) >= 70 for a in A))
 

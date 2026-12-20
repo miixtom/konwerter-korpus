@@ -85,7 +85,7 @@ for name in ids:
             assert len(pages)==a['strony']
             with (dst/(scan+'.pdf')).open('wb') as f:
                 img2pdf.convert(*map(str,pages),outputstream=f)
-        for suffix in ['.json','.tsv']:
+        for suffix in (['.json','.tsv'] if sh>=8 else ['.json']):
             shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
         scans.append(scan)
 ids=scans if sh>=8 else ids+scans
