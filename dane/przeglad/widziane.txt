@@ -61,3 +61,11 @@ arxiv:2611.05806
 arxiv:2610.20335
 arxiv:2610.16956
 gh:chongzhangFDU/ROOR
+arxiv:2405.04408
+arxiv:2612.27922
+arxiv:2612.14386
+arxiv:2608.25122
+arxiv:2612.18742
+arxiv:2612.12515
+arxiv:2612.16237
+arxiv:2612.12515
