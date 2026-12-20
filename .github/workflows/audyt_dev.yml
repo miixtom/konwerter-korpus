@@ -1,20 +1,20 @@
-name: Porównanie eksportera EPUB wyłącznie na dev JVM
+name: Weryfikacja kandydata 76 na dev
 on:
   push:
     branches: [codex/audyt-1.50]
-    paths: [epdev.txt]
+    paths: [rc76-dev.txt]
 permissions:
   contents: read
-concurrency: audyt-epdev
+concurrency: audyt-jvm-para2
 jobs:
   para:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
-      max-parallel: 8
+      max-parallel: 12
       fail-fast: false
       matrix:
-        shard: [0,1,2,3,4,5,6,7]
+        shard: [0,1,2,10,11,12,13,3,4,5,6,7]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          sha256sum -c audyt-dev.txt epdev.txt
+          sha256sum -c audyt-dev.txt delta-dev.txt rc76-dev.txt
           k=$(mktemp -d)
           trap 'rm -f "$k/key" "$k/p"; rmdir "$k"' EXIT
           gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$k/key"
@@ -48,21 +48,34 @@ jobs:
           sudo mkdir /home/claude
           sudo chown runner /home/claude
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in dev.aes | tar xJ -C /home/claude
-          cp -r /home/claude/port/v1494/base /home/claude/port/v1494/experiment
-          base64 -d epdev.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in epdev.aes | tar xJ -C /home/claude
-      - name: Jedna para na dokument dev
+          base64 -d delta.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in delta.aes | tar xJ -C /home/claude
+          base64 -d rc76.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in rc76.aes | tar xJ -C /home/claude
+      - name: Tylko dev i próbki syntetyczne
         run: |
           mkdir -p wynik wz
           export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek
-          git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
-          git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
-          for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
-          python3 skrypty/k5/zrodla.py dev
+          python3 skrypty/k5/test_paginy_dev.py
+          if ((SH < 8)); then
+            git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
+            git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
+            for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
+            python3 skrypty/k5/zrodla.py dev
+          elif ((SH > 10)); then
+            python3 skrypty/k5/paginy_dev.py "$((SH-11))"
+          else
+            python3 skrypty/probki_emulatora.py gen
+            for id in rozklad zmiana prawa; do
+              mkdir -p bn/docs/$id
+              cp gen/$id.pdf bn/docs/$id/
+              echo "$id" >> ids
+            done
+          fi
           bash skrypty/k5/para_dev.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dev-ep-${{ matrix.shard }}
+          name: dev-${{ matrix.shard }}
           path: wynik/*.json
           retention-days: 7
