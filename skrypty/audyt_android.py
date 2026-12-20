@@ -17,7 +17,6 @@ def czasy():
             ui.adb("shell","input","swipe","500","1450","500","380","400")
         raise RuntimeError(id)
     time.sleep(2)
-    ui.dotknij(znajdz("btnResReport"))
     time.sleep(1)
     ui.dotknij(znajdz("techToggle"))
     txt=znajdz("tvReport").get("text","")
@@ -47,7 +46,7 @@ def pomiar(probki, katalog, negatywna):
         try:
             print("ETAPY", name, czasy(), flush=True)
         except Exception as exc:
-            print("Brak czasów",type(exc).__name__)
+            print("Brak czasów",type(exc).__name__,str(exc) if isinstance(exc,RuntimeError) else "")
         r = {}
         ref = Path("wz", name + ".json")
         if ref.exists():

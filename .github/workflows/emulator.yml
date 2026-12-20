@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: audyt-uzupelnienie
+  group: audyt-etapy
   cancel-in-progress: false
 
 # Wariant A (decyzja właściciela 14.12): to publiczne repo NIE ma dostępu do prywatnego KonwerterPDF.
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0,1,2]
+        shard: [8,9]
 
     env:
       SH: ${{ matrix.shard }}
@@ -80,7 +80,7 @@ jobs:
           pip install -q Pillow reportlab numpy requests lxml rapidfuzz pypdf pdfminer.six img2pdf weasyprint
           mkdir -p "$RUNNER_TEMP/konwerter-probki" wz bn/docs wynik
           if (( SH >= 8 )); then
-            python3 skrypty/k5/dlugi.py
+            STRONY=12 python3 skrypty/k5/dlugi.py
           else
             git fetch origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
             git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
