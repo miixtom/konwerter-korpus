@@ -1,20 +1,20 @@
-name: JVM dev, paginy i prawdziwe tytuły
+name: Audyt JVM dev z modelem ról
 on:
   push:
     branches: [codex/audyt-1.50]
-    paths: [paginy-dev.txt]
+    paths: [role-dev.txt]
 permissions:
   contents: read
-concurrency: audyt-jvm-paginy
+concurrency: audyt-jvm-role
 jobs:
   para:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
-      max-parallel: 3
+      max-parallel: 6
       fail-fast: false
       matrix:
-        shard: [0,1,2]
+        shard: [0,1,2,10,11,12,13,3,4,5,6,7]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -53,7 +53,21 @@ jobs:
           mkdir -p wynik wz
           export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek
           python3 skrypty/k5/test_paginy_dev.py
-          python3 skrypty/k5/paginy_dev.py "$SH"
+          if ((SH < 8)); then
+            git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
+            git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
+            for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
+            python3 skrypty/k5/zrodla.py dev
+          elif ((SH > 10)); then
+            python3 skrypty/k5/paginy_dev.py "$((SH-11))"
+          else
+            python3 skrypty/probki_emulatora.py gen
+            for id in rozklad zmiana prawa; do
+              mkdir -p bn/docs/$id
+              cp gen/$id.pdf bn/docs/$id/
+              echo "$id" >> ids
+            done
+          fi
           bash skrypty/k5/para_dev.sh
       - uses: actions/upload-artifact@v4
         if: always()

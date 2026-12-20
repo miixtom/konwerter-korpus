@@ -1,0 +1,1 @@
+Kontrola obecności wierszy OCR w klasyfikatorze, 40 BN dev i tylko autorskie przykłady.

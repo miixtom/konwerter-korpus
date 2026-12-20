@@ -18,6 +18,19 @@ def pomiar(id, v):
     t, peak = Path(v+".time").read_text().split()
     out = dict(seconds=float(t), rss_kib=int(peak), pdf=sha256(pdf.read_bytes()).hexdigest(),
                epubcheck="fail" not in Path(v+".check").read_text().splitlines())
+    raport = (d/"raport.txt").read_text()
+    if "ROLE: BŁĄD" in raport:
+        raise RuntimeError("Błąd klasyfikatora")
+    rola = re.search(r"^ROLE: .*wierszy (\d+);",raport,re.M)
+    out["role"] = int(rola[1]) if rola else 0
+    scan = d/"work/scan"
+    raw = list(scan.glob("*.raw"))
+    if any(not f.with_suffix(".lines").exists() for f in raw):
+        raise RuntimeError("Brak geometrii OCR")
+    if any(f.read_text().strip() for f in raw) and not rola:
+        raise RuntimeError("Brak oceny wierszy")
+    if (id.startswith("scan-") or id.endswith("-skan") or id in ("rozklad","zmiana","prawa")) and not out["role"]:
+        raise RuntimeError("Brak danych dla modelu ról")
     if ref.exists():
         out["ref"] = sha256(ref.read_bytes()).hexdigest()
         r = ocena.main(str(d/"wynik.epub"), str(ref))
@@ -32,6 +45,10 @@ def pomiar(id, v):
         wzor = json.loads(ref.read_text())
         bloki, _ = ocena.epub_blocks(str(d/"wynik.epub"))
         out["sonda"] = ocen(bloki, wzor)
+        if raw:
+            for sufiks in ("raw","lines"):
+                dane = [{"k":"p", "p":int(f.stem[1:]),"t":f.read_text()} for f in scan.glob("*."+sufiks)]
+                out["sonda"][sufiks] = ocen(dane,wzor)["tytuly"]
         docx = " ".join(tokens(d, "docx"))
         out["sonda"]["kontrola_w4_docx"] = sum(docx.count(r["tekst"]) == 1 for r in wzor)
     elif id in ("rozklad","zmiana","prawa"):
