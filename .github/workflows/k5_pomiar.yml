@@ -1,11 +1,11 @@
 name: K5 pomiar
 on:
   push:
-    branches: [codex/k5-bez-ubytkow]
-    paths: [k5.txt, narzedzia-p2.tar.xz.aes]
+    branches: [codex/k5-dane]
+    paths: [k5.txt]
 permissions:
   contents: read
-concurrency: k5-wejscie
+concurrency: k5-pomiar
 jobs:
   ocena:
     runs-on: ubuntu-latest
@@ -13,14 +13,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [8]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     env:
       SH: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
+      - name: Wybór części
+        id: wybor
+        run: |
+          case "$(cat k5.txt)" in
+            dev) if ((SH >= 8)); then exit 0; fi ;;
+            test) ;;
+            izolacja-dev) if ((SH != 3 && SH != 5)); then exit 0; fi ;;
+            *) exit 1 ;;
+          esac
+          echo "run=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
+        if: steps.wybor.outputs.run == 'yes'
         with: { distribution: temurin, java-version: '17' }
       - name: Narzędzia (paczka narzedzia-p)
+        if: steps.wybor.outputs.run == 'yes'
         env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
@@ -36,28 +48,19 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/p.txt -in narzedzia-p2.tar.xz.aes | tar xJ -C /home/claude; rm /tmp/p.txt
           rm /tmp/k.pem
       - name: Wzorce
+        if: steps.wybor.outputs.run == 'yes'
         run: |
           git fetch origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
           git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
           for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
           mkdir -p wynik wz
           export PYTHONPATH=.:/home/claude/struktura
-          # Jedna zakładka = jeden wiersz. Oba warianty, przed uruchomieniem PortKt.
-          python3 - <<'PYFIX'
-          from pathlib import Path
-          p=Path('/home/claude/port/v1482/gfx.py')
-          s=p.read_text()
-          assert s.count("it.title.strip()")==1
-          p.write_text(s.replace("it.title.strip()", "' '.join(it.title.split())"))
-          PYFIX
-          python3 skrypty/k5/zrodla.py test
-          if [ "$(cat k5.txt)" = kontrola ]; then
-            cp ids wynik/
-          else
-            bash skrypty/k5/pomiar.sh
-          fi
+          mode=$(cat k5.txt)
+          if [ "$mode" = izolacja-dev ]; then mode=dev; fi
+          python3 skrypty/k5/zrodla.py "$mode"
+          bash skrypty/k5/pomiar.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.wybor.outputs.run == 'yes'
         with:
           name: k5-${{ matrix.shard }}
           path: wynik
