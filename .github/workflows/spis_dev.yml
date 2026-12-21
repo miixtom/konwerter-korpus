@@ -1,0 +1,112 @@
+name: Spis skanów na dev
+on:
+  push:
+    branches: [codex/audyt-1.50, codex/zlecenie-64]
+    paths: [spis-dev.txt, skrypty/probka_spisu.py, skrypty/k5/linki_spisu.py, skrypty/k5/proba_spisu.py, .github/workflows/spis_dev.yml]
+permissions:
+  contents: read
+concurrency: spis-dev
+jobs:
+  probki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core poppler-utils
+          python3 -m pip install pillow reportlab
+          python3 skrypty/probki_emulatora.py gen
+          for i in spis-lewy spis-prawy; do
+            test "$(pdfinfo gen/$i.pdf | awk '/^Pages:/ {print $2}')" = 8
+            test "$(wc -l < gen/$i.tsv)" = 20
+            test -z "$(pdftotext gen/$i.pdf - | tr -d '[:space:]')"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rozkladowki
+          path: |
+            gen/spis-*
+            gen/tytuly.txt
+  para:
+    needs: probki
+    if: github.ref == 'refs/heads/codex/zlecenie-64' || startsWith(github.event.head_commit.message, '[spis-dev]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    strategy:
+      max-parallel: 9
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.ref == 'refs/heads/codex/zlecenie-64' && '[-1]' || '[0,1,2,3,4,5,6,7,10]') }}
+    env:
+      SPIS_DEV: "1"
+      SH: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Zależności
+        run: |
+          sudo apt-get update -qq
+          if ((SH == -1)); then
+            sudo apt-get install -y -qq fonts-dejavu-core
+            pip install -q pillow reportlab lxml rapidfuzz
+            exit 0
+          fi
+          sudo apt-get install -y -qq poppler-utils tesseract-ocr libbcprov-java fonts-dejavu-core >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow weasyprint psutil reportlab
+          curl -fsSL --retry 3 https://github.com/w3c/epubcheck/releases/download/v5.3.0/epubcheck-5.3.0.zip -o check.zip
+          echo '6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5  check.zip' | sha256sum -c
+          unzip -q check.zip
+      - name: Narzędzia pomiarowe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sha256sum -c audyt-dev.txt delta-dev.txt spis-dev.txt
+          k=$(mktemp -d)
+          trap 'rm -f "$k/key" "$k/p"; rmdir "$k"' EXIT
+          gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$k/key"
+          base64 -d dev.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          sudo install -d -o runner /home/claude
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in dev.aes | tar xJ -C /home/claude
+          base64 -d delta.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in delta.aes | tar xJ -C /home/claude
+          base64 -d spis.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in spis.aes | tar xJ -C /home/claude
+      - name: Tylko dev i próbki syntetyczne
+        run: |
+          mkdir -p wynik wz
+          export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek
+          if ((SH == -1)); then
+            python3 skrypty/probki_emulatora.py gen
+            python3 skrypty/k5/proba_spisu.py gen /home/claude/port/v1494 /home/claude/kc/kotlinc/lib/kotlin-stdlib.jar
+            exit 0
+          fi
+          if ((SH < 8)); then
+            git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
+            git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
+            for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
+            python3 skrypty/k5/zrodla.py dev
+          else
+            python3 skrypty/probki_emulatora.py gen
+            for id in rozklad zmiana prawa spis-lewy spis-prawy; do
+              mkdir -p bn/docs/$id
+              cp gen/$id.pdf bn/docs/$id/
+              echo "$id" >> ids
+            done
+          fi
+          bash skrypty/k5/para_dev.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.shard >= 0
+        with:
+          name: dev-${{ matrix.shard }}
+          path: wynik/*.json
+          retention-days: 7

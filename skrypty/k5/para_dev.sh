@@ -13,6 +13,7 @@ while read -r id || [[ -n "$id" ]]; do
   if ((SH%2)); then order="candidate base"; fi
   for v in $order; do
     export HOUT=$v OCRC=$PWD/cache-$v-$id
+    if [[ ${SPIS_DEV:-0} == 1 ]]; then export HOUT=spis-$v; fi
     export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
     mkdir -p "$OCRC"
     python3 skrypty/k5/czas.py "$v.time" python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null
@@ -26,3 +27,6 @@ while read -r id || [[ -n "$id" ]]; do
   done
   python3 skrypty/k5/metryki_dev.py "$id" diff
 done <ids
+if [[ ${SPIS_DEV:-0} == 1 ]]; then
+  python3 skrypty/k5/linki_spisu.py
+fi

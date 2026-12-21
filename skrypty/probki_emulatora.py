@@ -42,6 +42,8 @@ def skan(sciezka):
 if __name__ == "__main__":
     katalog = Path(sys.argv[1])
     katalog.mkdir(parents=True, exist_ok=True)
+    from probka_spisu import generuj
+    generuj(katalog)
     cyfrowy(katalog / "cyfrowy.pdf", [(55, WIERSZE * 2)])
     skan(katalog / "skan.pdf")
     cyfrowy(katalog / "kolumny.pdf", [(48, WIERSZE * 2), (322, tuple(reversed(WIERSZE)) * 2)])
