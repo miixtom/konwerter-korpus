@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import re
 import sys
+import os
 import ocena_struktury as ocena
 from porownaj_tresc import compare, tokens
 from sprawdz_rozklad import policz
@@ -65,6 +66,16 @@ def pomiar(id, v):
             expected = [n for n in range(80 if id=="prawa" else 72,88) if n!=84]
             out["num_"+ext] = [int(n) for n in re.findall(r"\b\d+\b"," ".join(words))] == expected
             out["pairs_"+ext] = re.findall(r"\?|\bNie,", " ".join(words)) == ["?", "Nie,"]*(len(expected)+1)
+    if os.environ.get("SPIS_DEV") == "1":
+        from linki_spisu import policz as policz_spis
+        from probka_spisu import WARIANTY, REDAKCJA, TYTULY, DRUGI
+        if id in WARIANTY:
+            if not out["role"]:
+                raise RuntimeError("Brak danych OCR dla rozkładówki")
+            out.update(policz_spis(d, [f"{t} {DRUGI}" for t in TYTULY], ocena.sim, REDAKCJA))
+        elif id.startswith("scan-"):
+            tytuly = [r["t"] for r in json.loads(ref.read_text())["spis"]]
+            out.update(policz_spis(d, tytuly, ocena.sim))
     log = "\n".join(f.read_text(errors="ignore") for f in d.glob("*.log"))
     stages = {k:int(n)/1e9 for k,n in re.findall(r"^ETAP (\w+) (\d+)",log,re.M)}
     stages["render"] += sum(map(float,re.findall(r"^RENDER ([0-9.]+)",log,re.M)))
