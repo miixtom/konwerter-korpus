@@ -1,7 +1,7 @@
-name: Myślniki cyfrowe dev
+name: Listy i znaki na skanach dev
 on:
   push:
-    branches: [codex/zlecenie-88]
+    branches: [codex/zlecenie-58]
     paths: [o5-dev.txt]
 permissions:
   contents: read
@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
-      max-parallel: 8
+      max-parallel: 2
       fail-fast: false
       matrix:
-        shard: [0,1,2,3,4,5,6,7]
+        shard: [0,1,2,5,3,4,6,7]
     env:
       SH: ${{ matrix.shard }}
     steps:
