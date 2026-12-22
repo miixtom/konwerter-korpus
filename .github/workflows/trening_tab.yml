@@ -6,13 +6,14 @@ on:
     inputs:
       minuty: { description: "minuty treningu na wariant (≤ 325)", default: "320" }
       skala: { description: "proba = mały zestaw do sprawdzenia łańcucha, pelny", default: "pelny" }
-      dane_z: { description: "numer przebiegu, z którego wziąć dane (puste = zbierz)", default: "" }
+      dane_z: { description: "numery przebiegów z danymi, po spacji (puste = zbierz)", default: "" }
       start_z: { description: "runda 2: numer przebiegu, z którego wariant bierze swoje najlepsze wagi (puste = wagi z 1.12)", default: "" }
       warianty: { description: "lista wariantów JSON", default: '["stara","kontekst640","kontekst896","kontrola"]' }
+      zrodla: { description: "lista źródeł danych JSON", default: '["stare","ptn","fin","bn0","bn1","bn2","bn3","bn4","bn5"]' }
 permissions:
   contents: read
   actions: read
-concurrency: { group: "tor-claude-tabele-${{ inputs.skala }}", cancel-in-progress: false }
+concurrency: { group: "tor-claude-tabele-${{ inputs.skala }}${{ inputs.warianty == '[]' && '-dane' || '' }}", cancel-in-progress: false }
 env:
   PELNY: ${{ inputs.skala == 'pelny' && '1' || '' }}
 jobs:
@@ -24,7 +25,7 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        z: [ stare, ptn, fin, bn0, bn1, bn2, bn3, bn4, bn5 ]
+        z: ${{ fromJson(inputs.zrodla) }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q "pillow<12" numpy requests beautifulsoup4 "pymupdf==1.24.14"; mkdir -p d
@@ -57,7 +58,7 @@ jobs:
         with: { name: "dane-${{ matrix.z }}", path: "dane-${{ matrix.z }}.enc", retention-days: 14, compression-level: 0 }
   trening:
     needs: dane
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.warianty != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 358
     strategy:
@@ -68,8 +69,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch; pip install -q "pillow<12" numpy onnx onnxruntime
-      - uses: actions/download-artifact@v4
-        with: { pattern: "dane-*", path: p, merge-multiple: true, run-id: "${{ inputs.dane_z || github.run_id }}", github-token: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", Z: "${{ inputs.dane_z || github.run_id }}" }
+        run: |
+          mkdir -p p; for z in $Z; do gh run download "$z" -p 'dane-*' -D p/$z -R ${{ github.repository }}; done
+          find p -name '*.enc' -mindepth 2 -exec mv -t p {} +; ls -la p
       - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p dane_t s; for f in p/*.enc; do n=$(basename $f .enc); mkdir -p dane_t/$n; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C dane_t/$n; rm $f; done

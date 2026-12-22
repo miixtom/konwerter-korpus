@@ -199,6 +199,7 @@ def hf(wyj, zb, zestaw, n):
         def pary():
             p, tf = _strumien(b_url)
             for m in tf:
+                if ok >= n: break
                 k = os.path.splitext(os.path.basename(m.name))[0]
                 if m.isfile() and k in ann: yield k, tf.extractfile(m).read(), ann[k], wyj, zb, cz
             p.kill()
@@ -206,6 +207,7 @@ def hf(wyj, zb, zestaw, n):
         def pary():
             p, tf = _strumien(HF + "FinTabNet.c/resolve/main/FinTabNet.c-Structure.tar.gz"); im, an = {}, {}; ile = {"tr": n, "val": max(20, n // 20), "test": max(20, n // 15)}
             for m in tf:
+                if ok >= n or ile["tr"] <= 0: break   # limit zebrany: nie czytaj reszty archiwum (22.12: 150 min i utrata danych)
                 if not m.isfile(): continue
                 k, e = os.path.splitext(os.path.basename(m.name))
                 if int(hashlib.md5(k.encode()).hexdigest(), 16) % 3: continue
@@ -224,7 +226,6 @@ def hf(wyj, zb, zestaw, n):
         for z in pool.imap_unordered(_hf, ogr(), chunksize=8):
             k[z] = k.get(z, 0) + 1; ok += z is not None
             if ok % 2000 == 0 and z: print(ok, f"{time.time() - t0:.0f} s", flush=True)
-            if ok >= n: pool.terminate(); break
     print(zb, zestaw, k, f"{time.time() - t0:.0f} s")
 
 
