@@ -99,7 +99,9 @@ def zawin(draw, txt, font, maxw):
 
 
 def generuj(r, words, jez, fts, nr_id):
-    style = r.choice(["siatka", "siatka", "poziome", "poziome", "poziome", "ramka", "brak", "zebra", "naglowek", "czesciowe"])
+    # 22.12: „czesciowe” (linie pionowe bez poziomych) częściej — takie tabele aplikacja oddawała jako zwykły tekst
+    style = r.choice(["siatka", "siatka", "poziome", "poziome", "poziome", "ramka", "brak", "brak", "zebra", "naglowek", "czesciowe", "czesciowe", "czesciowe"])
+    wiele = r.random() < 0.3                                 # tekst w kilku wierszach także poza pierwszą kolumną
     nc = r.choice([2, 3, 3, 4, 4, 5, 5, 6, 7, 8]); nbody = r.randint(2, 22)
     hdr2 = nc >= 4 and r.random() < 0.3                      # nagłówek dwupoziomowy ze scaleniem
     fsz = r.randint(15, 34); f = fts[r.randrange(len(fts))]
@@ -134,11 +136,18 @@ def generuj(r, words, jez, fts, nr_id):
         row = []
         for c in range(nc):
             if num_col[c]: t = liczba(r, jez)
-            else: t = fraza(r, words, r.choice([1, 1, 2, 2, 3, 4, 6]) if c == 0 else r.choice([1, 1, 2]))
+            else: t = fraza(r, words, r.choice([1, 1, 2, 2, 3, 4, 6]) if c == 0 else r.choice([2, 4, 6, 9, 14]) if wiele else r.choice([1, 1, 2]))
             if r.random() < 0.04: t = ""
             row.append((t, 1, 1))
         grid.append(row)
-    if r.random() < 0.2:                                     # wiersz „Razem/Ogółem” albo scalona etykieta grupy
+    if nbody >= 4 and r.random() < 0.25:                     # pierwsza kolumna scalona w pionie (grupy wierszy)
+        i = nh
+        while i < nh + nbody:
+            k = min(r.choice([1, 2, 2, 3, 4]), nh + nbody - i)
+            grid[i][0] = (fraza(r, words, r.randint(1, 3)), k, 1)
+            for q in range(i + 1, i + k): grid[q][0] = None
+            i += k
+    elif r.random() < 0.2:                                     # wiersz „Razem/Ogółem” albo scalona etykieta grupy
         if r.random() < 0.5:
             grid.insert(nh + r.randrange(max(1, nbody // 2)), [(fraza(r, words, r.randint(1, 3)), 1, nc)] + [None] * (nc - 1))
     nrw = len(grid)

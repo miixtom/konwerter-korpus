@@ -1,36 +1,91 @@
 name: Trening modelu struktury tabeli
+# 22.12: prawdziwe tabele z trzech źródeł + sztuczne (skrypty/tabdane.py), warianty sieci równolegle (skrypty/tabnet2.py).
+# Dane z publikacji zostają zaszyfrowane (KLUCZ) i wygasają; jawne są tylko modele i miary.
 on:
   workflow_dispatch:
     inputs:
-      minuty: { description: "minuty treningu (≤ 320)", default: "300" }
-      wzorzec: { description: "które archiwa tabel (glob)", default: "tabele_*" }
-      start: { description: "dalszy trening od modelu: nazwa tabstrukt_*.tar.enc z wydania modele", default: "" }
+      minuty: { description: "minuty treningu na wariant (≤ 325)", default: "320" }
+      skala: { description: "proba = mały zestaw do sprawdzenia łańcucha, pelny", default: "pelny" }
+      dane_z: { description: "numer przebiegu, z którego wziąć dane (puste = zbierz)", default: "" }
+      warianty: { description: "lista wariantów JSON", default: '["nowa640","nowa896","stara","kontrola"]' }
 permissions:
-  contents: write
+  contents: read
+  actions: read
+concurrency: { group: "tor-claude-tabele", cancel-in-progress: false }
+env:
+  PELNY: ${{ inputs.skala == 'pelny' && '1' || '' }}
 jobs:
-  trening:
+  dane:
+    if: inputs.dane_z == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        z: [ stare, ptn, fin, bn0, bn1, bn2, bn3, bn4, bn5 ]
     steps:
       - uses: actions/checkout@v4
-      - name: Narzędzia
+      - run: pip install -q "pillow<12" numpy requests beautifulsoup4 "pymupdf==1.24.14"; mkdir -p d
+      - if: matrix.z == 'stare'
+        env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}" }
         run: |
-          pip install -q --index-url https://download.pytorch.org/whl/cpu torch
-          pip install -q pillow numpy onnx onnxruntime
-          python3 -c "import torch;print(torch.__version__, torch.get_num_threads())"; nproc; df -h / | tail -1
-      - name: Pobranie tabel
-        env: { GH_TOKEN: "${{ github.token }}" }
+          mkdir -p p in; W='tabele_*'; [ -z "$PELNY" ] && W='tabele_nowe-pl_r9_*'
+          gh release download dane -p "$W" -p klucze.txt.enc -D p -R ${{ github.repository }}
+          declare -A AK; O="openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000"
+          while read n k; do AK[$n]=$k; done < <($O -pass env:KLUCZ -in p/klucze.txt.enc)
+          for f in p/tabele_*.tar.enc; do n=$(basename $f); mkdir -p in/${n%.tar.enc}
+            if [ -n "${AK[$n]:-}" ]; then P="${AK[$n]}" $O -pass env:P -in $f; else $O -pass env:KLUCZ -in $f; fi | tar xf - -C in/${n%.tar.enc} || echo "nie rozpakowano $n"; rm -f $f; done
+          python3 skrypty/tabdane.py stare d in
+      - if: matrix.z == 'ptn'
         run: |
-          mkdir -p pobrane
-          gh release download dane -p '${{ inputs.wzorzec }}' -p 'klucze.txt.enc' -D pobrane -R ${{ github.repository }} || true
-          [ -n "${{ inputs.start }}" ] && gh release download modele -p '${{ inputs.start }}' -D pobrane -R ${{ github.repository }} || true
-          ls pobrane | wc -l; du -sh pobrane
-      - name: Trening
-        env: { KLUCZ: "${{ secrets.KLUCZ }}", START: "${{ inputs.start }}" }
-        run: bash skrypty/trenuj_tab.sh ${{ inputs.minuty }}
-      - name: Wydanie
-        if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
+          if [ -n "$PELNY" ]; then V=500 T=800 N=20000; else V=30 T=60 N=100; fi; for a in "val $V" "test $T" "train $N"; do python3 skrypty/tabdane.py hf d ptn $a; done
+      - if: matrix.z == 'fin'
+        run: python3 skrypty/tabdane.py hf d fin train $([ -n "$PELNY" ] && echo 12000 || echo 100)
+      - if: startsWith(matrix.z, 'bn')
         run: |
-          gh release view modele -R ${{ github.repository }} >/dev/null 2>&1 || gh release create modele --title "Modele (zaszyfrowane)" --notes "Wyniki treningu" -R ${{ github.repository }}
-          ls wyniki && gh release upload modele wyniki/* --clobber -R ${{ github.repository }}
+          sudo apt-get install -y -q fonts-lato fonts-noto-core fonts-crosextra-carlito fonts-crosextra-caladea fonts-ubuntu fonts-freefont-ttf >/dev/null 2>&1 || true
+          z=${{ matrix.z }}; export SHARD=${z#bn} NSHARD=6 RUNDA=71 SYNT=$([ -n "$PELNY" ] && echo 2500 || echo 40)
+          python3 skrypty/tabdane.py bn d $([ -n "$PELNY" ] && echo 100 || echo 3) 2>&1 | grep -E "^(KONIEC|sztucznych|publikacji|kandydat|wykluczonych|books|articles)|Error|Traceback" | cut -c1-200
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        run: |
+          ls d/*.json | wc -l; du -sh d
+          python3 -c "import glob,json,collections as c;j=[json.load(open(f)) for f in glob.glob('d/*.json')];print(c.Counter((x['zr'],x['cz'],x['lin']) for x in j))" | tee -a $GITHUB_STEP_SUMMARY
+          tar cf - d | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out dane-${{ matrix.z }}.enc
+      - uses: actions/upload-artifact@v4
+        with: { name: "dane-${{ matrix.z }}", path: "dane-${{ matrix.z }}.enc", retention-days: 14, compression-level: 0 }
+  trening:
+    needs: dane
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      matrix:
+        w: ${{ fromJson(inputs.warianty) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch; pip install -q "pillow<12" numpy onnx onnxruntime
+      - uses: actions/download-artifact@v4
+        with: { pattern: "dane-*", path: p, merge-multiple: true, run-id: "${{ inputs.dane_z || github.run_id }}", github-token: "${{ github.token }}" }
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p dane_t s; for f in p/*.enc; do n=$(basename $f .enc); mkdir -p dane_t/$n; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C dane_t/$n; rm $f; done
+          gh release download modele -p tabstrukt_202612010017.tar.enc -D s -R ${{ github.repository }}
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in s/*.enc | tar xf - -C s; ls s/out; df -h / | tail -1
+      - run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          case "${{ matrix.w }}" in
+            nowa640) export SIEC=nowa KANALY=64 BLOKI=8 MAXS=640 ;;
+            nowa896) export SIEC=nowa KANALY=48 BLOKI=8 MAXS=896 ;;
+            stara) export SIEC=stara MAXS=640 START=s/out/najlepszy.pt LR=1e-3 ;;
+            kontrola) export SIEC=stara MAXS=640 START=s/out/najlepszy.pt LR=1e-3 ZRODLA=stare,synt ;;
+            *) echo "nieznany wariant"; exit 1 ;;
+          esac
+          [ "${{ matrix.w }}" = stara ] && python3 skrypty/tabnet2.py ocena dane_t s/out/tabstrukt.onnx 640 | tee -a $GITHUB_STEP_SUMMARY
+          set -o pipefail; python3 -u skrypty/tabnet2.py trening dane_t wyj ${{ inputs.minuty }} | tee wyj.log
+          sed -n '/^KONIEC/,$p' wyj.log >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY; cp wyj.log wyj/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "tabmodel-${{ matrix.w }}", path: wyj/, retention-days: 60 }
