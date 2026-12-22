@@ -7,6 +7,7 @@ on:
       minuty: { description: "minuty treningu na wariant (≤ 325)", default: "320" }
       skala: { description: "proba = mały zestaw do sprawdzenia łańcucha, pelny", default: "pelny" }
       dane_z: { description: "numer przebiegu, z którego wziąć dane (puste = zbierz)", default: "" }
+      start_z: { description: "runda 2: numer przebiegu, z którego wariant bierze swoje najlepsze wagi (puste = wagi z 1.12)", default: "" }
       warianty: { description: "lista wariantów JSON", default: '["stara","kontekst640","kontekst896","kontrola"]' }
 permissions:
   contents: read
@@ -74,6 +75,9 @@ jobs:
           mkdir -p dane_t s; for f in p/*.enc; do n=$(basename $f .enc); mkdir -p dane_t/$n; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C dane_t/$n; rm $f; done
           gh release download modele -p tabstrukt_202612010017.tar.enc -D s -R ${{ github.repository }}
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in s/*.enc | tar xf - -C s; ls s/out; df -h / | tail -1
+      - if: inputs.start_z != ''
+        uses: actions/download-artifact@v4
+        with: { name: "tabmodel-${{ matrix.w }}", path: s/runda, run-id: "${{ inputs.start_z }}", github-token: "${{ github.token }}" }
       - run: |
           echo '```' >> $GITHUB_STEP_SUMMARY
           case "${{ matrix.w }}" in
@@ -85,6 +89,7 @@ jobs:
             kontrola) export SIEC=stara MAXS=640 START=s/out/najlepszy.pt LR=1e-3 ZRODLA=stare,synt ;;
             *) echo "nieznany wariant"; exit 1 ;;
           esac
+          if [ -n "${{ inputs.start_z }}" ]; then export START=s/runda/najlepszy.pt LR=6e-4 ZIARNO=${{ github.run_number }}; test -s $START; fi
           [ "${{ matrix.w }}" = stara ] && python3 skrypty/tabnet2.py ocena dane_t s/out/tabstrukt.onnx 640 | tee -a $GITHUB_STEP_SUMMARY
           set -o pipefail; python3 -u skrypty/tabnet2.py trening dane_t wyj ${{ inputs.minuty }} | tee wyj.log
           sed -n '/^KONIEC/,$p' wyj.log >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY; cp wyj.log wyj/
