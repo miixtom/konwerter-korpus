@@ -9,8 +9,6 @@ on:
       dane_z: { description: "numer przebiegu, z którego wziąć dane (puste = zbierz)", default: "" }
       start_z: { description: "runda 2: numer przebiegu, z którego wariant bierze swoje najlepsze wagi (puste = wagi z 1.12)", default: "" }
       warianty: { description: "lista wariantów JSON", default: '["stara","kontekst640","kontekst896","kontrola"]' }
-      start_z: { description: "kolejna runda: przebieg z modelem startowym (tabmodel-<wariant>); puste = model z wydania", default: "" }
-      lr: { description: "krok uczenia kolejnej rundy", default: "7e-4" }
 permissions:
   contents: read
   actions: read
@@ -80,9 +78,6 @@ jobs:
       - if: inputs.start_z != ''
         uses: actions/download-artifact@v4
         with: { name: "tabmodel-${{ matrix.w }}", path: s/runda, run-id: "${{ inputs.start_z }}", github-token: "${{ github.token }}" }
-      - if: inputs.start_z != ''
-        uses: actions/download-artifact@v4
-        with: { name: "tabmodel-${{ matrix.w }}", path: poprz, run-id: "${{ inputs.start_z }}", github-token: "${{ github.token }}" }
       - run: |
           echo '```' >> $GITHUB_STEP_SUMMARY
           case "${{ matrix.w }}" in
@@ -95,7 +90,6 @@ jobs:
             *) echo "nieznany wariant"; exit 1 ;;
           esac
           if [ -n "${{ inputs.start_z }}" ]; then export START=s/runda/najlepszy.pt LR=6e-4 ZIARNO=${{ github.run_number }}; test -s $START; fi
-          if [ -n "${{ inputs.start_z }}" ]; then export START=poprz/najlepszy.pt LR=${{ inputs.lr }} ZIARNO=${{ github.run_number }}; ls -l $START; fi
           [ "${{ matrix.w }}" = stara ] && python3 skrypty/tabnet2.py ocena dane_t s/out/tabstrukt.onnx 640 | tee -a $GITHUB_STEP_SUMMARY
           set -o pipefail; python3 -u skrypty/tabnet2.py trening dane_t wyj ${{ inputs.minuty }} | tee wyj.log
           sed -n '/^KONIEC/,$p' wyj.log >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY; cp wyj.log wyj/
