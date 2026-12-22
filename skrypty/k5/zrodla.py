@@ -13,7 +13,7 @@ rows=list(csv.DictReader(open('dane/k5/bn.tsv'),delimiter='\t'))
 
 mode=sys.argv[1]
 assert mode=='dev' and 0 <= sh < 8
-if sh<2:
+if sh<8:
     ids=[k['id'] for k in rows if int(k['id'][1])==sh and
          (k['id'] in d3 if mode=='d3' else k['split']==mode)]
     if ids:
@@ -22,27 +22,24 @@ if sh<2:
         for name in ids:
             oai=json.loads((root/name/'meta.json').read_text())['oai']
             assert oai==next(x['oai'] for x in rows if x['id']==name)
-if sh<2:
-    import pdfplumber,cv2
-    name=ids[0]
-    src=root/name/(name+'.pdf')
-    result={}
-    with pdfplumber.open(src) as doc:
-        for p in ([14,15,16,19,23,27,29,32,33,66,84] if sh else [95,96]):
-            page=doc.pages[p-1]
-            subprocess.run(['pdftoppm','-gray','-jpeg','-r','180','-f',str(p),'-l',str(p),'-singlefile',str(src),'test'],check=True)
-            img=cv2.imread('test.jpg',0)
-            h,w=img.shape
-            sc=w/page.width
-            rows=[]
-            for c in page.chars:
-                if c['x0']<.24*page.width and (c['text']=='•' or not sh and c['text'].isdigit()):
-                    l,y=int(c['x0']*sc),int(c['top']*sc)
-                    m=img[max(0,y-6):y+32,max(0,l-8):l+26]
-                    if m.size:
-                        st=cv2.connectedComponentsWithStats((m<155).astype('uint8'))[2]
-                        rows.append([l,y,int(m.min()),st[1:4].tolist()])
-            st=cv2.connectedComponentsWithStats((img[:,:int(w*.24)]<155).astype('uint8'))[2]
-            result[p]=[w,h,rows,[[int(x),int(y),int(a),int(b),int(s)] for x,y,a,b,s in st[1:] if s>10 and x<w*.17][:90]]
-    row=json.dumps(result,separators=(',',':'))
-    for i in range(0,len(row),3000):print('MET94',name,i,row[i:i+3000])
+scans=[]
+for name in ids:
+    d=root/name
+    w=Path('wz')/(name+'.json')
+    wzorzec.main(str(d/(name+'.pdf')),str(w),dev_id=name)
+    a=json.loads(w.read_text())
+    if (mode=='dev' and sh<3 and name==ids[0]) or (mode=='test' and sh>=8):
+        scan='scan-'+name
+        dst=root/scan
+        dst.mkdir()
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['pdftoppm','-gray','-jpeg','-r','180',str(d/(name+'.pdf')),tmp+'/p'],check=True)
+            pages=sorted(Path(tmp).glob('p*.jpg'))
+            assert len(pages)==a['strony']
+            with (dst/(scan+'.pdf')).open('wb') as f:
+                img2pdf.convert(*map(str,pages),outputstream=f)
+        for suffix in (['.json','.tsv'] if sh>=8 else ['.json']):
+            shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
+        scans.append(scan)
+ids=scans+ids
+Path('ids').write_text('\n'.join(ids))
