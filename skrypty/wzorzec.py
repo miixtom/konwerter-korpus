@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Wzorzec struktury z cyfrowego PDF-a (etap A planu PLAN-struktura.md; ten sam generator posłuży etykietom w etapie B).
-  python3 wzorzec.py <plik.pdf> <wzorzec.json>
+  python3 wzorzec.py <plik.pdf> <wzorzec.json> [--tabele]
+  --tabele wymaga pdfplumber. Komórka to [wiersz, kolumna, colspan, rowspan, tekst],
+  pozycje od 0. Pole p oznacza stronę PDF od 1. Bez opcji nie zmieniamy dawnych wzorców.
 Z warstwy tekstu (pdfminer, wiersze w obrębie bloków — kolumny osobno) i zakładek:
   - zakładki: tytuł, poziom (1–3, głębsze → 3), strona PDF; „sprawdzona”, gdy tytuł jest na stronie (±1),
   - wiersze z rolą: pagina (powtarzalny wiersz na brzegu strony), numer (sam numer strony na brzegu),
@@ -252,7 +254,68 @@ def outline_of(path):
     return res
 
 
-def main(pdf, dst, *, dev_id=None):
+def tabela_pdf(tab, pi):
+    """Komórki pdfplumber mają współrzędne w punktach od góry strony."""
+    xs = sorted({x for a, _, b, _ in tab.cells for x in (a, b)})
+    ys = sorted({y for _, a, _, b in tab.cells for y in (a, b)})
+    if len(xs) < 3 or len(ys) < 3:
+        return None
+    cells = []
+    for row, texts in zip(tab.rows, tab.extract(), strict=True):
+        for box, text in zip(row.cells, texts, strict=True):
+            if box is None:
+                continue
+            a, b, c, d = box
+            cells.append([ys.index(b), xs.index(a), xs.index(c)-xs.index(a),
+                          ys.index(d)-ys.index(b), fix_text(text or "").strip()])
+    # Brakujące krawędzie na obwodzie i ramki bez podziału nie są siatką.
+    if sum(w*h for _, _, w, h, _ in cells) != (len(xs)-1)*(len(ys)-1):
+        return None
+    filled = [(r, c) for r, c, _, _, t in cells if t]
+    if len({r for r, c in filled}) < 2 or len({c for r, c in filled}) < 2:
+        return None
+    return dict(p=pi, wiersze=len(ys)-1, kolumny=len(xs)-1, komorki=cells)
+
+
+def bez_siatki(page, boxes):
+    """Kandydaci bez linii. Trzy kolejne wyrównane rzędy z odstępami i cyframi."""
+    rows = defaultdict(list)
+    for word in page.extract_words():
+        x, y = word["x0"], word["top"]
+        if not any(a <= x <= c and b <= y <= d for a, b, c, d in boxes):
+            rows[round(y/3)].append(word)
+    prev, run, last = [], 0, -100
+    for y, words in sorted(rows.items()):
+        words.sort(key=lambda w: w["x0"])
+        starts = [words[0]["x0"]] + [b["x0"] for a, b in zip(words, words[1:])
+                                       if b["x0"]-a["x1"] >= 12]
+        if len(starts) < 2 or not any(re.search(r"\d", w["text"]) for w in words):
+            run = 0
+            continue
+        aligned = sum(any(abs(x-z) <= 4 for z in prev) for x in starts)
+        run = run+1 if aligned >= 2 and y-last <= 10 else 1
+        if run == 3:
+            yield round(y*3)
+        prev, last = starts, y
+
+
+def tabele_pdf(pdf):
+    import pdfplumber
+    tables, other = [], []
+    with pdfplumber.open(pdf) as doc:
+        for pi, page in enumerate(doc.pages, 1):
+            boxes = []
+            for tab in page.find_tables():
+                t = tabela_pdf(tab, pi)
+                if t:
+                    boxes.append(tab.bbox)
+                    tables.append(t)
+            other.extend(dict(p=pi, y=y) for y in bez_siatki(page, boxes))
+            page.close()
+    return tables, other
+
+
+def main(pdf, dst, *, dev_id=None, tabele=False):
     siatki = [] if dev_id else None
     P = lines_of(pdf, siatki); n = len(P)
     # stopień tekstu głównego: najczęstszy (ważony liczbą znaków)
@@ -371,7 +434,10 @@ def main(pdf, dst, *, dev_id=None):
         wz["e4"] = dict(popraw(wz)); zm = f", E4 {wz['e4']}"
     if dev_id:
         oznacz_dev(wz, dev_id, siatki)
-    json.dump(wz, open(dst, "w"), ensure_ascii=False)
+    if tabele:
+        wz["tabele"], wz["bez_siatki"] = tabele_pdf(pdf)
+    with open(dst, "w", encoding="utf-8") as stream:
+        json.dump(wz, stream, ensure_ascii=False)
     rc = Counter(l["role"] for p in wz["strony_wiersze"] for l in p)
     print(f"{dst}: stron {n}, body {body}, zakładki {len(ol)} (spr. {sum(o['ok'] for o in ol)}), spis {len(spis)}, role {dict(rc)}{zm}")
 
@@ -414,4 +480,4 @@ def printed_toc(P, ptext):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], tabele="--tabele" in sys.argv[3:])
