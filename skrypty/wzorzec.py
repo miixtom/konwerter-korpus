@@ -10,6 +10,9 @@ Z warstwy tekstu (pdfminer, wiersze w obrębie bloków — kolumny osobno) i zak
   - drukowany spis (strony z wierszami „tytuł … numer”) z przesunięciem numeracji → cel w stronach PDF.
 Strony PDF są 1-bazowe."""
 import sys, os, re, json, statistics, unicodedata
+import csv
+import hashlib
+from pathlib import Path
 from collections import Counter, defaultdict
 from pdfminer.high_level import extract_pages
 from pdfminer.layout import LTFigure, LTImage, LTCurve, LTRect, LTLine, LAParams, LTTextBoxHorizontal, LTTextLineHorizontal, LTChar, LTAnno
@@ -161,16 +164,30 @@ def w_siatce(l, kreski):
              any(k < top-2 or k > bottom+2 for k in H)))
 
 
+def zakres_dev(dokument):
+    """O5: zakres kontroli #79. O6: zamrożone niepewne etykiety #87."""
+    with Path(__file__).with_name("zakres-dev-90.tsv").open(encoding="utf-8") as f:
+        return {(int(r["strona"]), int(r["wiersz"]), r["sha256_16"]): r["zakres"]
+                for r in csv.DictReader(f, delimiter="\t") if r["dokument"] == dokument}
+
+
 def oznacz_dev(wz, dokument, siatki):
-    """Dodatkowe etykiety wyłącznie na żądanie pomiaru dev. Nie nadpisuj role."""
+    """Metadane wyłącznie na żądanie pomiaru dev. Nie nadpisuj role."""
     wz["dev90"] = dokument
-    for pg, kreski in zip(wz["strony_wiersze"], siatki, strict=True):
+    zakres = zakres_dev(dokument)
+    for pi, (pg, kreski) in enumerate(zip(wz["strony_wiersze"], siatki, strict=True), 1):
         for i, l in enumerate(pg):
-            powod = pomylka_listy(pg, i)
-            if powod:
-                l["rola2"] = "tekst"
-                l["powod2"] = powod
-            if norm(l["t"]).isdigit() and w_siatce(l, kreski):
+            t = norm(l["t"])
+            if l["role"] in ("lista", "pagina", "numer"):
+                h = hashlib.sha256(t.encode()).hexdigest()[:16]
+                if l["role"] == "lista":
+                    powod = pomylka_listy(pg, i)
+                    if powod and zakres.get((pi, i+1, h)) != "niepewne-O6":
+                        l["rola2"] = "tekst"
+                        l["powod2"] = powod
+                elif zakres.get((pi, 0, h)) == "sprawdzone-O5":
+                    l["sprawdzone5"] = True
+            if t.isdigit() and w_siatce(l, kreski):
                 l["siatka"] = True
 
 

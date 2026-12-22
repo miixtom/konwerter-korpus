@@ -11,6 +11,8 @@ Miary (każda osobno dla książki; „—”, gdy brak wzorca):
   paginy      % stron (z paginą/numerem we wzorcu), na których pagina albo numer strony został w treści
   paginy2     paginy, miarka v2 (17.12): bez podpisów „Tabela N” oznaczonych we wzorcu jako pagina; częściowe trafienie
               tylko dla paginy ≥ 2 słów i ≥ 12 znaków
+  paginy3     na wzorcu dev90: paginy2 bez sprawdzonych błędów i liczb w siatce
+  listy2      na wzorcu dev90: F1 v3 bez fałszywych pozycji z reguły wzorca
   paginy_wyj  to samo bez wzorca: krótkie bloki powtarzane na brzegach stron (≥ 3 str. i ≥ 2%)
   listy_P/R/F1, podpisy_P/R/F1  pozycje list / podpisy wzorca wobec li / p.cap (początek tekstu, strona ±1)
   kolejnosc   % wspólnych 4-gramów słów w kolejności wzorca (najdłuższy podciąg rosnący)
@@ -144,6 +146,8 @@ WYJATKI_PAGIN = {
 
 
 def powod_pomijania(w, pi, l):
+    if not l.get("sprawdzone5"):
+        return None
     t = norm(l["t"])
     if l.get("b") and l.get("sz", 0) >= 1.15*w["body"]:
         return "nagłówek"
@@ -184,7 +188,10 @@ def listy_v3(nr, no, f1):
 
 def main(epub, wzf, spis_tsv=None):
     B, NAV = epub_blocks(epub)
-    W = json.load(open(wzf)) if wzf != "-" else None
+    W = None
+    if wzf != "-":
+        with open(wzf, encoding="utf-8") as src:
+            W = json.load(src)
     npg = W["strony"] if W else max([b["p"] for b in B] + [1])
     res = {"epub": epub, "stron": npg, "bloki": len(B), "nav": len(NAV)}
     by_page = defaultdict(list)
