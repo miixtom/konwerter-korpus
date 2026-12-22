@@ -106,9 +106,14 @@ def audit(id, ext):
     pages = json.loads(Path('wz',id+'.json').read_text())['strony_wiersze']
     texts = [' '+ocena.norm(' '.join(t))+' ' for t in (a,b)]
     checks = []
+    local = []
+    if ext == 'epub' and id in protected:
+        for d in dirs:
+            blocks = ocena.epub_blocks(str(d/'wynik.epub'))[0]
+            local.append({p:' '+ocena.norm(' '.join(b['t'] for b in blocks if b['p']==p))+' ' for p,h in protected[id]})
     for p,h in protected.get(id,[]):
         line = next((s for s in (ocena.norm(l['t']) for l in pages[p-1]) if digest(s)==h),None)
-        checks.append([p,h,*[s.count(' '+line+' ') if line else -1 for s in texts]])
+        checks.append([p,h,*[s.count(' '+line+' ') if line else -1 for s in texts],*[s[p].count(" "+line+" ") if line else -1 for s in local]])
     delta = []
     if a!=b:
         for tag,i,j,k,l in SequenceMatcher(None,a,b).get_opcodes():
