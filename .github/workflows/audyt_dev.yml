@@ -1,20 +1,19 @@
-name: Weryfikacja kandydata 76 na dev
+name: O6 na trzech skanach dev
 on:
   push:
-    branches: [codex/audyt-1.50]
-    paths: [rc76-dev.txt]
+    branches: [codex/zlecenie-82]
 permissions:
   contents: read
-concurrency: audyt-jvm-para2
+concurrency: listy-82
 jobs:
   para:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
-      max-parallel: 12
+      max-parallel: 3
       fail-fast: false
       matrix:
-        shard: [0,1,2,10,11,12,13,3,4,5,6,7]
+        shard: [0,1,2]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -52,26 +51,11 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in delta.aes | tar xJ -C /home/claude
           base64 -d rc76.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in rc76.aes | tar xJ -C /home/claude
-      - name: Tylko dev i próbki syntetyczne
+      - name: Tylko skany dev
         run: |
           mkdir -p wynik wz
           export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek
-          python3 skrypty/k5/test_paginy_dev.py
-          if ((SH < 8)); then
-            git fetch --depth=1 origin fecbfb7bfa0d34cfab268fe980cc7fb75eedda58
-            git show FETCH_HEAD:dane/pary/kandydaci.jsonl > kandydaci.jsonl
-            for p in renderuj wzorzec_epub; do git show FETCH_HEAD:skrypty/pary/$p.py > $p.py; done
-            python3 skrypty/k5/zrodla.py dev
-          elif ((SH > 10)); then
-            python3 skrypty/k5/paginy_dev.py "$((SH-11))"
-          else
-            python3 skrypty/probki_emulatora.py gen
-            for id in rozklad zmiana prawa; do
-              mkdir -p bn/docs/$id
-              cp gen/$id.pdf bn/docs/$id/
-              echo "$id" >> ids
-            done
-          fi
+          python3 skrypty/k5/zrodla.py dev
           bash skrypty/k5/para_dev.sh
       - uses: actions/upload-artifact@v4
         if: always()
