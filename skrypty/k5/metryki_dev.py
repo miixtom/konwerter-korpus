@@ -104,6 +104,19 @@ def dash_audit(id):
         x,y=letters(a),letters(b)
         diff[ext]=[x==y,sum((Counter(x)-Counter(y)).values()),sum((Counter(y)-Counter(x)).values()),
                    [b.count(c)-a.count(c) for c in '-–—']]
+        if x!=y:
+            # Czy to tylko przeniesienie ciągu bez zmiany liter/cyfr?
+            from rapidfuzz.distance import Levenshtein
+            prefix=0
+            while prefix<min(len(x),len(y)) and x[prefix]==y[prefix]: prefix+=1
+            tail=0
+            while tail<min(len(x),len(y))-prefix and x[-1-tail]==y[-1-tail]:tail+=1
+            xx=x[prefix:len(x)-tail]
+            yy=y[prefix:len(y)-tail]
+            if max(len(xx),len(yy))<=25000:
+                edits=Levenshtein.opcodes(xx,yy)
+                diff[ext].append([[tag,prefix+i,j-i,prefix+k,l-k] for tag,i,j,k,l in edits if tag!='equal'][:12])
+            else:diff[ext].append(['span',prefix,len(xx),len(yy)])
     rows=[]
     for p,pg in enumerate(ref,1):
         for i,l in enumerate(pg,1):
