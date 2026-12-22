@@ -84,6 +84,46 @@ def pomiar(id, v):
     return out
 
 
+def dash_audit(id):
+    import unicodedata
+    from collections import Counter
+    ref=json.loads(Path('wz',id+'.json').read_text())['strony_wiersze']
+    dirs=[Path('run',v,id) for v in ('base','candidate')]
+    blocks=[ocena.epub_blocks(str(d/'wynik.epub'))[0] for d in dirs]
+    def key(t):
+        return ' '.join(ocena.norm(ocena.LEAD.sub('',t)).split()[:5])
+    def compact(t):
+        return re.sub(r'\s+','',unicodedata.normalize('NFKC',t)).lower()
+    def letters(t):
+        return ''.join(c for c in t if c.isalnum())
+    streams={}
+    diff={}
+    for ext in ['epub','docx']:
+        a,b=[compact(' '.join(tokens(d,ext))) for d in dirs]
+        streams[ext]=b
+        x,y=letters(a),letters(b)
+        diff[ext]=[x==y,sum((Counter(x)-Counter(y)).values()),sum((Counter(y)-Counter(x)).values()),
+                   [b.count(c)-a.count(c) for c in '-–—']]
+    rows=[]
+    for p,pg in enumerate(ref,1):
+        for i,l in enumerate(pg,1):
+            t=l['t'].strip()
+            if l['role']!='lista' or not t or t[0] not in '-–—−\uf02d':continue
+            k=key(t)
+            if not k: continue
+            def matches(b):
+                s=key(b['t'])
+                return s and (s.startswith(k) or k.startswith(s) and len(s)>=8)
+            hits=[[b for b in bs if abs(b['p']-p)<=1 and b['k']=='li' and matches(b)] for bs in blocks]
+            near=[b for b in blocks[1] if abs(b['p']-p)<=1]
+            head=compact(t)[:21]
+            loc=next((b['k']+('0' if compact(b['t']).startswith(head) else '+') for b in near if head in compact(b['t'])),'-')
+            rows.append([p,i,sha256(ocena.norm(t).encode()).hexdigest()[:16],int(bool(hits[0])),int(bool(hits[1])),loc,
+                         int(head in streams['epub']),int(head in streams['docx'])])
+    print('DASH88',id,json.dumps([rows,diff],separators=(',',':')),flush=True)
+    return dict(rows=rows,checks=diff)
+
+
 def roznice(id):
     def targets(v):
         from zipfile import ZipFile
@@ -96,6 +136,7 @@ def roznice(id):
     for ext in ("epub","docx"):
         result = compare(*(tokens(Path("run", v, id),ext) for v in ("base","candidate")))
         out[ext] = {k:result[k] for k in ("identical","removed_n","added_n")}
+    out["audit"]=dash_audit(id)
     return out
 
 
