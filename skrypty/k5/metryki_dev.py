@@ -84,6 +84,39 @@ def pomiar(id, v):
     return out
 
 
+def audit(id, ext):
+    from collections import Counter
+    from zipfile import ZipFile
+    from lxml import etree
+    from difflib import SequenceMatcher
+    protected = {'B002_pl': [[24, '46aeeffe187efccd'], [61, '46aeeffe187efccd'], [84, '46aeeffe187efccd'], [99, '46aeeffe187efccd'], [109, '46aeeffe187efccd'], [132, '46aeeffe187efccd'], [146, '46aeeffe187efccd'], [160, '46aeeffe187efccd']], 'B107_pl': [[50, 'f9ef2a4aa4722236'], [57, 'f9ef2a4aa4722236'], [58, 'f9ef2a4aa4722236'], [76, '38d406d19d94df35'], [85, '38d406d19d94df35'], [86, '38d406d19d94df35'], [93, '38d406d19d94df35']], 'B308_pl': [[36, '85290ce1069017d8'], [94, '85290ce1069017d8'], [130, '85290ce1069017d8'], [148, '85290ce1069017d8']], 'B508_pl': [[47, '73878af6475563ef'], [48, '27564bd2ccd2034a'], [51, '7d6a58767cfe5cf4'], [64, '38572a2a43d624d0'], [67, '1284b0016aa8f724'], [68, '8b328800e7b20d95'], [75, '4db0f9e5d148e417'], [77, 'de102c26da3e173d'], [78, '8461afe436665778'], [84, 'c053b0cb8e7f49f9'], [87, '50aa07d309e64013'], [92, '1d70ca6e1fb3aa81'], [94, '72c6e0dd60712752'], [99, '3607132e4fd0adad'], [101, '6c48d9e2aa0a6b2a'], [104, 'ffdfa3381e4b33ca'], [110, '13bed9f312da8a44'], [111, '0b1f7dc57bf9f6df'], [113, '6669aad01f29554e'], [116, '2875c8aedcbe7360'], [117, '2d40c13303e94410'], [118, '4528456d17348d0d'], [120, 'd90629d00fbd28fd'], [121, 'de1bb0ad44af53b3'], [130, '4528456d17348d0d'], [131, 'd1a6bdcb454725c7'], [138, 'bc956b69239ff4f7'], [141, '4528456d17348d0d'], [143, 'a6956b0bd0403661'], [146, 'bbc70f3c3101a61d'], [148, '3ddb7852a5eb360d'], [154, '8f7a0f22718e2479'], [156, '4528456d17348d0d'], [158, 'a749ec2a63cbc02f']], 'B510_pl': [[34, '4c76d952f575ede1'], [132, '4c76d952f575ede1'], [138, '4c76d952f575ede1'], [150, '4c76d952f575ede1']], 'B606_pl': [[29, '62e795954a95cd1b']]}
+    def digest(t):
+        return sha256(t.encode()).hexdigest()[:16]
+    def digits(d):
+        if ext == 'epub':
+            cells = [b['t'] for b in ocena.epub_blocks(str(d/'wynik.epub'))[0] if b['k']=='tab']
+        else:
+            with ZipFile(d/'wynik.docx') as z:
+                doc = etree.fromstring(z.read('word/document.xml'))
+                cells = [''.join(t.text or '' for t in c.iter('{*}t')) for c in doc.iter('{*}tc')]
+        return Counter(re.findall(r'\d+', ' '.join(cells)))
+    dirs = [Path('run', v, id) for v in ('base','candidate')]
+    a,b = [tokens(d,ext) for d in dirs]
+    x,y = [digits(d) for d in dirs]
+    pages = json.loads(Path('wz',id+'.json').read_text())['strony_wiersze']
+    texts = [' '+ocena.norm(' '.join(t))+' ' for t in (a,b)]
+    checks = []
+    for p,h in protected.get(id,[]):
+        line = next((s for s in (ocena.norm(l['t']) for l in pages[p-1]) if digest(s)==h),None)
+        checks.append([p,h,*[s.count(' '+line+' ') if line else -1 for s in texts]])
+    delta = []
+    if a!=b:
+        for tag,i,j,k,l in SequenceMatcher(None,a,b).get_opcodes():
+            if tag!='equal':
+                delta.append([i,j-i,digest(' '.join(a[i:j])),k,l-k,digest(' '.join(b[k:l]))])
+    return dict(checks=checks, table_minus=x-y, table_plus=y-x, fragments=delta)
+
+
 def roznice(id):
     def targets(v):
         from zipfile import ZipFile
@@ -96,6 +129,7 @@ def roznice(id):
     for ext in ("epub","docx"):
         result = compare(*(tokens(Path("run", v, id),ext) for v in ("base","candidate")))
         out[ext] = {k:result[k] for k in ("identical","removed_n","added_n")}
+        out[ext].update(audit(id,ext))
     return out
 
 
