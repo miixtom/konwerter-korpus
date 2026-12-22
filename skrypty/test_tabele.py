@@ -40,6 +40,10 @@ class Tabele(unittest.TestCase):
         self.assertEqual(r["tab_liczby"], .5)
         self.assertEqual(r["tab_komorki_F1"], .5)
 
+    def test_podzial_tekstu(self):
+        t = tab('<tr><td>12<br/>34</td><td><p>1<b>2</b></p><p>34</p></td></tr>')
+        self.assertEqual([cell[-1] for cell in t["komorki"]], ["12 34", "12 34"])
+
     def test_liczby(self):
         self.assertEqual(oc.LICZBA_TAB.findall("-3,14 +4 8.00% 120"), ["-3,14", "+4", "8.00%", "120"])
         t = tab('<tr><td rowspan="2">1</td><td>2</td></tr><tr><td>3</td></tr>')
@@ -56,10 +60,14 @@ class Tabele(unittest.TestCase):
                 c.drawString(x, y, t)
             c.rect(10, 400, 200, 60)
             c.drawString(30, 430, "Ramka z tekstem")
+            for y in (300, 315, 330):
+                c.drawString(30, y, "Produkt")
+                c.drawString(140, y, "42")
             c.save()
             wzorzec.main(pdf, wz, tabele=True)
             w = json.loads(Path(wz).read_text())
             self.assertEqual(len(w["tabele"]), 1)
+            self.assertEqual(len(w["bez_siatki"]), 1)
             self.assertEqual(w["tabele"][0]["komorki"], tab(H+R)["komorki"])
             with zipfile.ZipFile(epub, "w") as z:
                 z.writestr("a.opf", '<package xmlns="http://www.idpf.org/2007/opf"><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>')

@@ -16,6 +16,9 @@ Miary (każda osobno dla książki; „—”, gdy brak wzorca):
   paginy_wyj  to samo bez wzorca: krótkie bloki powtarzane na brzegach stron (≥ 3 str. i ≥ 2%)
   listy_P/R/F1, podpisy_P/R/F1  pozycje list / podpisy wzorca wobec li / p.cap (początek tekstu, strona ±1)
   kolejnosc   % wspólnych 4-gramów słów w kolejności wzorca (najdłuższy podciąg rosnący)
+  tabele      dla wzorca --tabele: diagnostyka bez tekstu, tab_wykryte i tab_nadmiar
+              liczą tabele, tab_komorki_F1 porównuje niepuste komórki z pozycją i scaleniem,
+              tab_liczby to udział liczb zachowanych w tej samej komórce (None bez liczb)
   bow_P/R/F1  worek słów całej książki (bez pagin)"""
 import hashlib
 import sys, re, json, zipfile, posixpath, unicodedata, bisect
@@ -64,10 +67,16 @@ def tabela_epub(el, page):
                 h = len(rows)-r
             busy.update((i, j) for i in range(r+1, min(len(rows), r+h))
                         for j in range(c, c+min(w, 1000)))
-            text = "".join(" " if x.tag == XH+"br" else (x.text or "") if event == "start"
-                           else (x.tail or "") for event, x in etree.iterwalk(td, events=("start", "end"))
-                           if x is not td or event == "start")
-            cells.append([r, c, w, h, text.strip()])
+            parts = []
+            for event, x in etree.iterwalk(td, events=("start", "end")):
+                if event == "start":
+                    if x.tag in (XH+"br", XH+"p", XH+"div"):
+                        parts.append(" ")
+                    if isinstance(x.tag, str):
+                        parts.append(x.text or "")
+                elif x is not td:
+                    parts.append(x.tail or "")
+            cells.append([r, c, w, h, "".join(parts).strip()])
             c += w
     return dict(p=page, komorki=cells)
 

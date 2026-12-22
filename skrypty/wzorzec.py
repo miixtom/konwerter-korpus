@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Wzorzec struktury z cyfrowego PDF-a (etap A planu PLAN-struktura.md; ten sam generator posłuży etykietom w etapie B).
-  python3 wzorzec.py <plik.pdf> <wzorzec.json>
+  python3 wzorzec.py <plik.pdf> <wzorzec.json> [--tabele]
+  --tabele wymaga pdfplumber. Komórka to [wiersz, kolumna, colspan, rowspan, tekst],
+  pozycje od 0. Pole p oznacza stronę PDF od 1. Bez opcji nie zmieniamy dawnych wzorców.
 Z warstwy tekstu (pdfminer, wiersze w obrębie bloków — kolumny osobno) i zakładek:
   - zakładki: tytuł, poziom (1–3, głębsze → 3), strona PDF; „sprawdzona”, gdy tytuł jest na stronie (±1),
   - wiersze z rolą: pagina (powtarzalny wiersz na brzegu strony), numer (sam numer strony na brzegu),

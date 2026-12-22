@@ -9,11 +9,13 @@ export KDOCS=$PWD/bn/docs KRUN=$PWD/run TD=$A/tessdata DICT=$A/dict \
 export PREP=off BATCH=0 TIMING=1 LINEDUMP=1 KEEPWORK=1
 test -s ids
 while read -r id || [[ -n "$id" ]]; do
-  for v in t94; do
-    export HOUT=$v OCRC=$PWD/cache-$id
+  for v in t94 c95; do
+    export HOUT=$v OCRC=$PWD/cache-$id-$v
     export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
     mkdir -p "$OCRC"
-    python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null
+    runner=$H/korpus/run_k.py
+    if [[ $v == c95 ]]; then runner=$PTOOLS/run95.py; fi
+    python3 "$runner" "$v" "$id" </dev/null
     d=run/$v/$id
     test -s "$d/wynik.epub"
     python3 skrypty/k5/metryki_dev.py "$id" "$v"

@@ -39,6 +39,9 @@ for name in ids:
 
 scans = []
 chosen = sorted(candidates)[:4 if sh<6 else 3]
+expected = sorted((r['id'],int(r['strona_pdf'])) for r in csv.DictReader(
+    open('skrypty/tabele-dev.tsv'),delimiter='\t') if r['wariant']=='scan' and r['id'] in ids)
+assert expected == sorted((n,p) for _,_,n,p in chosen)
 for name in ids:
     pages = sorted(p for _, _, n, p in chosen if n == name)
     if not pages:
