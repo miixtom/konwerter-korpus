@@ -41,10 +41,23 @@ def pomiar(id, v):
         if tsv.exists():
             out["tsv"] = sha256(tsv.read_bytes()).hexdigest()
         r = ocena.main(str(d/"wynik.epub"), str(ref), str(tsv) if tsv.exists() else None)
+        import subprocess, zlib, base64, io
+        from PIL import Image
+        for hit in r["hits5"]:
+            pn=str(hit["page"])
+            print("HIT78",id,json.dumps(hit),flush=True)
+            try:
+                # Mapa gęstości tuszu w siatce 96 × 128, cztery poziomy, bez tekstu.
+                raw=subprocess.check_output(["pdftoppm","-f",pn,"-l",pn,"-singlefile","-gray","-scale-to","512",str(pdf)],stderr=subprocess.DEVNULL)
+                im=Image.open(io.BytesIO(raw)).resize((96,128),Image.Resampling.BOX)
+                ink=bytes(min(3,(255-x+6)//14) for x in im.tobytes())
+                print("MAP78",id,pn,base64.b64encode(zlib.compress(ink,9)).decode(),flush=True)
+            except Exception:
+                print("MAP-ERROR",id,pn)
         out.update({k: r.get(k) for k in (
             "stron","nag_F1","poziom","nav_link","druk_link","druk_link_v3","druk_wzorzec_v3",
             "paginy2","paginy","paginy_wyj","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
-            "bow_F1","typ5","diag5","typ6","typ4d_v3")})
+            "bow_F1","typ5","pw2","diag5","typ6","typ4d_v3")})
     elif id.startswith("paginy-"):
         from paginy_dev import ocen
         ref = Path("wzor.json")

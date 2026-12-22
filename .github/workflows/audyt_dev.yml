@@ -1,11 +1,11 @@
-name: O5 cyfrowe dev
+name: Klasyfikacja O5 dev
 on:
   push:
-    branches: [codex/zlecenie-26]
+    branches: [codex/zlecenie-78]
     paths: [o5-dev.txt]
 permissions:
   contents: read
-concurrency: o5-dev-26
+concurrency: o5-dev-78
 jobs:
   para:
     runs-on: ubuntu-latest
@@ -14,7 +14,7 @@ jobs:
       max-parallel: 8
       fail-fast: false
       matrix:
-        shard: [0,1,2,3,4,5,6,7]
+        shard: [0,1,2,3,5,6,7]
     env:
       SH: ${{ matrix.shard }}
     steps:

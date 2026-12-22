@@ -329,6 +329,16 @@ def main(epub, wzf, spis_tsv=None):
         pw2, left2 = 0, 0
         res["typ5"]=Counter()
         res["diag5"]=Counter()
+        res["hits5"]=[]
+        from hashlib import sha256
+        from collections import defaultdict as dd5
+        occurs=dd5(list)
+        skeletons=dd5(set)
+        for pn, lines in enumerate(W["strony_wiersze"], 1):
+            for l in lines:
+                occurs[norm(l["t"])].append((pn,l))
+                skeletons[re.sub(r"\d+", "#", norm(l["t"]))].add(pn)
+        titles={norm(l['t']) for l in W['zakladki']+W['spis']}
         for pi, pg in enumerate(W["strony_wiersze"], 1):
             refs = [norm(l["t"]) for l in pg if l["role"] in ("pagina", "numer")]
             refs = [r for r in refs if r and not CAPREF.match(r)]
@@ -344,10 +354,29 @@ def main(epub, wzf, spis_tsv=None):
                     edge = "brzeg" if j in (0,len(outs)-1) else "wnetrze"
                     pos = "caly" if outs[j] == r else "prefiks" if outs[j].startswith(r+" ") else "sufiks"
                     kind = B[by_page[pi][j]]["k"]
+                    l=next(l for l in pg if l["role"] in ("pagina","numer") and norm(l["t"])==r)
+                    w5,h5=W['strony_wym'][pi-1]
+                    same=[n for n,m in occurs[r] if abs(m['top']-l['top'])<=3 and abs(m['sz']-l['sz'])<=.4]
+                    res["hits5"].append(dict(page=pi,kind=kind,edge=edge,pos=pos,
+                        sha=sha256(r.encode()).hexdigest()[:16],num=bool(isnum),words=len(r.split()),
+                        skeleton=len(skeletons[re.sub(r"\d+","#",r)]),
+                        digits=bool(re.search(r"\d",r)),lastnum=r[-1].isdigit(),
+                        above=sum(m['bot'] < l['top'] for m in pg),below=sum(m['top']>l['bot'] for m in pg),
+                        samepage=sum(r in o for o in outs),
+                        margin2=sum(m["role"] in ("pagina","numer") for m in pg),
+                        title=r in titles,n=len(occurs[r]),aligned=len(set(same)),
+                        offset=int(r)-pi if r.isascii() and r.isdigit() and len(r)<5 else None,
+                        box=[round(1000*l[k]/(w5 if k.startswith('x') else h5)) for k in ('x0','top','x1','bot')],
+                        other=sum(norm(m['t'])==r for m in pg)-1,
+                        size=round(l['sz']/max(1,W['body']),2),bold=l['b'],
+                        start=bool(re.match(r"^\d+[.) ]",l['t'])),end=l['t'][-1:] in '.,:;!?',
+                        nearby=sum(m is not l and abs(l['top']-m['top'])<4 for m in pg),
+                        blockwords=len(outs[j].split()),dup=sum(o==r for o in outs)))
                     res["diag5"][f"{kind}-{edge}-{pos}"] += 1
                     res["typ5"]["numer" if isnum else "caly" if r in outs else "fragment"]+=1
                     hit = True; break
             left2 += hit
+        res["pw2"]=pw2
         res["paginy2"] = left2 / pw2 if pw2 else None
     edge = defaultdict(set)
     for p, ii in by_page.items():
