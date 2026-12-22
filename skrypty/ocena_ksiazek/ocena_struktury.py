@@ -11,10 +11,13 @@ Miary (każda osobno dla książki; „—”, gdy brak wzorca):
   paginy      % stron (z paginą/numerem we wzorcu), na których pagina albo numer strony został w treści
   paginy2     paginy, miarka v2 (17.12): bez podpisów „Tabela N” oznaczonych we wzorcu jako pagina; częściowe trafienie
               tylko dla paginy ≥ 2 słów i ≥ 12 znaków
+  paginy3     na wzorcu dev90: paginy2 bez sprawdzonych błędów i liczb w siatce
+  listy2      na wzorcu dev90: F1 v3 bez fałszywych pozycji z reguły wzorca
   paginy_wyj  to samo bez wzorca: krótkie bloki powtarzane na brzegach stron (≥ 3 str. i ≥ 2%)
   listy_P/R/F1, podpisy_P/R/F1  pozycje list / podpisy wzorca wobec li / p.cap (początek tekstu, strona ±1)
   kolejnosc   % wspólnych 4-gramów słów w kolejności wzorca (najdłuższy podciąg rosnący)
   bow_P/R/F1  worek słów całej książki (bez pagin)"""
+import hashlib
 import sys, re, json, zipfile, posixpath, unicodedata, bisect
 from collections import Counter, defaultdict
 from lxml import etree
@@ -126,9 +129,69 @@ def lis_len(seq):
 def words(s): return [w for w in re.findall(r"[^\W\d_]{2,}", unicodedata.normalize("NFKC", s).lower())]
 
 
+CAPREF = re.compile(r"^(tabela|tab|rys|rycina|ryc|wykres|schemat|fot|table|figure|fig)\s*\d")
+
+# #90. Sprawdzone w PDF w #79, bez cytatów. Identyfikator, strona od 1, SHA-256 norm(t).
+WYJATKI_PAGIN = {
+    ("B308_pl", 36, "85290ce1069017d8"),
+    ("B308_pl", 94, "85290ce1069017d8"),
+    ("B308_pl", 130, "85290ce1069017d8"),
+    ("B308_pl", 148, "85290ce1069017d8"),
+    ("B508_pl", 118, "4528456d17348d0d"),
+    ("B508_pl", 130, "4528456d17348d0d"),
+    ("B508_pl", 141, "4528456d17348d0d"),
+    ("B508_pl", 156, "4528456d17348d0d"),
+    ("B606_pl", 29, "62e795954a95cd1b"),
+}
+
+
+def powod_pomijania(w, pi, l):
+    if not l.get("sprawdzone5"):
+        return None
+    t = norm(l["t"])
+    if l.get("b") and l.get("sz", 0) >= 1.15*w["body"]:
+        return "nagłówek"
+    if re.match(r"^(źródł[oa]|source[s]?)\b", t):
+        return "źródło"
+    if (w["dev90"], pi, hashlib.sha256(t.encode()).hexdigest()[:16]) in WYJATKI_PAGIN:
+        return "wyjątek"
+    return None
+
+
+def trafienie3(w, pi, pg, bloki):
+    """Strona jak w paginy2. Nie pomijaj kolejnej paginy po wykluczeniu pierwszej."""
+    komorki = Counter(norm(l["t"]) for l in pg if l.get("siatka"))
+    for l in pg:
+        if l["role"] not in ("pagina", "numer"):
+            continue
+        r = norm(l["t"])
+        if not r or CAPREF.match(r) or powod_pomijania(w, pi, l):
+            continue
+        liczba = r.replace(" ", "").isdigit()
+        fragment = not liczba and not re.fullmatch("[ivxlcdm]+", r) and len(r) >= 12 and " " in r
+        w_tabeli = 0
+        for rodzaj, tekst in bloki:
+            if liczba and rodzaj == "tab" and tekst == r:
+                w_tabeli += 1
+            elif tekst == r or (fragment and (tekst.startswith(r+" ") or tekst.endswith(" "+r))):
+                return True
+        if w_tabeli > komorki[r]:
+            return True
+    return False
+
+
+def listy_v3(nr, no, f1):
+    if nr == 0:
+        return None, "nadmiar" if no else "brak"
+    return (f1, "pomiar") if no else (0.0, "pominięte")
+
+
 def main(epub, wzf, spis_tsv=None):
     B, NAV = epub_blocks(epub)
-    W = json.load(open(wzf)) if wzf != "-" else None
+    W = None
+    if wzf != "-":
+        with open(wzf, encoding="utf-8") as src:
+            W = json.load(src)
     npg = W["strony"] if W else max([b["p"] for b in B] + [1])
     res = {"epub": epub, "stron": npg, "bloki": len(B), "nav": len(NAV)}
     by_page = defaultdict(list)
@@ -302,8 +365,7 @@ def main(epub, wzf, spis_tsv=None):
         # miarka v2 (17.12): wzorzec oznacza czasem podpis tabeli jako paginę („Tabela 2” nad tabelą, B305/B606/B708),
         # a jednowyrazowa pagina („czynności”) trafiała w koniec dowolnego długiego akapitu (B502/B501/B708).
         # v2: bez wierszy-podpisów; dopasowanie częściowe tylko dla paginy ≥ 2 słów i ≥ 12 znaków.
-        CAPREF = re.compile(r"^(tabela|tab|rys|rycina|ryc|wykres|schemat|fot|table|figure|fig)\s*\d")
-        pw2, left2 = 0, 0
+        pw2, left2, left3 = 0, 0, 0
         for pi, pg in enumerate(W["strony_wiersze"], 1):
             refs = [norm(l["t"]) for l in pg if l["role"] in ("pagina", "numer")]
             refs = [r for r in refs if r and not CAPREF.match(r)]
@@ -316,6 +378,10 @@ def main(epub, wzf, spis_tsv=None):
                 part = not isnum and len(r) >= 12 and " " in r
                 if any(o == r or (part and (o.startswith(r + " ") or o.endswith(" " + r))) for o in outs): hit = True; break
             left2 += hit
+            if W.get("dev90"):
+                left3 += trafienie3(W, pi, pg, [(B[i]["k"], bt(i)) for i in by_page.get(pi, [])])
+        if W.get("dev90"):
+            res["paginy3"] = left3 / pw2 if pw2 else None
         res["paginy2"] = left2 / pw2 if pw2 else None
     edge = defaultdict(set)
     for p, ii in by_page.items():
@@ -328,9 +394,9 @@ def main(epub, wzf, spis_tsv=None):
     res["paginy_wyj_przyklady"] = sorted(rep, key=lambda k: -len(edge[k]))[:3]
 
     # ---- listy i podpisy
-    def items(role, kind):
+    def items(role, kind, nowa=False):
         if not W: return
-        ref = [(i + 1, LEAD.sub("", l["t"])) for i, pg in enumerate(W["strony_wiersze"]) for l in pg if l["role"] == role]
+        ref = [(i + 1, LEAD.sub("", l["t"])) for i, pg in enumerate(W["strony_wiersze"]) for l in pg if l["role"] == role and not (nowa and l.get("rola2") == "tekst")]
         ref = [(p, " ".join(norm(t).split()[:5])) for p, t in ref]
         ref = [(p, t) for p, t in ref if len(t) >= 4]
         start = lambda i: " ".join(norm(LEAD.sub("", B[i]["t"])).split()[:5])
@@ -349,6 +415,12 @@ def main(epub, wzf, spis_tsv=None):
         r = items(role, kind)
         if r:
             (P_, R_, F_), nr, no = r
+            if role == "lista":
+                res["listy_F1_v3"], res["listy_stan"] = listy_v3(nr, no, F_)
+                if W.get("dev90"):
+                    (p2, r2, f2), n2, _ = items(role, kind, nowa=True)
+                    res["listy2"], res["listy2_stan"] = listy_v3(n2, no, f2)
+                    res.update(listy2_P=p2, listy2_R=r2, listy2_wzorzec=n2)
             res.update({f"{nm}_P": P_, f"{nm}_R": R_, f"{nm}_F1": F_, f"{nm}_wzorzec": nr, f"{nm}_wyj": no})
 
     # ---- worek słów i kolejność czytania
