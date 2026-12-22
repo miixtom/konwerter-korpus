@@ -1,19 +1,19 @@
-name: O6 na trzech skanach dev
+name: O6 analiza wzorców dev
 on:
   push:
-    branches: [codex/zlecenie-82]
+    branches: [codex/zlecenie-86]
 permissions:
   contents: read
-concurrency: listy-82
+concurrency: listy-86
 jobs:
   para:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
-      max-parallel: 3
+      max-parallel: 8
       fail-fast: false
       matrix:
-        shard: [0,1,2]
+        shard: [0,1,2,3,4,5,6,7]
     env:
       SH: ${{ matrix.shard }}
     steps:
@@ -51,7 +51,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in delta.aes | tar xJ -C /home/claude
           base64 -d rc76.klucz | openssl pkeyutl -decrypt -inkey "$k/key" -pkeyopt rsa_padding_mode:oaep > "$k/p"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$k/p" -in rc76.aes | tar xJ -C /home/claude
-      - name: Tylko skany dev
+      - name: Tylko cyfrowe i skany dev
         run: |
           mkdir -p wynik wz
           export PYTHONPATH=.:skrypty:skrypty/ocena_ksiazek

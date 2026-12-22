@@ -12,12 +12,10 @@ pairs=list(map(json.loads,open('dane/k5/pary.jsonl')))
 rows=list(csv.DictReader(open('dane/k5/bn.tsv'),delimiter='\t'))
 
 mode=sys.argv[1]
-assert mode=='dev' and sh in (0,1,2)
+assert mode=='dev' and 0 <= sh < 8
 if sh<8:
     ids=[k['id'] for k in rows if int(k['id'][1])==sh and
          (k['id'] in d3 if mode=='d3' else k['split']==mode)]
-    ids=ids[:1]
-    assert ids==[['B004_pl'],['B104_pl'],['B208_pl']][sh]
     if ids:
         subprocess.run(['python3','skrypty/ocena_ksiazek/ksiazki_bn.py'],check=True,
                        env=dict(os.environ,OUT='bn',SHARD=str(sh),NSHARD='8',N='10',MAXSTR='200',CZAS='60'))
@@ -43,5 +41,5 @@ for name in ids:
         for suffix in (['.json','.tsv'] if sh>=8 else ['.json']):
             shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
         scans.append(scan)
-ids=scans
+ids=scans+ids
 Path('ids').write_text('\n'.join(ids))

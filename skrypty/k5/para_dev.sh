@@ -18,6 +18,7 @@ while read -r id || [[ -n "$id" ]]; do
     python3 skrypty/k5/czas.py "$v.time" python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null
     d=run/$v/$id
     test -s "$d/wynik.docx" && test -s "$d/wynik.epub" || exit 1
-    python3 skrypty/k5/listy82.py "$id"
+    python3 skrypty/k5/listy86.py "$id"
+    rm -rf -- "$d/work" "$OCRC"
   done
 done <ids
