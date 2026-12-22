@@ -1,0 +1,58 @@
+name: Czas konwersji na emulatorze (publiczne próbki dev)
+on:
+  push:
+    branches: [claude/vibrant-dijkstra-pznwe0]
+    paths: ['wydajnosc/**', '.github/workflows/wydajnosc.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wydajnosc-emulator
+  cancel-in-progress: true
+jobs:
+  pary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Kod (zaszyfrowany), próbki i biblioteki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          set -euo pipefail
+          umask 077
+          K="$RUNNER_TEMP/k"; R="$RUNNER_TEMP/p"; mkdir -p "$K" "$R/dane/lib" "$R/a" "$R/s"
+          trap 'rm -rf "$K"' EXIT
+          gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$K/key"
+          otworz() { base64 -d "wydajnosc/$1.klucz" | openssl pkeyutl -decrypt -inkey "$K/key" -pkeyopt rsa_padding_mode:oaep > "$K/p"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$K/p" -in "wydajnosc/$1.aes" | tar xJ -C "$2"; }
+          otworz pomiar "$R/dane"; otworz dev "$R/s"
+          Z=$(find "$R/s" -type d -path '*apk/assets' | head -1); test -n "$Z"; ls "$Z"
+          for a in cz/adaptech/tesseract4android/tesseract4android/4.9.0/tesseract4android-4.9.0 com/microsoft/onnxruntime/onnxruntime-android/1.17.3/onnxruntime-android-1.17.3 com/tom-roush/pdfbox-android/2.0.27.0/pdfbox-android-2.0.27.0; do
+            curl -fsSL --retry 3 "https://repo1.maven.org/maven2/$a.aar" -o "$R/x.aar" || curl -fsSL --retry 3 "https://jitpack.io/$a.aar" -o "$R/x.aar"
+            unzip -qo "$R/x.aar" 'jni/x86_64/*' -d "$R/a" 2>/dev/null || true; unzip -qo "$R/x.aar" 'assets/*' -d "$R/a" 2>/dev/null || true
+          done
+          cp "$R"/a/jni/x86_64/*.so "$R/dane/lib/"; mkdir -p "$R/z/assets" "$R/dane/tessdata"
+          cp -r "$Z/dict" "$Z/layout" "$Z/tables" "$R/z/assets/"; if [ -d "$R/a/assets" ]; then cp -r "$R/a/assets/." "$R/z/assets/"; fi
+          cp "$Z/tessdata/pol.traineddata" "$R/dane/tessdata/"; (cd "$R/z" && zip -qr0 "$R/dane/zasoby.zip" assets)
+          rm -rf "$R/s" "$R/z" "$R/a"; du -sh "$R/dane"; ls "$R/dane/lib"
+      - name: KVM
+        run: |
+          sudo chmod 666 /dev/kvm; test -w /dev/kvm
+      - name: Pary na emulatorze
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-boot-timeout: 480
+          script: bash wydajnosc/emulator.sh "$RUNNER_TEMP/p" "$RUNNER_TEMP/wynik"
+      - name: Podsumowanie
+        if: always()
+        run: |
+          grep "^\(stary\|nowy\|IDENT\)" "$RUNNER_TEMP/wynik/czasy.txt" >> "$GITHUB_STEP_SUMMARY" || true
