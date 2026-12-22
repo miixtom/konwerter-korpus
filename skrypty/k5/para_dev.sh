@@ -12,7 +12,7 @@ while read -r id || [[ -n "$id" ]]; do
   order="base candidate"
   if ((SH%2)); then order="candidate base"; fi
   for v in $order; do
-    export HOUT=$v OCRC=$PWD/cache-$v-$id
+    export HOUT=o5-$v OCRC=$PWD/cache-$v-$id
     if [[ ${SPIS_DEV:-0} == 1 ]]; then export HOUT=spis-$v; fi
     export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
     mkdir -p "$OCRC"

@@ -43,8 +43,8 @@ def pomiar(id, v):
         r = ocena.main(str(d/"wynik.epub"), str(ref), str(tsv) if tsv.exists() else None)
         out.update({k: r.get(k) for k in (
             "stron","nag_F1","poziom","nav_link","druk_link","druk_link_v3","druk_wzorzec_v3",
-            "paginy2","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
-            "bow_F1","typ5","typ6","typ4d_v3")})
+            "paginy2","paginy","paginy_wyj","listy_F1","listy_F1_v3","listy_stan","listy_wzorzec","listy_wyj",
+            "bow_F1","typ5","diag5","typ6","typ4d_v3")})
     elif id.startswith("paginy-"):
         from paginy_dev import ocen
         ref = Path("wzor.json")

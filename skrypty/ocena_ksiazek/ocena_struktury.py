@@ -328,6 +328,7 @@ def main(epub, wzf, spis_tsv=None):
         CAPREF = re.compile(r"^(tabela|tab|rys|rycina|ryc|wykres|schemat|fot|table|figure|fig)\s*\d")
         pw2, left2 = 0, 0
         res["typ5"]=Counter()
+        res["diag5"]=Counter()
         for pi, pg in enumerate(W["strony_wiersze"], 1):
             refs = [norm(l["t"]) for l in pg if l["role"] in ("pagina", "numer")]
             refs = [r for r in refs if r and not CAPREF.match(r)]
@@ -339,6 +340,11 @@ def main(epub, wzf, spis_tsv=None):
                 isnum = r.replace(" ", "").isdigit() or re.fullmatch(r"[ivxlcdm]+", r)
                 part = not isnum and len(r) >= 12 and " " in r
                 if any(o == r or (part and (o.startswith(r + " ") or o.endswith(" " + r))) for o in outs):
+                    j = next(j for j,o in enumerate(outs) if o == r or (part and (o.startswith(r+" ") or o.endswith(" "+r))))
+                    edge = "brzeg" if j in (0,len(outs)-1) else "wnetrze"
+                    pos = "caly" if outs[j] == r else "prefiks" if outs[j].startswith(r+" ") else "sufiks"
+                    kind = B[by_page[pi][j]]["k"]
+                    res["diag5"][f"{kind}-{edge}-{pos}"] += 1
                     res["typ5"]["numer" if isnum else "caly" if r in outs else "fragment"]+=1
                     hit = True; break
             left2 += hit
