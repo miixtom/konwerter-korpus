@@ -9,8 +9,8 @@ export KDOCS=$PWD/bn/docs KRUN=$PWD/run TD=$A/tessdata DICT=$A/dict \
 export PREP=off BATCH=0 TIMING=1 LINEDUMP=1 KEEPWORK=1
 test -s ids
 while read -r id || [[ -n "$id" ]]; do
-  for v in base v84 candidate; do
-    export HOUT=o5-$v OCRC=$PWD/cache-$id
+  for v in t94; do
+    export HOUT=$v OCRC=$PWD/cache-$id
     export LAYCACHE=$OCRC/lay TABCACHE=$OCRC/tab
     mkdir -p "$OCRC"
     python3 "$H/korpus/run_k.py" "$v" "$id" </dev/null

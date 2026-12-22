@@ -45,7 +45,77 @@ def sim(a, b):
     return r
 
 
-def epub_blocks(path):
+def tabela_epub(el, page):
+    cells, busy = [], set()
+    rows = el.xpath('./*[local-name()="tr"] | ./*[local-name()="thead" or '
+                    'local-name()="tbody" or local-name()="tfoot"]/*[local-name()="tr"]')
+    for r, row in enumerate(rows):
+        c = 0
+        for td in row.xpath('./*[local-name()="td" or local-name()="th"]'):
+            while (r, c) in busy:
+                c += 1
+            def span(key):
+                try:
+                    return max(1, int(td.get(key, "1")))
+                except ValueError:
+                    return 1
+            w, h = span("colspan"), span("rowspan")
+            if td.get("rowspan") == "0":
+                h = len(rows)-r
+            busy.update((i, j) for i in range(r+1, min(len(rows), r+h))
+                        for j in range(c, c+min(w, 1000)))
+            text = "".join(" " if x.tag == XH+"br" else (x.text or "") if event == "start"
+                           else (x.tail or "") for event, x in etree.iterwalk(td, events=("start", "end"))
+                           if x is not td or event == "start")
+            cells.append([r, c, w, h, text.strip()])
+            c += w
+    return dict(p=page, komorki=cells)
+
+
+LICZBA_TAB = re.compile(r"[+−-]?\d+(?:[.,]\d+)*%?")
+
+
+def miara_tabel(ref, out, bez):
+    """Najlepsze pary 1:1 na stronie. Wszystkie mianowniki obejmują też braki."""
+    def cells(t):
+        return {(r, c): (" ".join(unicodedata.normalize("NFC", s).split()), w, h)
+                for r, c, w, h, s in t["komorki"] if s.strip()}
+
+    def signature(grid):
+        return " ".join(sorted(s.casefold() for s, _, _ in grid.values()))
+
+    a, b = [cells(t) for t in ref], [cells(t) for t in out]
+    sa, sb = list(map(signature, a)), list(map(signature, b))
+    pairs, used = {}, set()
+    edges = [(fuzz.ratio(sa[i], sb[j]), i, j) for i, t in enumerate(ref)
+             for j, u in enumerate(out) if t["p"] == u["p"] and sa[i] and sb[j]]
+    for score, i, j in sorted(edges, key=lambda e: -e[0]):
+        if score >= 50 and i not in pairs and j not in used:
+            pairs[i] = j
+            used.add(j)
+
+    details = []
+    for i, grid in enumerate(a):
+        got = b[pairs[i]] if i in pairs else {}
+        hit = nums = correct = 0
+        for pos, val in grid.items():
+            other = got.get(pos)
+            hit += val == other
+            expected = Counter(LICZBA_TAB.findall(val[0]))
+            actual = Counter(LICZBA_TAB.findall(other[0])) if other else Counter()
+            nums += sum(expected.values())
+            correct += sum((expected & actual).values())
+        details.append(dict(p=ref[i]["p"], nr=i+1, wykryta=i in pairs, zgodne=hit,
+                            wz=len(grid), wyj=len(got), liczby=nums, poprawne=correct))
+    n = sum(map(len, a)) + sum(map(len, b))
+    total = sum(t["liczby"] for t in details)
+    return dict(tab_wzorzec=len(a), tab_wykryte=len(pairs), tab_nadmiar=len(b)-len(used),
+                tab_komorki_F1=2*sum(t["zgodne"] for t in details)/n if n else None,
+                tab_liczby=sum(t["poprawne"] for t in details)/total if total else None,
+                tab_bez_siatki=len(bez), tabele=details)
+
+
+def epub_blocks(path, tables=None):
     z = zipfile.ZipFile(path)
     opf = [n for n in z.namelist() if n.endswith(".opf")][0]; base = posixpath.dirname(opf)
     o = etree.fromstring(z.read(opf)); ns = {"o": "http://www.idpf.org/2007/opf"}
@@ -62,6 +132,8 @@ def epub_blocks(path):
         for el in root.iter():
             if not isinstance(el.tag, str): continue
             tag = el.tag.replace(XH, "")
+            if tables is not None and tag == "table":
+                tables.append(tabela_epub(el, page))
             eid = el.get("id")
             if el.get(EP) == "pagebreak" and eid and eid.startswith("pg"):
                 try: page = int(eid[2:]) + 1
@@ -187,11 +259,12 @@ def listy_v3(nr, no, f1):
 
 
 def main(epub, wzf, spis_tsv=None):
-    B, NAV = epub_blocks(epub)
     W = None
     if wzf != "-":
         with open(wzf, encoding="utf-8") as src:
             W = json.load(src)
+    tables = []
+    B, NAV = epub_blocks(epub, tables if W and "tabele" in W else None)
     npg = W["strony"] if W else max([b["p"] for b in B] + [1])
     res = {"epub": epub, "stron": npg, "bloki": len(B), "nav": len(NAV)}
     by_page = defaultdict(list)
@@ -445,6 +518,8 @@ def main(epub, wzf, spis_tsv=None):
         seq = [pos_o[x] for x in gr if cgr[x] == 1 and x in pos_o]
         res["kolejnosc"] = lis_len(seq) / len(seq) if seq else None
     res["slowa_wyj"] = len(out_w)
+    if W and "tabele" in W:
+        res.update(miara_tabel(W["tabele"], tables, W.get("bez_siatki", [])))
     return res
 
 

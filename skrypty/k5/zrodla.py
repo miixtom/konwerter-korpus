@@ -22,26 +22,38 @@ if sh<8:
         for name in ids:
             oai=json.loads((root/name/'meta.json').read_text())['oai']
             assert oai==next(x['oai'] for x in rows if x['id']==name)
-scans=[]
+from skany_tabel import skany
+
+candidates = []
 for name in ids:
-    d=root/name
-    w=Path('wz')/(name+'.json')
-    import ref90
-    ref90.main(str(d/(name+'.pdf')),str(w)+'.old')
-    wzorzec.main(str(d/(name+'.pdf')),str(w),dev_id=name)
-    a=json.loads(w.read_text())
-    if (mode=='dev' and sh<3 and name==ids[0]) or (mode=='test' and sh>=8):
-        scan='scan-'+name
-        dst=root/scan
+    pdf = root/name/(name+'.pdf')
+    w = Path('wz')/(name+'.json')
+    wzorzec.main(str(pdf), str(w), dev_id=name, tabele=True)
+    data = json.loads(w.read_text())
+    pages = {}
+    for tab in data['tabele']:
+        p = tab['p']
+        pages[p] = pages.get(p, 0) + sum(any(c.isdigit() for c in t) for *_, t in tab['komorki'])
+    for rank, p in enumerate(sorted(pages, key=lambda p: -pages[p])):
+        candidates.append((rank, -pages[p], name, p))
+
+scans = []
+chosen = sorted(candidates)[:4 if sh<6 else 3]
+for name in ids:
+    pages = sorted(p for _, _, n, p in chosen if n == name)
+    if not pages:
+        continue
+    data = json.loads((Path('wz')/(name+'.json')).read_text())
+    for key in ('strony_wiersze','strony_wym','strony_grafika'):
+        data[key] = [data[key][p-1] for p in pages]
+    data.update(strony=len(pages), spis=[], zakladki=[], mapa=pages)
+    for key in ('tabele','bez_siatki'):
+        data[key] = [dict(t,p=pages.index(t['p'])+1) for t in data[key] if t['p'] in pages]
+    for prefix in ('scan-', 'pale-'):
+        scan = prefix+name
+        dst = root/scan
         dst.mkdir()
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(['pdftoppm','-gray','-jpeg','-r','180',str(d/(name+'.pdf')),tmp+'/p'],check=True)
-            pages=sorted(Path(tmp).glob('p*.jpg'))
-            assert len(pages)==a['strony']
-            with (dst/(scan+'.pdf')).open('wb') as f:
-                img2pdf.convert(*map(str,pages),outputstream=f)
-        for suffix in (['.json','.tsv'] if sh>=8 else ['.json']):
-            shutil.copyfile('wz/'+name+suffix,'wz/'+scan+suffix)
+        skany(str(root/name/(name+'.pdf')),name,pages,str(dst/(scan+'.pdf')),prefix=='pale-')
+        (Path('wz')/(scan+'.json')).write_text(json.dumps(data))
         scans.append(scan)
-ids=scans+ids
-Path('ids').write_text('\n'.join(ids))
+Path('ids').write_text('\n'.join(ids+scans))
