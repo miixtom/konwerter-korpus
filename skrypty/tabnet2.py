@@ -2,7 +2,7 @@
 """Trening i ocena modelu struktury tabeli na danych tabdane.py. Wejście i wyjście ONNX jak w tabstrukt.py
 (obraz B,1,H,W: papier = 1 → logity separatorów wierszy H/4 i kolumn W/4), więc aplikacja nie zmienia kodu poza MAXS.
 
-  tabnet2.py trening <dane> <wyjście> <minuty>    zmienne: SIEC=stara|nowa  KANALY  BLOKI  MAXS  START  LR  ZRODLA="bn,ptn,…"
+  tabnet2.py trening <dane> <wyjście> <minuty>    zmienne: SIEC=stara|kontekst|nowa  KANALY  BLOKI  MAXS  START  LR  ZRODLA="bn,ptn,…"
   tabnet2.py ocena   <dane> <model.onnx> [maxs]   miary na części test
 
 Miary: F1 granic wierszy i kolumn oraz odsetek tabel, w których wszystkie wiersze / kolumny / oba są bezbłędne.
@@ -101,6 +101,31 @@ def sesja(model):
 def siec():
     import torch, torch.nn as nn
     if os.environ.get("SIEC", "nowa") == "stara": return ts.siec()
+    if os.environ.get("SIEC") == "kontekst":
+        # obecna sieć + dopływ średniej i maksimum całego wiersza i kolumny po trzech warstwach; dopływ startuje od zera,
+        # więc z wagami START sieć na początku działa dokładnie jak obecna
+        baza = ts.siec(); K = baza.b[-1][0].out_channels
+
+        class Dop(nn.Module):
+            def __init__(s):
+                super().__init__(); s.w = nn.Conv2d(2 * K, K, (5, 1), padding=(2, 0)); s.k = nn.Conv2d(2 * K, K, (1, 5), padding=(0, 2))
+                s.o = nn.Conv2d(2 * K, K, 1); nn.init.zeros_(s.o.weight); nn.init.zeros_(s.o.bias)
+            def forward(s, x):
+                w = torch.relu(s.w(torch.cat([x.mean(3, keepdim=True), x.amax(3, keepdim=True)], 1))); k = torch.relu(s.k(torch.cat([x.mean(2, keepdim=True), x.amax(2, keepdim=True)], 1)))
+                return x + s.o(torch.cat([w.expand(-1, -1, -1, x.shape[3]), k.expand(-1, -1, x.shape[2], -1)], 1))
+
+        class Kont(nn.Module):
+            def __init__(s):
+                super().__init__(); s.b, s.rh, s.cv, s.gr, s.gc = baza.b, baza.rh, baza.cv, baza.gr, baza.gc
+                s.dop = nn.ModuleDict({str(i): Dop() for i in (3, 4, 5, 6)})
+            def forward(s, x):
+                f = 1.0 - x
+                for i, m in enumerate(s.b):
+                    f = m(f)
+                    if str(i) in s.dop: f = s.dop[str(i)](f)
+                r = s.rh(f); c = s.cv(f)
+                return s.gr(torch.cat([r.mean(3), r.amax(3)], 1)), s.gc(torch.cat([c.mean(2), c.amax(2)], 1))
+        return Kont()
     K = int(os.environ.get("KANALY", "64")); N = int(os.environ.get("BLOKI", "8"))
 
     class Blok(nn.Module):
@@ -148,7 +173,7 @@ def trening(src, out, minuty):
     va, te = prob("val", 120), prob("test", 600)
     print("trening", {k: len(v) for k, v in tr.items()}, "val", len(va), "test", len(te), "| MAXS", MAXS, flush=True)
     net = siec(); st = os.environ.get("START")
-    if st and os.path.exists(st): net.load_state_dict(torch.load(st, map_location="cpu")); print("start z", st)
+    if st and os.path.exists(st): print("start z", st, "| nowe warstwy:", len(net.load_state_dict(torch.load(st, map_location="cpu"), strict=False).missing_keys))
     print("parametrów", sum(p.numel() for p in net.parameters())); ts.eksport(net, f"{out}/proba.onnx"); os.remove(f"{out}/proba.onnx")
     net = net.to(memory_format=torch.channels_last); ema = copy.deepcopy(net).eval()
     lr = float(os.environ.get("LR", "2e-3")); opt = torch.optim.AdamW(net.parameters(), lr, weight_decay=2e-4)

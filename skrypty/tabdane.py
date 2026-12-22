@@ -73,15 +73,19 @@ def _otw(m, L):
     return (d[:, L:L + W] - d[:, :W]) > 0
 
 
-def cele2(js, g):
+def cele2(js, g, linie=None):
     """Jak ts.cele, ale linie tabeli (także częściowe) znikają z otoczką 2 px, więc pas to cała przerwa między treścią
     obu stron — tak samo przy granicy z linią i bez niej."""
     H, W = g.shape; med = float(np.median(g)); dark = float(np.percentile(g, .5))
     ink = g < min(med - .08, (med + dark) / 2)
     zn = np.median([b - a for a, b in js["rows"]]) if js["rows"] else 40
-    li = _otw(ink, int(max(30, min(1.5 * zn, .2 * W)))) | _otw(ink.T, int(max(30, min(1.2 * zn, .5 * H)))).T
-    for _ in range(2):
-        q = li.copy(); q[1:] |= li[:-1]; q[:-1] |= li[1:]; q[:, 1:] |= li[:, :-1]; q[:, :-1] |= li[:, 1:]; li = q
+    def grub(li):
+        for _ in range(2):
+            q = li.copy(); q[1:] |= li[:-1]; q[:-1] |= li[1:]; q[:, 1:] |= li[:, :-1]; q[:, :-1] |= li[:, 1:]; li = q
+        return li
+    po, pi = grub(_otw(ink, int(max(30, min(1.5 * zn, .2 * W))))), grub(_otw(ink.T, int(max(30, min(1.2 * zn, .5 * H)))).T)
+    if linie is not None: linie += [po, pi]
+    li = po | pi
     ink &= ~li
     def os_(el, n, prof, zakr, cel):
         t = np.zeros(n, np.float32); ce = [(a + b) / 2 for a, b in el]
@@ -100,16 +104,23 @@ def cele2(js, g):
 SPIS = re.compile(r"\s*(rys(unek|\.)|tab(ela|\.)|wykres|schemat|fot|fig(ure|\.)|table|rozdział|chapter)\s*\d", re.I)
 
 
-def zapisz(wyj, nazwa, im, js, zr, cz, po=None):
-    """cele z czystego obrazu [im]; zapis obrazu [po] (po zniszczeniu) albo [im]."""
+def zapisz(wyj, nazwa, im, js, zr, cz, po=None, bez=""):
+    """cele z czystego obrazu [im]; zapis obrazu [po] albo [im]; [po] może być funkcją obrazu (zniszczenie).
+    [bez]: „h” / „v” — wymaż linie poziome / pionowe (prawdziwa treść, trudniejszy układ)."""
     g = np.asarray(im, np.float32) / 255
-    rt, ct = cele2(js, g); r, c = ts._runs(rt), ts._runs(ct); H, W = g.shape
+    linie = []; rt, ct = cele2(js, g, linie); r, c = ts._runs(rt), ts._runs(ct); H, W = g.shape
     if len(js["rows"]) < 2 or len(js["cols"]) < 2 or not r or not c: return False
     # wzorzec wątpliwy, gdy brakuje pasa dla którejś granicy (granice zlane albo przesunięte)
     if len(r) < 0.9 * (len(js["rows"]) - 1) or len(c) < len(js["cols"]) - 1: return False
     med = np.median(g); ink = g < med - .15
     lin = int((ink.mean(1) > .6).sum() > 0) + 2 * int((ink.mean(0) > .6).sum() > 0)
-    o = po or im; s = min(1, BOK / max(o.size))
+    if bez:
+        a = np.asarray(im).copy(); pap = int(np.percentile(a, 90)); po_, pi_ = linie
+        g8 = max(9, int(.25 * np.median([y - x for x, y in js["rows"]]))); po_ = po_ & ~_otw(po_.T, g8).T; pi_ = pi_ & ~_otw(pi_, g8)   # tło nagłówka to nie kreska
+        m = (po_ & ~(pi_ if "v" not in bez else np.zeros_like(pi_))) if "h" in bez else np.zeros_like(po_)
+        if "v" in bez: m |= pi_ & ~(po_ if "h" not in bez else np.zeros_like(po_))
+        a[m] = pap; im = Image.fromarray(a); lin = lin & (0 if "h" in bez else 1) | lin & (0 if "v" in bez else 2)
+    o = po(im) if callable(po) else po or im; s = min(1, BOK / max(o.size))
     if s < 1: o = o.resize((max(16, int(o.width * s)), max(16, int(o.height * s))), Image.BILINEAR)
     o.save(f"{wyj}/{zr}_{nazwa}.jpg", quality=88)
     json.dump(dict(H=H, W=W, r=[[round(a / H, 5), round((b + 1) / H, 5)] for a, b in r], c=[[round(a / W, 5), round((b + 1) / W, 5)] for a, b in c],
@@ -193,14 +204,16 @@ def hf(wyj, zb, zestaw, n):
             p.kill()
     else:   # jedno archiwum: images/ i train|val|test/ w dowolnej kolejności
         def pary():
-            p, tf = _strumien(HF + "FinTabNet.c/resolve/main/FinTabNet.c-Structure.tar.gz"); im, an = {}, {}
+            p, tf = _strumien(HF + "FinTabNet.c/resolve/main/FinTabNet.c-Structure.tar.gz"); im, an = {}, {}; ile = {"tr": n, "val": max(20, n // 20), "test": max(20, n // 15)}
             for m in tf:
                 if not m.isfile(): continue
                 k, e = os.path.splitext(os.path.basename(m.name))
                 if int(hashlib.md5(k.encode()).hexdigest(), 16) % 3: continue
                 if e in (".jpg", ".png"): im[k] = tf.extractfile(m).read()
                 elif e == ".xml": an[k] = (tf.extractfile(m).read(), "test" if "/test/" in m.name else "val" if "/val/" in m.name else "tr")
-                if k in im and k in an: x, c = an.pop(k); yield k, im.pop(k), x, wyj, zb, c
+                if k in im and k in an:
+                    x, c = an.pop(k); b = im.pop(k); ile[c] -= 1
+                    if ile[c] >= 0: yield k, b, x, wyj, zb, c
             p.kill()
     k = {}; ok = 0
     with Pool(os.cpu_count()) as pool:
@@ -247,7 +260,10 @@ def bn(wyj, minuty):
             for ti, t in enumerate(tabs):
                 try:
                     if t.row_count < 2 or t.col_count < 2: continue
-                    dane = [x for w in t.extract() for x in w if x is not None]; pelne = [x for x in dane if str(x).strip()]
+                    tr_ = t.extract()
+                    # kilka wierszy liczb w jednym polu (brak linii między nimi): wzorzec z linii pomija prawdziwe wiersze
+                    if any(sum(len(q := str(x).strip().split("\n")) >= 3 and sum(bool(re.search(r"\d", y)) and len(y) < 14 for y in q) >= 3 for x in w if x) >= 2 for w in tr_): odp += 1; continue
+                    dane = [x for w in tr_ for x in w if x is not None]; pelne = [x for x in dane if str(x).strip()]
                     if len(pelne) < .3 * t.row_count * t.col_count or testowa(pelne): odp += 1; continue
                     if sum(bool(re.search(r"(\.\s?){4,}|…{2,}|_{6,}", str(x))) for x in pelne) > .3 * len(pelne): continue
                     if t.col_count <= 3 and sum(bool(SPIS.match(str(x))) for x in pelne) > .3 * t.row_count: continue   # spis rysunków
@@ -272,7 +288,8 @@ def bn(wyj, minuty):
                     cols = [[X(float(np.median([a for a, _ in kx[i]]))), X(float(np.median([b for _, b in kx[i]])))] for i in range(t.col_count)]
                     if any(cols[i][0] >= cols[i + 1][0] for i in range(len(cols) - 1)): continue
                     n = f"{sh}-{c['id'].split(':')[-1]}-{pn}-{ti}"
-                    if zapisz(wyj, n, im, dict(rows=rows, cols=cols, cells=cells), "bn", czesc(c["id"]), skan(r, im)): tab += 1; ile += 1
+                    if zapisz(wyj, n, im, dict(rows=rows, cols=cols, cells=cells), "bn", czesc(c["id"]), lambda q: skan(r, q),
+                              r.choices(["", "h", "hv", "v"], [50, 28, 15, 7])[0] if czesc(c["id"]) == "tr" else ""): tab += 1; ile += 1
                 except Exception: odp += 1
         d.close()
         if dok % 25 == 0: print(f"publikacji {dok}, tabel {tab}, odrzuconych {odp}", flush=True)

@@ -7,11 +7,11 @@ on:
       minuty: { description: "minuty treningu na wariant (≤ 325)", default: "320" }
       skala: { description: "proba = mały zestaw do sprawdzenia łańcucha, pelny", default: "pelny" }
       dane_z: { description: "numer przebiegu, z którego wziąć dane (puste = zbierz)", default: "" }
-      warianty: { description: "lista wariantów JSON", default: '["nowa640","nowa896","stara","kontrola"]' }
+      warianty: { description: "lista wariantów JSON", default: '["stara","kontekst640","kontekst896","kontrola"]' }
 permissions:
   contents: read
   actions: read
-concurrency: { group: "tor-claude-tabele", cancel-in-progress: false }
+concurrency: { group: "tor-claude-tabele-${{ inputs.skala }}", cancel-in-progress: false }
 env:
   PELNY: ${{ inputs.skala == 'pelny' && '1' || '' }}
 jobs:
@@ -79,6 +79,8 @@ jobs:
           case "${{ matrix.w }}" in
             nowa640) export SIEC=nowa KANALY=64 BLOKI=8 MAXS=640 ;;
             nowa896) export SIEC=nowa KANALY=48 BLOKI=8 MAXS=896 ;;
+            kontekst640) export SIEC=kontekst MAXS=640 START=s/out/najlepszy.pt LR=1.5e-3 ;;
+            kontekst896) export SIEC=kontekst MAXS=896 START=s/out/najlepszy.pt LR=1.5e-3 ;;
             stara) export SIEC=stara MAXS=640 START=s/out/najlepszy.pt LR=1e-3 ;;
             kontrola) export SIEC=stara MAXS=640 START=s/out/najlepszy.pt LR=1e-3 ZRODLA=stare,synt ;;
             *) echo "nieznany wariant"; exit 1 ;;
