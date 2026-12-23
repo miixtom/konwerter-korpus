@@ -57,5 +57,5 @@ jobs:
           P
           for l in pol eng; do A=""; for f in img/${l}_*.png; do A="$A 3:/r/$f"; done; for f in img/pas_*.png; do A="$A 6:/r/$f 7:/r/$f 11:/r/$f"; done
             for v in stare nowe; do echo "$v $l $(docker run --rm --privileged -v "$PWD:/r" --entrypoint /system/bin/sh termux/termux-docker:aarch64 /r/uruchom.sh $v $l $A | tail -1)"; tail -2 wy/$v.$l.err; done
-            test "$(grep -c '^## ' wy/stare.$l.txt)" -gt 100; cmp wy/stare.$l.txt wy/nowe.$l.txt && echo "IDENTYCZNE $l: $(grep -c '^## ' wy/nowe.$l.txt) odczytów, $(grep -c '^@1' wy/nowe.$l.txt) słów"; done | tee -a "$GITHUB_STEP_SUMMARY"
+            test "$(grep -c '^## ' wy/stare.$l.txt)" -gt 100; cmp wy/stare.$l.txt wy/nowe.$l.txt && test "$(grep -c "^@3" wy/nowe.$l.txt)" -gt 1000 && echo "IDENTYCZNE $l: $(grep -c '^## ' wy/nowe.$l.txt) odczytów, $(grep -c '^@3' wy/nowe.$l.txt) słów"; done | tee -a "$GITHUB_STEP_SUMMARY"
           test "$(grep -c IDENTYCZNE "$GITHUB_STEP_SUMMARY")" = 2
