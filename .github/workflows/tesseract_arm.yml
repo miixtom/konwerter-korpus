@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {n: o2, t: RelWithDebInfo, o: '', vars: 'base;A;Aq;B'}
-          - {n: o3lto, t: Release, o: '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON', vars: 'A'}
+          - {n: o3, t: Release, o: '', vars: 'A'}
+          - {n: o3lto, t: Release, o: '-DCMAKE_CXX_FLAGS=-flto=thin -DCMAKE_C_FLAGS=-flto=thin', vars: 'A'}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -33,6 +35,7 @@ jobs:
         with: {name: 'bin-${{ matrix.n }}', path: wy, retention-days: 3}
   pomiar:
     needs: budowa
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
