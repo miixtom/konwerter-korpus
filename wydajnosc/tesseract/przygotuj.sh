@@ -14,5 +14,10 @@ for v in A Aq; do cp -r src/base/. src/$v/; for d in arch lstm; do rm -rf src/$v
   for f in ccstruct/{imagedata,image}.{cpp,h} ccutil/{serialis,unicharcompress}.{cpp,h} ccutil/helpers.h; do cp src/B/src/$f src/$v/src/$f; done
   $G show bee69e35 -- src/lstm | (cd src/$v && patch -s -R -p1); done
 $G show 4076ec73 -- src/lstm | (cd src/A && patch -s -R -p1)
-for v in base A Aq B; do sed -e "s/@GENERIC_M[A-Z]*_VERSION@/5/;s/@PACKAGE_VERSION@/x/" src/$v/include/tesseract/version.h.in > src/$v/include/tesseract/version.h
+# A bez instrukcji nowszych procesorów (starsze telefony): Asdot = bez i8mm, Aneon = samo NEON
+for v in Asdot Aneon; do cp -r src/A src/$v; done
+D='s/^\( *\)i8mm_available_ = i8mm_available_ && neon_dotprod_available_;/\1i8mm_available_ = false;'
+sed -i "$D/" src/Asdot/src/arch/simddetect.cpp; sed -i "$D neon_dotprod_available_ = false;/" src/Aneon/src/arch/simddetect.cpp
+grep -c 'i8mm_available_ = false;' src/Asdot/src/arch/simddetect.cpp; grep -c 'neon_dotprod_available_ = false;' src/Aneon/src/arch/simddetect.cpp
+for v in base A Asdot Aneon Aq B; do sed -e "s/@GENERIC_M[A-Z]*_VERSION@/5/;s/@PACKAGE_VERSION@/x/" src/$v/include/tesseract/version.h.in > src/$v/include/tesseract/version.h
   echo '#define PACKAGE_VERSION "x"' > src/$v/src/api/config_auto.h; done
