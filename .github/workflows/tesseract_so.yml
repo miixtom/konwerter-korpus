@@ -2,7 +2,7 @@ name: Gotowa libtesseract.so dla telefonu — zgodność z oryginałem
 on:
   push:
     branches: [claude/magical-edison-ava2ny]
-    paths: ['wydajnosc/so/buduj.sh', '.github/workflows/tesseract_so.yml']
+    paths: ['wydajnosc/so/**', '.github/workflows/tesseract_so.yml']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
           curl -sSfL -o "$W/ndk.zip" https://dl.google.com/android/repository/android-ndk-r27c-linux.zip; unzip -q "$W/ndk.zip" -d "$W"; NDK=$W/android-ndk-r27c
           bash wydajnosc/so/buduj.sh "$NDK" "$W/b" "$PWD/wy/nowe/libtesseract.so" | tee -a "$GITHUB_STEP_SUMMARY"
           curl -sSfL -o "$W/t.aar" https://jitpack.io/cz/adaptech/tesseract4android/tesseract4android/4.9.0/tesseract4android-4.9.0.aar; unzip -q "$W/t.aar" -d "$W/aar"
-          J=$W/aar/jni/arm64-v8a; cp "$J"/*.so wy/stare/; cp "$J"/lib{leptonica,jpeg,pngx}.so wy/nowe/
+          J=$W/aar/jni/arm64-v8a; cp "$J"/*.so wy/stare/; cp "$J"/lib{leptonica,jpeg,pngx}.so wydajnosc/so/libtesseract.so wy/nowe/  # test pliku, który trafia do aplikacji
           C=$W/b/t4a/tesseract4android/src/main/cpp; CC=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           "$CC++" -std=c++17 -O2 -static-libstdc++ -I"$C/tesseract/src/include" -I"$C/leptonica/src/src" wydajnosc/tesseract/bench.cpp -L"$J" -ltesseract -lleptonica -ljpeg -lpngx -llog -ljnigraphics -lz -Wl,--allow-shlib-undefined -o wy/bench
           # biblioteki systemowe Androida, których nie ma w kontenerze Termux (bitmap i dziennika pomiar nie używa)
@@ -53,9 +53,9 @@ jobs:
               for j in range(3): a.crop((w//6*(j+1),h//5*(j+1),w//6*(j+1)+(300,700,1400)[j],h//5*(j+1)+(60,90,200)[j])).save(f'img/pas_{i}_{j}.png')
           P
           cat > uruchom.sh <<'P'
-          v=$1; l=$2; shift 2; export LD_LIBRARY_PATH=/r/so/$v:/r/so/atrapy:/system/lib64; /r/so/bench /r/tess $l /r/wy/$v.$l.txt 1 "$@" 2>/dev/null | tail -1
+          v=$1; l=$2; shift 2; LD_LIBRARY_PATH=/r/so/$v:/system/lib64:/r/so/atrapy /r/so/bench /r/tess $l /r/wy/$v.$l.txt 1 "$@" 2>/r/wy/$v.$l.err
           P
           for l in pol eng; do A=""; for f in img/${l}_*.png; do A="$A 3:/r/$f"; done; for f in img/pas_*.png; do A="$A 6:/r/$f 7:/r/$f 11:/r/$f"; done
-            for v in stare nowe; do echo "$v $l $(docker run --rm --privileged -v "$PWD:/r" --entrypoint /system/bin/sh termux/termux-docker:aarch64 /r/uruchom.sh $v $l $A)"; done
+            for v in stare nowe; do echo "$v $l $(docker run --rm --privileged -v "$PWD:/r" --entrypoint /system/bin/sh termux/termux-docker:aarch64 /r/uruchom.sh $v $l $A | tail -1)"; tail -2 wy/$v.$l.err; done
             test "$(grep -c '^## ' wy/stare.$l.txt)" -gt 100; cmp wy/stare.$l.txt wy/nowe.$l.txt && echo "IDENTYCZNE $l: $(grep -c '^## ' wy/nowe.$l.txt) odczytów, $(grep -c '^@1' wy/nowe.$l.txt) słów"; done | tee -a "$GITHUB_STEP_SUMMARY"
           test "$(grep -c IDENTYCZNE "$GITHUB_STEP_SUMMARY")" = 2
