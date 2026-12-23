@@ -29,7 +29,7 @@ open(p, 'w').write(s.replace(a, a[:-10] + """
 add_definitions(-DHAVE_GETAUXVAL)"""))
 P
 cmake -G Ninja -S "$C" -B "$W/o" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=21 \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON "-DCMAKE_C_FLAGS=-ffile-prefix-map=$W=." "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$W=." >/dev/null
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON "-DCMAKE_C_FLAGS=-ffile-prefix-map=$W=." "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$W=." >/dev/null
 ninja -C "$W/o" tesseract | tail -1
 mkdir -p "$(dirname "$OUT")"; "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip --strip-unneeded -o "$OUT" "$W/o/tesseract/libtesseract.so"
 sha256sum "$OUT"
