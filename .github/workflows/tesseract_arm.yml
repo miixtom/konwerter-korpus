@@ -1,0 +1,77 @@
+name: Tesseract na ARM — szybkość i zgodność wariantów
+on:
+  push:
+    branches: [claude/magical-edison-ava2ny]
+    paths: ['wydajnosc/tesseract/**', '.github/workflows/tesseract_arm.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tesseract-arm
+  cancel-in-progress: true
+jobs:
+  budowa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - {n: o2, t: RelWithDebInfo, o: '', vars: 'base;A;Aq;B'}
+          - {n: o3lto, t: Release, o: '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON', vars: 'A'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          W=$RUNNER_TEMP/w; bash wydajnosc/tesseract/przygotuj.sh "$W"
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/27.* | tail -1); echo "$NDK"
+          mkdir -p "$W/o"; echo '#define L_LITTLE_ENDIAN' > "$W/o/endianness.h"
+          cmake -G Ninja -S wydajnosc/tesseract -B "$W/o" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=${{ matrix.t }} ${{ matrix.o }} -DV="$W/t4a/tesseract4android/src/main/cpp" -DSRC="$W/src" -DBENCH="$PWD/wydajnosc/tesseract/bench.cpp" "-DVARS=${{ matrix.vars }}" -DCMAKE_EXE_LINKER_FLAGS="-static -s" > /dev/null
+          ninja -C "$W/o" | tail -2
+          mkdir -p wy; for f in "$W"/o/bench_*; do cp "$f" "wy/$(basename "$f" | sed 's/bench_//')$([ ${{ matrix.n }} = o2 ] || echo _${{ matrix.n }})"; done; ls -la wy
+      - uses: actions/upload-artifact@v4
+        with: {name: 'bin-${{ matrix.n }}', path: wy, retention-days: 3}
+  pomiar:
+    needs: budowa
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {path: bin, merge-multiple: true}
+      - name: Modele i próbki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLUCZ: ${{ secrets.KLUCZ }}
+        run: |
+          set -euo pipefail; umask 077
+          K="$RUNNER_TEMP/k"; mkdir -p "$K" "$RUNNER_TEMP/tess" pdf; trap 'rm -rf "$K"' EXIT
+          gh release download dane -R "$GITHUB_REPOSITORY" -p ci_rsa.pem.enc -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$K/key"
+          base64 -d wydajnosc/tesseract/modele.klucz | openssl pkeyutl -decrypt -inkey "$K/key" -pkeyopt rsa_padding_mode:oaep > "$K/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:"$K/p" -in wydajnosc/tesseract/modele.aes | tar xJ -C "$RUNNER_TEMP/tess"
+          gh release download pary-probki -R "$GITHUB_REPOSITORY" -p '*.pdf' -D pdf
+          sudo apt-get install -y -qq poppler-utils >/dev/null; pip install -q --break-system-packages pillow numpy rapidfuzz
+          python3 wydajnosc/tesseract/probki.py pdf img; ls img | wc -l; lscpu | grep -E 'Model name|Flags|^CPU\(s\)'
+      - name: Pomiar i porównanie
+        run: |
+          set -euo pipefail; chmod +x bin/*; mkdir -p wy; T="$RUNNER_TEMP/tess"
+          # 1. zgodność i jakość: wszystkie strony, 4 warianty naraz, psm 3, 6 i 11
+          arg() { for f in img/$1_*.png; do for m in 3 6 11; do [ $m != 3 ] && [ $((++i % 3)) != 0 ] && continue; echo "$m:$f"; done; done; }
+          zad() { i=0; ./bin/$1 "$T" $2 wy/$1.$2.txt 1 $(arg $2) > wy/$1.$2.log 2>/dev/null; }
+          export T; export -f arg zad
+          for v in $(ls bin); do for l in pol eng; do echo "$v $l"; done; done | xargs -P 4 -L 1 bash -c 'zad "$0" "$1"'
+          python3 wydajnosc/tesseract/wynik.py wy img | tee -a "$GITHUB_STEP_SUMMARY"
+          # 2. czas: osobno, po kolei, 5 rund na zmianę, model pol i eng; podzbiór stron
+          for r in 1 2 3 4 5; do for v in $(ls bin | if ((r%2)); then cat; else tac; fi); do for l in pol eng; do
+            echo "$v $l $r $(taskset -c 1 ./bin/$v "$T" $l /dev/null 1 $(ls img/${l}_*.png | awk 'NR%5==1{print "3:"$0}') 2>/dev/null | tail -1)"; done; done; done | tee wy/czasy
+          python3 - <<'P' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections,statistics as s
+          d=collections.defaultdict(list); u=collections.defaultdict(list)
+          for w in open('wy/czasy'):
+              a=w.split(); d[a[1],a[0]].append(float(a[4])); u[a[1],a[0]].append(float(a[7]))
+          for k in sorted(d): print(k, f'mediana {s.median(d[k]):.2f} s ({min(d[k]):.2f}-{max(d[k]):.2f}), sam uklad {s.median(u[k]):.2f} s, wobec base {100*(s.median(d[k])/s.median(d[k[0],"base"])-1):+.0f}%')
+          P
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: wynik, path: wy, retention-days: 14}
