@@ -83,3 +83,15 @@ jobs:
             "$P" record -q -F 997 -e cpu-clock -g -o $v.data ./bin/$v "$T" pol /dev/null 1 $A 2>/dev/null | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
             echo WŁASNE; "$P" report -i $v.data --no-children -g none --percent-limit 0.4 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-170 | head -60 | tee -a "$GITHUB_STEP_SUMMARY"; done
           "$P" report -i K.data --children -g none --percent-limit 1.2 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-150 | head -130 > dz.txt || true; echo "### Z PODRZĘDNYMI"; cat dz.txt
+          echo "### KTO WYWOŁUJE"; for f in do_page_fault malloc __memcpy_aarch64 rasteropLow; do echo "== $f"; "$P" report -i L.data --no-children -S $f -g caller,0.5,callee --max-stack 14 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-150 | head -70 || true; done
+          "$P" script -i L.data -F ip,sym 2>/dev/null | python3 -c "
+          import sys,collections
+          c=collections.Counter(); m=collections.Counter(); n=0
+          for b in sys.stdin.read().split('\n\n'):
+              f=[l.split(None,1)[1].split('(')[0] for l in b.strip().split('\n') if len(l.split(None,1))>1]
+              if not f: continue
+              n+=1; t=[x for x in f if x.startswith('tesseract::') or x.startswith('pix') or x.startswith('boxa')]
+              if any('page_fault' in x or 'el0_da' in x for x in f): c[' < '.join(t[:4])]+=1
+              if any('scudo' in x or x in('malloc','free') for x in f): m[' < '.join(t[:3])]+=1
+          for k,d in (('BŁĘDY STRON',c),('PRZYDZIAŁ',m)):
+              print('##',k,round(100*sum(d.values())/n,1),'%'); [print(round(100*v/n,2),k2) for k2,v in d.most_common(30)]" || true
