@@ -1,0 +1,42 @@
+name: Czytanie dużego skanu PDFBox na Androidzie (sztuczny PDF)
+on:
+  push:
+    paths: ['wydajnosc/pdf/**', '.github/workflows/pdf_pamiec.yml']
+permissions:
+  contents: read
+jobs:
+  pomiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { api: [30, 34] }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: { persist-credentials: false }
+      - name: Program i próbki
+        run: |
+          mkdir -p w && cd w
+          curl -fsSL -o p.aar https://repo1.maven.org/maven2/com/tom-roush/pdfbox-android/2.0.27.0/pdfbox-android-2.0.27.0.aar && unzip -qo p.aar -d aar
+          curl -fsSL -o r8.jar https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.47/r8-8.2.47.jar
+          A=$(ls -d $ANDROID_HOME/platforms/android-3* | sort -V | head -1)/android.jar; mkdir kl
+          javac -nowarn --release 8 -cp aar/classes.jar:$A -d kl ../wydajnosc/pdf/PdfPamiec.java
+          java -cp r8.jar com.android.tools.r8.D8 --release --min-api 26 --lib $A --output b.jar $(find kl -name '*.class') aar/classes.jar 2>&1 | tail -3
+          (cd aar/assets && zip -qr ../../b.jar .); unzip -l b.jar | grep -c glyphlist
+          python3 ../wydajnosc/pdf/probka.py duzy.pdf 562 700 osadzony; python3 ../wydajnosc/pdf/probka.py maly.pdf 200 80 osadzony
+      - name: Akceleracja emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sudo udevadm settle --timeout=10 || true
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Pomiar
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          heap-size: 768M
+          emulator-boot-timeout: 400
+          script: bash wydajnosc/pdf/pomiar.sh
