@@ -1,0 +1,104 @@
+--- a/src/lstm/lstm.cpp
++++ b/src/lstm/lstm.cpp
+@@ -28,6 +28,9 @@
+ #include <cstdlib>
+ #include <sstream> // for std::ostringstream
+ #include <vector>
++#if defined(__aarch64__) && defined(__linux__)
++#  include <ctime>
++#endif
+ 
+ #if defined(_MSC_VER) && !defined(__clang__)
+ #  include <intrin.h> // _BitScanReverse
+@@ -313,6 +316,32 @@
+   return true;
+ }
+ 
++void LSTM::SplitChoice::Done(int64_t ns, int steps) {
++  if (calls_ >= kSkip && calls_ < kTrial) {
++    const double cost = static_cast<double>(ns) / steps;
++    if ((calls_ & 1) == 0) {
++      last_ = cost;
++    } else if (last_ != cost) {
++      wins_ += last_ < cost ? 1 : -1;
++    }
++  }
++  if (++calls_ == kTrial) {
++    split_ = wins_ >= 0;
++    wins_ = 0;
++  } else if (calls_ >= kPeriod) {
++    calls_ = 0;
++  }
++}
++
++#if defined(__aarch64__) && defined(__linux__)
++// CPU time of the calling thread, so waiting for a core does not count.
++static int64_t ThreadNanos() {
++  timespec ts;
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
++  return static_cast<int64_t>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
++}
++#endif
++
+ // Forward for an input of several independent rows of the same length (for
+ // example the columns which a y-direction LSTM sees), with the inputs from the
+ // previous layer already in source_. All rows advance together, one timestep
+@@ -481,9 +510,26 @@
+   // adds the products with the recurrent inputs. The int32 sums are exact, so
+   // the results are identical.
+   const int inputs_per_block = WeightMatrix::SplitInputsPerBlock();
+-  const bool split_gates =
++  const bool can_split =
+       source_.int_mode() && !Is2D() && softmax_ == nullptr && nf_ == 0 &&
+       !IsTraining() && ni_ > 0 && inputs_per_block > 0;
++#if defined(__aarch64__) && defined(__linux__)
++  const bool split_gates = can_split && split_choice_.Next();
++  // Reports the time when Forward returns.
++  struct Timer {
++    ~Timer() {
++      if (choice != nullptr) {
++        choice->Done(ThreadNanos() - start, steps);
++      }
++    }
++    SplitChoice *choice;
++    int64_t start;
++    int steps;
++  } timer{can_split && input.Width() > 0 ? &split_choice_ : nullptr,
++          can_split ? ThreadNanos() : 0, input.Width()};
++#else
++  const bool split_gates = can_split;
++#endif
+   if (split_gates) {
+     for (int t = 0; t < input.Width(); ++t) {
+       source_.CopyTimeStepGeneral(t, 0, ni_, input, t, 0);
+--- a/src/lstm/lstm.h
++++ b/src/lstm/lstm.h
+@@ -128,6 +128,28 @@
+   bool ForwardRows(int ro, NetworkIO *output);
+ 
+ private:
++  // Chooses between the split and the plain computation of the gate products
++  // (see Forward). Both give identical results, but which one is faster
++  // depends on the CPU core. Some of the calls alternate between both and
++  // measure the CPU time per timestep, the winner of the pairs is then used
++  // until the next trial.
++  class SplitChoice {
++  public:
++    bool Next() const {
++      return calls_ < kTrial ? (calls_ & 1) == 0 : split_;
++    }
++    void Done(int64_t ns, int steps);
++
++  private:
++    static constexpr int kSkip = 4;     // calls with cold caches
++    static constexpr int kTrial = 52;   // end of the trial, even
++    static constexpr int kPeriod = 4096; // calls until the next trial
++    int calls_ = 0;
++    int wins_ = 0; // pairs won by the split version minus lost pairs
++    double last_ = 0;
++    bool split_ = true;
++  };
++  SplitChoice split_choice_;
+   // Size of padded input to weight matrices = ni_ + no_ for 1-D operation
+   // and ni_ + 2 * no_ for 2-D operation. Note that there is a phantom 1 input
+   // for the bias that makes the weight matrices of size [na + 1][no].
