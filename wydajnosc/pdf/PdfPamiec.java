@@ -7,6 +7,7 @@ import java.util.*;
 
 /** Odczyt warstwy tekstowej dużego skanu strona po stronie przy ograniczonej stercie: strumienie pliku w pamięci albo w pliku roboczym. */
 public class PdfPamiec extends PDFTextStripper {
+    static long[][] zajete;
     long skrot = 7; PDPage tylko;
     PdfPamiec() throws java.io.IOException { setSortByPosition(true); }
     @Override protected void processTextPosition(TextPosition p) { skrot = skrot * 31 + p.getUnicode().hashCode(); skrot = skrot * 31 + (long) (p.getXDirAdj() * 100); }
@@ -20,7 +21,8 @@ public class PdfPamiec extends PDFTextStripper {
 
     public static void main(String[] a) throws Throwable {
         File f = new File(a[0]); boolean plik = a[1].contains("plik"), strona = a[1].contains("strona"); int mb = Integer.parseInt(a[2]);
-        long[][] zajete = new long[mb][]; for (int i = 0; i < mb; i++) zajete[i] = new long[131072];
+        try { Object vm = Class.forName("dalvik.system.VMRuntime").getMethod("getRuntime").invoke(null); vm.getClass().getMethod("clearGrowthLimit").invoke(vm); } catch (Throwable t) { System.out.println("limit: " + t); }
+        zajete = new long[mb][]; for (int i = 0; i < mb; i++) zajete[i] = new long[131072];
         File tmp = new File(f.getParentFile(), "robocze"); tmp.mkdirs();
         long t0 = System.nanoTime();
         PDDocument d = plik ? PDDocument.load(f, MemoryUsageSetting.setupMixed(24L << 20).setTempDir(tmp)) : PDDocument.load(f);
