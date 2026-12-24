@@ -10,8 +10,14 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#ifdef __ANDROID__
+#include <malloc.h>
+#endif
 static double now(){return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 int main(int c,char**a){
+#ifdef __ANDROID__
+  mallopt(M_DECAY_TIME,1);  // tak ustawia pamięć system dla aplikacji
+#endif
   tesseract::TessBaseAPI api; if(api.Init(a[1],a[2],tesseract::OEM_LSTM_ONLY)){puts("INIT");return 1;}
   api.SetVariable("tessedit_do_invert","0");
   FILE*o=fopen(a[3],"w"); int rep=atoi(a[4]); double sum=0,sl=0;

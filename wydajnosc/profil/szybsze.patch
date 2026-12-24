@@ -1,0 +1,478 @@
+--- a/src/ccmain/resultiterator.cpp
++++ b/src/ccmain/resultiterator.cpp
+@@ -371,6 +371,20 @@
+ 
+ int ResultIterator::LTRWordIndex() const {
+   int this_word_index = 0;
++  if (it_->row() != nullptr && it_->word() != nullptr) {
++    // Count the words before this one in the list of the row, instead of
++    // searching the row from the start of the page for each word (KonwerterPDF).
++    WERD_RES_IT word_it(&it_->row()->word_res_list);
++    for (word_it.mark_cycle_pt(); !word_it.cycled_list(); word_it.forward()) {
++      if (word_it.data() == it_->word()) {
++        return this_word_index;
++      }
++      if (!word_it.data()->part_of_combo) {
++        this_word_index++;
++      }
++    }
++    this_word_index = 0;
++  }
+   LTRResultIterator textline(*this);
+   textline.RestartRow();
+   while (!textline.PositionedAtSameWord(it_)) {
+--- a/src/ccmain/thresholder.cpp
++++ b/src/ccmain/thresholder.cpp
+@@ -57,6 +57,7 @@
+ 
+ // Destroy the Pix if there is one, freeing memory.
+ void ImageThresholder::Clear() {
++  pix_grey_cache_.destroy();
+   pix_.destroy();
+ }
+ 
+@@ -161,6 +162,7 @@
+ // immediately after, but may not go away until after the Thresholder has
+ // finished with it.
+ void ImageThresholder::SetImage(const Image pix) {
++  pix_grey_cache_.destroy();
+   if (pix_ != nullptr) {
+     pix_.destroy();
+   }
+@@ -362,6 +364,47 @@
+ // and at the same resolution as the output binary.
+ // The returned Pix must be pixDestroyed.
+ // Provided to the classifier to extract features from the greyscale image.
++// Greyscale of a 32 bpp image without any color, or nullptr if there is color.
++// The weights of the channels add up to 1, so Leptonica would compute the
++// common value of the channels for each pixel (KonwerterPDF).
++static Image GreyOfColorless32(Image pix) {
++  const int width = pixGetWidth(pix);
++  const int height = pixGetHeight(pix);
++  const int wpl = pixGetWpl(pix);
++  const l_uint32 *data = pixGetData(pix);
++  for (int y = 0; y < height; ++y) {
++    const l_uint32 *line = data + y * wpl;
++    l_uint32 color = 0;
++    for (int x = 0; x < width; ++x) {
++      color |= line[x] ^ (line[x] << 8);
++    }
++    if ((color & 0xffff0000u) != 0) {
++      return nullptr;
++    }
++  }
++  Image grey = pixCreate(width, height, 8);
++  if (grey == nullptr) {
++    return nullptr;
++  }
++  pixCopyResolution(grey, pix);
++  pixCopyInputFormat(grey, pix);
++  const int grey_wpl = pixGetWpl(grey);
++  l_uint32 *grey_data = pixGetData(grey);
++  for (int y = 0; y < height; ++y) {
++    const l_uint32 *line = data + y * wpl;
++    l_uint32 *out = grey_data + y * grey_wpl;
++    int x = 0;
++    for (; x + 4 <= width; x += 4) {
++      out[x >> 2] = (line[x] & 0xff000000u) | ((line[x + 1] >> 24) << 16) |
++                    ((line[x + 2] >> 24) << 8) | (line[x + 3] >> 24);
++    }
++    for (; x < width; ++x) {
++      SET_DATA_BYTE(out, x, line[x] >> 24);
++    }
++  }
++  return grey;
++}
++
+ Image ImageThresholder::GetPixRectGrey() {
+   auto pix = GetPixRect(); // May have to be reduced to grey.
+   int depth = pixGetDepth(pix);
+@@ -371,8 +414,21 @@
+       pix.destroy();
+       pix = tmp;
+     }
+-    auto result = pixConvertTo8(pix, false);
++    // The whole image is converted twice for each page (for the thresholds and
++    // for the caller), so keep the result. No user of it changes the pixels.
++    const bool whole = IsFullImage();
++    if (whole && pix_grey_cache_ != nullptr) {
++      pix.destroy();
++      return pix_grey_cache_.clone();
++    }
++    Image result = pixGetDepth(pix) == 32 ? GreyOfColorless32(pix) : Image(nullptr);
++    if (result == nullptr) {
++      result = pixConvertTo8(pix, false);
++    }
+     pix.destroy();
++    if (whole && result != nullptr) {
++      pix_grey_cache_ = result.clone();
++    }
+     return result;
+   }
+   return pix;
+--- a/src/ccmain/thresholder.h
++++ b/src/ccmain/thresholder.h
+@@ -197,6 +197,8 @@
+   /// Clone or other copy of the source Pix.
+   /// The pix will always be PixDestroy()ed on destruction of the class.
+   Image pix_;
++  /// Greyscale of the whole pix_, once it has been needed (KonwerterPDF).
++  Image pix_grey_cache_;
+ 
+   int image_width_;  ///< Width of source pix_.
+   int image_height_; ///< Height of source pix_.
+--- a/src/ccstruct/otsuthr.cpp
++++ b/src/ccstruct/otsuthr.cpp
+@@ -22,8 +22,73 @@
+ #include <cstring>
+ #include "helpers.h"
+ 
++#include <vector>
++
+ namespace tesseract {
+ 
++// Histograms of all four channels of a 32 bpp image in one pass (KonwerterPDF).
++// Same counts as HistogramRect for each channel, but every word is read once,
++// a row without color is counted once for its three equal channels, and four
++// tables avoid waiting for the counter of the previous (often equal) pixel.
++static void HistogramsRect32(Image src_pix, int left, int top, int width, int height,
++                             int histograms[4][kHistogramSize]) {
++  std::vector<int> tables(3 * 4 * kHistogramSize); // [channel][table][value]
++  int *t = tables.data();
++  constexpr int kCh = 4 * kHistogramSize;
++  memset(histograms, 0, 4 * kHistogramSize * sizeof(int));
++  int gray[4][kHistogramSize] = {};
++  const int wpl = pixGetWpl(src_pix);
++  const l_uint32 *data = pixGetData(src_pix);
++  for (int y = top; y < top + height; ++y) {
++    const l_uint32 *line = data + y * wpl + left;
++    if (width <= 0) {
++      break;
++    }
++    // Any difference between the channels, and any change of the 4th byte.
++    const l_uint32 first = line[0];
++    l_uint32 color = 0, alpha = 0;
++    for (int x = 0; x < width; ++x) {
++      color |= line[x] ^ (line[x] << 8);
++      alpha |= line[x] ^ first;
++    }
++    int x = 0;
++    if ((color & 0xffff0000u) == 0) {
++      for (; x + 4 <= width; x += 4) {
++        ++gray[0][line[x] >> 24];
++        ++gray[1][line[x + 1] >> 24];
++        ++gray[2][line[x + 2] >> 24];
++        ++gray[3][line[x + 3] >> 24];
++      }
++      for (; x < width; ++x) {
++        ++gray[0][line[x] >> 24];
++      }
++    } else {
++      for (; x < width; ++x) {
++        int *h = t + (x & 3) * kHistogramSize;
++        const l_uint32 w = line[x];
++        ++h[w >> 24];
++        ++h[kCh + ((w >> 16) & 0xff)];
++        ++h[2 * kCh + ((w >> 8) & 0xff)];
++      }
++    }
++    if ((alpha & 0xff) == 0) {
++      histograms[3][first & 0xff] += width;
++    } else {
++      for (x = 0; x < width; ++x) {
++        ++histograms[3][line[x] & 0xff];
++      }
++    }
++  }
++  for (int i = 0; i < kHistogramSize; ++i) {
++    const int g = gray[0][i] + gray[1][i] + gray[2][i] + gray[3][i];
++    for (int ch = 0; ch < 3; ++ch) {
++      const int *h = t + ch * kCh + i;
++      histograms[ch][i] =
++          g + h[0] + h[kHistogramSize] + h[2 * kHistogramSize] + h[3 * kHistogramSize];
++    }
++  }
++}
++
+ // Computes the Otsu threshold(s) for the given image rectangle, making one
+ // for each channel. Each channel is always one byte per pixel.
+ // Returns an array of threshold values and an array of hi_values, such
+@@ -44,12 +109,19 @@
+   thresholds.resize(num_channels);
+   hi_values.resize(num_channels);
+ 
++  int histograms[4][kHistogramSize];
++  if (num_channels == 4) {
++    HistogramsRect32(src_pix, left, top, width, height, histograms);
++  }
++
+   for (int ch = 0; ch < num_channels; ++ch) {
+     thresholds[ch] = -1;
+     hi_values[ch] = -1;
+     // Compute the histogram of the image rectangle.
+-    int histogram[kHistogramSize];
+-    HistogramRect(src_pix, ch, left, top, width, height, histogram);
++    int *histogram = histograms[ch];
++    if (num_channels != 4) {
++      HistogramRect(src_pix, ch, left, top, width, height, histogram);
++    }
+     int H;
+     int best_omega_0;
+     int best_t = OtsuStats(histogram, &H, &best_omega_0);
+@@ -98,13 +170,28 @@
+   memset(histogram, 0, sizeof(*histogram) * kHistogramSize);
+   int src_wpl = pixGetWpl(src_pix);
+   l_uint32 *srcdata = pixGetData(src_pix);
++  int tables[4][kHistogramSize] = {};
+   for (int y = top; y < bottom; ++y) {
+     const l_uint32 *linedata = srcdata + y * src_wpl;
+-    for (int x = 0; x < width; ++x) {
++    int x = 0;
++    if (num_channels == 1 && left == 0) {
++      // Four pixels from one word (their order does not matter here).
++      for (; x + 4 <= width; x += 4) {
++        const l_uint32 w = linedata[x >> 2];
++        ++tables[0][w >> 24];
++        ++tables[1][(w >> 16) & 0xff];
++        ++tables[2][(w >> 8) & 0xff];
++        ++tables[3][w & 0xff];
++      }
++    }
++    for (; x < width; ++x) {
+       int pixel = GET_DATA_BYTE(linedata, (x + left) * num_channels + channel);
+       ++histogram[pixel];
+     }
+   }
++  for (int i = 0; i < kHistogramSize; ++i) {
++    histogram[i] += tables[0][i] + tables[1][i] + tables[2][i] + tables[3][i];
++  }
+ }
+ 
+ // Computes the Otsu threshold(s) for the given histogram.
+--- a/src/ccstruct/pageres.cpp
++++ b/src/ccstruct/pageres.cpp
+@@ -1685,7 +1685,60 @@
+   if (!row) {
+     return nullptr;
+   }
+-  for (restart_page(); this->row() != row; forward()) {
++  // Going forward word by word from the start of the page is slow, and this is
++  // called several times for each word of the result. The state at the first
++  // word of the row only depends on the previous row with words, so start
++  // there (KonwerterPDF).
++  int start_block = -1, start_row = -1; // the last row with words before row
++  int block_index = 0;
++  bool found = false;
++  BLOCK_RES_IT b_it(&page_res->block_res_list);
++  for (b_it.mark_cycle_pt(); !found && !b_it.cycled_list(); b_it.forward(), ++block_index) {
++    int row_index = 0;
++    ROW_RES_IT r_it(&b_it.data()->row_res_list);
++    for (r_it.mark_cycle_pt(); !r_it.cycled_list(); r_it.forward(), ++row_index) {
++      if (r_it.data() == row) {
++        found = true;
++        break;
++      }
++      WERD_RES_IT w_it(&r_it.data()->word_res_list);
++      for (w_it.mark_cycle_pt(); !w_it.cycled_list(); w_it.forward()) {
++        if (!w_it.data()->part_of_combo) {
++          start_block = block_index;
++          start_row = row_index;
++          break;
++        }
++      }
++    }
++  }
++  if (!found || start_block < 0) {
++    restart_page();
++  } else {
++    block_res_it.set_to_list(&page_res->block_res_list);
++    block_res_it.mark_cycle_pt();
++    for (int i = 0; i < start_block; ++i) {
++      block_res_it.forward();
++    }
++    row_res_it.set_to_list(&block_res_it.data()->row_res_list);
++    row_res_it.mark_cycle_pt();
++    for (int i = 0; i < start_row; ++i) {
++      row_res_it.forward();
++    }
++    word_res_it.set_to_list(&row_res_it.data()->word_res_list);
++    word_res_it.mark_cycle_pt();
++    prev_block_res = nullptr;
++    prev_row_res = nullptr;
++    prev_word_res = nullptr;
++    block_res = nullptr;
++    row_res = nullptr;
++    word_res = nullptr;
++    next_block_res = nullptr;
++    next_row_res = nullptr;
++    next_word_res = nullptr;
++    internal_forward(false, false);
++    internal_forward(false, false);
++  }
++  for (; this->row() != row; forward()) {
+     // pass
+   }
+   return word();
+--- a/src/ccstruct/statistc.cpp
++++ b/src/ccstruct/statistc.cpp
+@@ -29,6 +29,7 @@
+ 
+ #include "helpers.h"
+ 
++#include <algorithm> // for std::stable_sort
+ #include <cmath>
+ #include <cstdlib>
+ #include <cstring>
+--- a/src/textord/pithsync.cpp
++++ b/src/textord/pithsync.cpp
+@@ -88,6 +88,52 @@
+   }
+ }
+ 
++// The balance of a cut compares the cells after the previous cut with those
++// before x, from the outside to the middle, and counts the pairs of which only
++// one is empty. That is done for several previous cuts for each x, so get the
++// cells of the word once as bits and compare 64 pairs at a time (KonwerterPDF).
++class BalanceCells {
++public:
++  // Cells first .. first + size - 1.
++  BalanceCells(const STATS *projection, int zero_count, int first, int size)
++      : first_(first), size_(size), forward_(size / 64 + 2), backward_(size / 64 + 2) {
++    for (int i = 0; i < size; ++i) {
++      if (projection->pile_count(first + i) <= zero_count) {
++        const int back = size - 1 - i;
++        forward_[i >> 6] |= uint64_t{1} << (i & 63);
++        backward_[back >> 6] |= uint64_t{1} << (back & 63);
++      }
++    }
++  }
++  // Number of i >= 0 with index + i < x - i of which only one of the cells
++  // index + i and x - i is empty. Both index and x must be valid cells.
++  int Count(int index, int x) const {
++    const int from = index - first_;
++    const int back = size_ - 1 - (x - first_);
++    int sum = 0;
++    for (int pairs = (x - index + 1) / 2, w = 0; pairs > 0; ++w, pairs -= 64) {
++      uint64_t bits = Get(forward_, from + 64 * w) ^ Get(backward_, back + 64 * w);
++      if (pairs < 64) {
++        bits &= (uint64_t{1} << pairs) - 1;
++      }
++      sum += __builtin_popcountll(bits);
++    }
++    return sum;
++  }
++
++private:
++  // Returns the 64 bits that start at pos.
++  static uint64_t Get(const std::vector<uint64_t> &bits, int pos) {
++    const int shift = pos & 63;
++    const uint64_t low = bits[pos >> 6] >> shift;
++    return shift == 0 ? low : low | (bits[(pos >> 6) + 1] << (64 - shift));
++  }
++  int first_;
++  int size_;
++  std::vector<uint64_t> forward_;  // bit i: cell first_ + i is empty
++  std::vector<uint64_t> backward_; // bit i: cell first_ + size_ - 1 - i is empty
++};
++
+ /**********************************************************************
+  * FPCUTPT::assign
+  *
+@@ -105,10 +151,10 @@
+     float projection_scale, // scaling
+     int16_t zero_count,     // official zero
+     int16_t pitch,          // proposed pitch
+-    int16_t pitch_error     // allowed tolerance
++    int16_t pitch_error,    // allowed tolerance
++    const BalanceCells &cells // empty cells of the word
+ ) {
+   int index;             // test index
+-  int balance_index;     // for balance factor
+   int16_t balance_count; // ding factor
+   int16_t r_index;       // test cut number
+   FPCUTPT *segpt;        // segment point
+@@ -160,10 +206,7 @@
+               lead_flag &= lead_flag - 1;
+             }
+           } else {
+-            for (balance_index = 0; index + balance_index < x - balance_index; balance_index++) {
+-              balance_count += (projection->pile_count(index + balance_index) <= zero_count) ^
+-                               (projection->pile_count(x - balance_index) <= zero_count);
+-            }
++            balance_count = static_cast<int16_t>(cells.Count(index, x));
+           }
+           balance_count =
+               static_cast<int16_t>(balance_count * textord_balance_factor / projection_scale);
+@@ -358,6 +401,7 @@
+   array_origin = left_edge - pitch;
+   // array of points
+   std::vector<FPCUTPT> cutpts(right_edge - left_edge + pitch * 2 + 1);
++  const BalanceCells cells(projection, zero_count, array_origin, cutpts.size());
+   for (x = array_origin; x < left_edge; x++) {
+     // free cuts
+     cutpts[x - array_origin].setup(&cutpts[0], array_origin, projection, zero_count, pitch, x, 0);
+@@ -402,7 +446,7 @@
+       offset = projection->pile_count(x);
+     }
+     cutpts[x - array_origin].assign(&cutpts[0], array_origin, x, faking, mid_cut, offset,
+-                                    projection, projection_scale, zero_count, pitch, pitch_error);
++                                    projection, projection_scale, zero_count, pitch, pitch_error, cells);
+     x++;
+   }
+ 
+@@ -413,7 +457,7 @@
+   while (x < right_edge + pitch) {
+     offset = x < right_edge ? right_edge - x : 0;
+     cutpts[x - array_origin].assign(&cutpts[0], array_origin, x, false, false, offset, projection,
+-                                    projection_scale, zero_count, pitch, pitch_error);
++                                    projection_scale, zero_count, pitch, pitch_error, cells);
+     cutpts[x - array_origin].terminal = true;
+     if (cutpts[x - array_origin].index() + cutpts[x - array_origin].fake_count <=
+         best_count + best_fake) {
+@@ -532,6 +576,7 @@
+   array_origin = left_edge - pitch;
+   // array of points
+   std::vector<FPCUTPT> cutpts(right_edge - left_edge + pitch * 2 + 1);
++  const BalanceCells cells(projection, zero_count, array_origin, cutpts.size());
+   // local min results
+   std::vector<bool> mins(pitch_error * 2 + 1);
+   for (x = array_origin; x < left_edge; x++) {
+@@ -607,7 +652,7 @@
+     if ((start == 0 && end == 0) || !textord_fast_pitch_test ||
+         (x - projection_left - start) % pitch <= end) {
+       cutpts[x - array_origin].assign(&cutpts[0], array_origin, x, faking, mid_cut, offset,
+-                                      projection, projection_scale, zero_count, pitch, pitch_error);
++                                      projection, projection_scale, zero_count, pitch, pitch_error, cells);
+     } else {
+       cutpts[x - array_origin].assign_cheap(&cutpts[0], array_origin, x, faking, mid_cut, offset,
+                                             projection, projection_scale, zero_count, pitch,
+@@ -629,7 +674,7 @@
+   while (x < right_edge + pitch) {
+     offset = x < right_edge ? right_edge - x : 0;
+     cutpts[x - array_origin].assign(&cutpts[0], array_origin, x, false, false, offset, projection,
+-                                    projection_scale, zero_count, pitch, pitch_error);
++                                    projection_scale, zero_count, pitch, pitch_error, cells);
+     cutpts[x - array_origin].terminal = true;
+     if (cutpts[x - array_origin].index() + cutpts[x - array_origin].fake_count <=
+         best_count + best_fake) {
+--- a/src/textord/pithsync.h
++++ b/src/textord/pithsync.h
+@@ -27,6 +27,8 @@
+ 
+ class FPSEGPT_LIST;
+ 
++class BalanceCells;
++
+ class FPCUTPT {
+ public:
+   FPCUTPT() = default;
+@@ -50,7 +52,8 @@
+       float projection_scale, // scaling
+       int16_t zero_count,     // official zero
+       int16_t pitch,          // proposed pitch
+-      int16_t pitch_error);   // allowed tolerance
++      int16_t pitch_error,    // allowed tolerance
++      const BalanceCells &cells); // empty cells of the word
+ 
+   void assign_cheap(          // evaluate cut
+       FPCUTPT cutpts[],       // predecessors
