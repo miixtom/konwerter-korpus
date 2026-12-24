@@ -26,7 +26,7 @@ jobs:
           NDK=$(ls -d "$ANDROID_HOME"/ndk/27.* | tail -1); echo "$NDK"
           mkdir -p "$W/o"; echo '#define L_LITTLE_ENDIAN' > "$W/o/endianness.h"
           cmake -G Ninja -S wydajnosc/tesseract -B "$W/o" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static \
-            -DCMAKE_BUILD_TYPE=${{ matrix.t }} ${{ matrix.o }} -DV="$W/t4a/tesseract4android/src/main/cpp" -DSRC="$W/src" -DBENCH="$PWD/wydajnosc/tesseract/bench.cpp" "-DVARS=${{ matrix.vars }}" -DCMAKE_EXE_LINKER_FLAGS="-static" > /dev/null
+            -DCMAKE_BUILD_TYPE=${{ matrix.t }} ${{ matrix.o }} -DV="$W/t4a/tesseract4android/src/main/cpp" -DSRC="$W/src" -DBENCH="$PWD/wydajnosc/profil/bench.cpp" "-DVARS=${{ matrix.vars }}" -DCMAKE_EXE_LINKER_FLAGS="-static" > /dev/null
           ninja -C "$W/o" | tail -2
           mkdir -p wy; for f in "$W"/o/bench_*; do cp "$f" "wy/$(basename "$f" | sed 's/bench_//')$([ ${{ matrix.n }} = o2 ] || echo _${{ matrix.n }})"; done; ls -la wy
       - uses: actions/upload-artifact@v4
@@ -58,8 +58,10 @@ jobs:
         run: |
           set -euo pipefail; chmod +x bin/*; T="$RUNNER_TEMP/tess"; sudo apt-get install -y -qq linux-tools-common linux-tools-$(uname -r) >/dev/null 2>&1 || sudo apt-get install -y -qq linux-tools-azure linux-tools-common >/dev/null
           sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0; P=$(command -v perf); perf --version || P=$(ls /usr/lib/linux-tools*/*/perf /usr/lib/linux-*tools*/perf 2>/dev/null | head -1); echo "$P"
-          A=$(ls img/pol_*.png | awk 'NR%5==1{print "3:"$0}')
+          A=$(ls img/pol_*.png | awk 'NR%2==1{print "4:"$0}')
           for v in A Asdot; do echo "### $v" | tee -a "$GITHUB_STEP_SUMMARY"
             "$P" record -q -F 997 -e cpu-clock -g -o $v.data ./bin/$v "$T" pol /dev/null 1 $A 2>/dev/null | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
             echo WŁASNE; "$P" report -i $v.data --no-children -g none --percent-limit 0.4 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-170 | head -60 | tee -a "$GITHUB_STEP_SUMMARY"; done
-          echo "### Z PODRZĘDNYMI"; "$P" report -i Asdot.data --children -g none --percent-limit 1.5 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-170 | head -90
+          "$P" report -i A.data --children -g none --percent-limit 1.2 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-150 | head -130 > dz.txt; echo "### Z PODRZĘDNYMI"; cat dz.txt
+          for f in rasteropLow tesseract::PAGE_RES_IT::internal_forward __aarch64_ldadd4_rel tesseract::FPCUTPT::assign ptep_clear_flush __memset_aarch64 __memcpy_aarch64 tesseract::HistogramRect scudo_malloc; do echo "### KTO WOŁA $f"
+            "$P" report -i A.data --no-children -G --percent-limit 0.2 --stdio --symbol-filter="$f" 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-140 | head -45; done
