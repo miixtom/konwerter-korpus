@@ -81,6 +81,4 @@ jobs:
           for v in K Ksdot; do echo "### $v" | tee -a "$GITHUB_STEP_SUMMARY"
             "$P" record -q -F 997 -e cpu-clock -g -o $v.data ./bin/$v "$T" pol /dev/null 1 $A 2>/dev/null | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
             echo WŁASNE; "$P" report -i $v.data --no-children -g none --percent-limit 0.4 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-170 | head -60 | tee -a "$GITHUB_STEP_SUMMARY"; done
-          "$P" report -i K.data --children -g none --percent-limit 1.2 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-150 | head -130 > dz.txt; echo "### Z PODRZĘDNYMI"; cat dz.txt
-          for f in rasteropLow tesseract::PAGE_RES_IT::internal_forward __aarch64_ldadd4_rel tesseract::FPCUTPT::assign ptep_clear_flush __memset_aarch64 __memcpy_aarch64 tesseract::HistogramRect scudo_malloc; do echo "### KTO WOŁA $f"
-            "$P" report -i K.data --no-children -G --percent-limit 0.2 --stdio --symbol-filter="$f" 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-140 | head -45; done
+          "$P" report -i K.data --children -g none --percent-limit 1.2 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | cut -c1-150 | head -130 > dz.txt || true; echo "### Z PODRZĘDNYMI"; cat dz.txt
