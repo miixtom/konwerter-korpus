@@ -1,0 +1,47 @@
+name: Model układu strony na ARM — zapis modelu i silnik
+on:
+  push:
+    branches: [claude/magical-edison-ava2ny]
+    paths: ['wydajnosc/uklad/**', '.github/workflows/uklad_arm.yml']
+permissions:
+  contents: read
+jobs:
+  budowa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          set -euo pipefail; W=$RUNNER_TEMP/w; mkdir -p "$W" wy; pip install -q --break-system-packages onnx numpy
+          curl -sSfL -o "$W/ndk.zip" https://dl.google.com/android/repository/android-ndk-r27c-linux.zip; unzip -q "$W/ndk.zip" -d "$W"; T=$W/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin
+          curl -sSfL -o wy/stary.onnx https://github.com/RapidAI/RapidLayout/releases/download/v0.0.0/layout_cdla.onnx
+          echo "25b1f27ec56aa932a48f30cbd6293c358a156280f4b20b0a973bab210c39f62c  wy/stary.onnx" | sha256sum -c
+          python3 wydajnosc/uklad/hswish.py wy/stary.onnx wy/hs.onnx hs; python3 wydajnosc/uklad/hswish.py wy/stary.onnx wy/sig.onnx sig
+          for v in 1.17.3 1.22.0 1.27.0; do mkdir -p "$W/$v" "wy/$v"
+            curl -sSfL --retry 4 -o "$W/$v.aar" "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$v/onnxruntime-android-$v.aar"; unzip -q "$W/$v.aar" -d "$W/$v"
+            J=$W/$v/jni/arm64-v8a; cp "$J/libonnxruntime.so" "wy/$v/"; ls -l "$J"
+            "$T/aarch64-linux-android26-clang++" -std=c++17 -O2 -static-libstdc++ -I"$W/$v/headers" wydajnosc/uklad/bench.cpp -L"$J" -lonnxruntime -llog -Wl,--allow-shlib-undefined -o "wy/$v/bench"; done
+          mkdir wy/atrapy; echo 'int __android_log_print(){return 0;} int __android_log_write(){return 0;} int __android_log_vprint(){return 0;}' > l.c; "$T/aarch64-linux-android26-clang" -shared -Wl,-soname,liblog.so l.c -o wy/atrapy/liblog.so
+      - uses: actions/upload-artifact@v4
+        with: {name: uklad, path: wy, retention-days: 3}
+  pomiar:
+    needs: budowa
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: uklad, path: so}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail; mkdir -p pdf img we wy; chmod 777 wy; gh release download pary-probki -R "$GITHUB_REPOSITORY" -p '*.pdf' -D pdf
+          sudo apt-get install -y -qq poppler-utils >/dev/null; pip install -q --break-system-packages pillow numpy
+          n=0; for f in $(ls pdf/*.pdf | head -10); do n=$((n+1)); pdftoppm -r 100 -f 6 -l 6 -png "$f" "img/$n"; done; python3 wydajnosc/uklad/wejscia.py zrob img we; chmod +x so/*/bench; lscpu | grep Model
+          cat > u.sh <<'P'
+          cd /r; LD_LIBRARY_PATH=/r/so/$1:/system/lib64:/r/so/atrapy /r/so/$1/bench so/$2.onnx $3 3 wy/$1.$2.$3.bin we/*.f32
+          P
+          for v in 1.17.3 1.22.0 1.27.0; do for p in cpu xnn; do for m in stary hs sig; do
+            echo "$v $p $m: $(docker run --rm --privileged -v "$PWD:/r" --entrypoint /system/bin/sh termux/termux-docker:aarch64 /r/u.sh $v $m $p 2>&1 | tail -1)"; done; done; done | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in wy/*.bin; do python3 wydajnosc/uklad/wejscia.py porownaj wy/1.17.3.stary.cpu.bin $f; done | tee -a "$GITHUB_STEP_SUMMARY"
