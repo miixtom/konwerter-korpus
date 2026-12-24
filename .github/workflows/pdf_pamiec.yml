@@ -37,6 +37,6 @@ jobs:
           arch: x86_64
           ram-size: 4096M
           disk-size: 8G
-          heap-size: 768M
+          heap-size: 576M
           emulator-boot-timeout: 400
           script: bash wydajnosc/pdf/pomiar.sh
