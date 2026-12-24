@@ -22,7 +22,8 @@ for c in bee69e35 4076ec73; do git -C "$W/up" show $c -- src/lstm | (cd "$T/.." 
 for c in fb87a84b 2cd9955e 1c0381fa 1d9b7d4a; do git -C "$W/up" show $c -- src | (cd "$T/.." && patch -s -p1); done
 git -C "$W/up" show 9e26afd2 -- src/ccmain/thresholder.cpp src/ccmain/thresholder.h | (cd "$T/.." && patch -s -p1)
 # Własne (szybsze.patch): histogram wszystkich kanałów naraz, szarość liczona raz, bilans odstępów liter i liczenie pikseli na bitach,
-# początek wiersza bez czytania całej strony od nowa, tablice tanh/logistic czytane parami.
+# początek wiersza bez czytania całej strony od nowa, tablice tanh/logistic czytane parami,
+# wybór SDOT albo i8mm według pomiaru na danym telefonie (oba dają ten sam wynik).
 patch -s -p1 -d "$T/.." < "$TU/szybsze.patch"; find "$T" -name '*.orig' -delete
 python3 - "$C/tesseract/CMakeLists.txt" <<'P'
 import sys

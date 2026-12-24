@@ -21,7 +21,7 @@
 --- a/src/ccmain/resultiterator.cpp
 +++ b/src/ccmain/resultiterator.cpp
 @@ -371,6 +371,20 @@
- 
+
  int ResultIterator::LTRWordIndex() const {
    int this_word_index = 0;
 +  if (it_->row() != nullptr && it_->word() != nullptr) {
@@ -44,13 +44,13 @@
 --- a/src/ccmain/thresholder.cpp
 +++ b/src/ccmain/thresholder.cpp
 @@ -57,6 +57,7 @@
- 
+
  // Destroy the Pix if there is one, freeing memory.
  void ImageThresholder::Clear() {
 +  pix_grey_cache_.destroy();
    pix_.destroy();
  }
- 
+
 @@ -161,6 +162,7 @@
  // immediately after, but may not go away until after the Thresholder has
  // finished with it.
@@ -138,7 +138,7 @@
    Image pix_;
 +  /// Greyscale of the whole pix_, once it has been needed (KonwerterPDF).
 +  Image pix_grey_cache_;
- 
+
    int image_width_;  ///< Width of source pix_.
    int image_height_; ///< Height of source pix_.
 --- a/src/ccstruct/otsuthr.cpp
@@ -146,11 +146,11 @@
 @@ -22,8 +22,73 @@
  #include <cstring>
  #include "helpers.h"
- 
+
 +#include <vector>
 +
  namespace tesseract {
- 
+
 +// Histograms of all four channels of a 32 bpp image in one pass (KonwerterPDF).
 +// Same counts as HistogramRect for each channel, but every word is read once,
 +// a row without color is counted once for its three equal channels, and four
@@ -220,7 +220,7 @@
 @@ -44,12 +109,19 @@
    thresholds.resize(num_channels);
    hi_values.resize(num_channels);
- 
+
 +  int histograms[4][kHistogramSize];
 +  if (num_channels == 4) {
 +    HistogramsRect32(src_pix, left, top, width, height, histograms);
@@ -267,7 +267,7 @@
 +    histogram[i] += tables[0][i] + tables[1][i] + tables[2][i] + tables[3][i];
 +  }
  }
- 
+
  // Computes the Otsu threshold(s) for the given histogram.
 --- a/src/ccstruct/pageres.cpp
 +++ b/src/ccstruct/pageres.cpp
@@ -336,9 +336,9 @@
 --- a/src/ccstruct/statistc.cpp
 +++ b/src/ccstruct/statistc.cpp
 @@ -29,6 +29,7 @@
- 
+
  #include "helpers.h"
- 
+
 +#include <algorithm> // for std::stable_sort
  #include <cmath>
  #include <cstdlib>
@@ -348,7 +348,7 @@
 @@ -454,6 +454,40 @@
    return CountPixelsInRotatedBox(search_box, im_box, rotation, pix) == 0;
  }
- 
+
 +// Returns the number of black pixels of a 1 bpp image in the given rectangle.
 +// Pixels outside of the image are white. This reads the words of the image
 +// instead of making a copy of the rectangle to count its pixels (KonwerterPDF).
@@ -400,14 +400,14 @@
 +  return CountPixelsInRect(pix, box.left() - rotated_im_box.left(),
 +                           rotated_im_box.top() - box.top(), box.width(), box.height());
  }
- 
+
  // The box given by slice contains some black pixels, but not necessarily
 --- a/src/textord/pithsync.cpp
 +++ b/src/textord/pithsync.cpp
 @@ -88,6 +88,52 @@
    }
  }
- 
+
 +// The balance of a cut compares the cells after the previous cut with those
 +// before x, from the outside to the middle, and counts the pairs of which only
 +// one is empty. That is done for several previous cuts for each x, so get the
@@ -498,7 +498,7 @@
 +                                    projection, projection_scale, zero_count, pitch, pitch_error, cells);
      x++;
    }
- 
+
 @@ -413,7 +457,7 @@
    while (x < right_edge + pitch) {
      offset = x < right_edge ? right_edge - x : 0;
@@ -537,9 +537,9 @@
 --- a/src/textord/pithsync.h
 +++ b/src/textord/pithsync.h
 @@ -27,6 +27,8 @@
- 
+
  class FPSEGPT_LIST;
- 
+
 +class BalanceCells;
 +
  class FPCUTPT {
@@ -552,6 +552,110 @@
 -      int16_t pitch_error);   // allowed tolerance
 +      int16_t pitch_error,    // allowed tolerance
 +      const BalanceCells &cells); // empty cells of the word
- 
+
    void assign_cheap(          // evaluate cut
        FPCUTPT cutpts[],       // predecessors
+--- a/src/lstm/lstm.cpp
++++ b/src/lstm/lstm.cpp
+@@ -28,6 +28,9 @@
+ #include <cstdlib>
+ #include <sstream> // for std::ostringstream
+ #include <vector>
++#if defined(__aarch64__) && defined(__linux__)
++#  include <ctime>
++#endif
+
+ #if defined(_MSC_VER) && !defined(__clang__)
+ #  include <intrin.h> // _BitScanReverse
+@@ -313,6 +316,32 @@
+   return true;
+ }
+
++void LSTM::SplitChoice::Done(int64_t ns, int steps) {
++  if (calls_ >= kSkip && calls_ < kTrial) {
++    const double cost = static_cast<double>(ns) / steps;
++    if ((calls_ & 1) == 0) {
++      last_ = cost;
++    } else if (last_ != cost) {
++      wins_ += last_ < cost ? 1 : -1;
++    }
++  }
++  if (++calls_ == kTrial) {
++    split_ = wins_ >= 0;
++    wins_ = 0;
++  } else if (calls_ >= kPeriod) {
++    calls_ = 0;
++  }
++}
++
++#if defined(__aarch64__) && defined(__linux__)
++// CPU time of the calling thread, so waiting for a core does not count.
++static int64_t ThreadNanos() {
++  timespec ts;
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
++  return static_cast<int64_t>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
++}
++#endif
++
+ // Forward for an input of several independent rows of the same length (for
+ // example the columns which a y-direction LSTM sees), with the inputs from the
+ // previous layer already in source_. All rows advance together, one timestep
+@@ -481,9 +510,26 @@
+   // adds the products with the recurrent inputs. The int32 sums are exact, so
+   // the results are identical.
+   const int inputs_per_block = WeightMatrix::SplitInputsPerBlock();
+-  const bool split_gates =
++  const bool can_split =
+       source_.int_mode() && !Is2D() && softmax_ == nullptr && nf_ == 0 &&
+       !IsTraining() && ni_ > 0 && inputs_per_block > 0;
++#if defined(__aarch64__) && defined(__linux__)
++  const bool split_gates = can_split && split_choice_.Next();
++  // Reports the time when Forward returns.
++  struct Timer {
++    ~Timer() {
++      if (choice != nullptr) {
++        choice->Done(ThreadNanos() - start, steps);
++      }
++    }
++    SplitChoice *choice;
++    int64_t start;
++    int steps;
++  } timer{can_split && input.Width() > 0 ? &split_choice_ : nullptr,
++          can_split ? ThreadNanos() : 0, input.Width()};
++#else
++  const bool split_gates = can_split;
++#endif
+   if (split_gates) {
+     for (int t = 0; t < input.Width(); ++t) {
+       source_.CopyTimeStepGeneral(t, 0, ni_, input, t, 0);
+--- a/src/lstm/lstm.h
++++ b/src/lstm/lstm.h
+@@ -128,6 +128,28 @@
+   bool ForwardRows(int ro, NetworkIO *output);
+
+ private:
++  // Chooses between the split and the plain computation of the gate products
++  // (see Forward). Both give identical results, but which one is faster
++  // depends on the CPU core. Some of the calls alternate between both and
++  // measure the CPU time per timestep, the winner of the pairs is then used
++  // until the next trial.
++  class SplitChoice {
++  public:
++    bool Next() const {
++      return calls_ < kTrial ? (calls_ & 1) == 0 : split_;
++    }
++    void Done(int64_t ns, int steps);
++
++  private:
++    static constexpr int kSkip = 4;     // calls with cold caches
++    static constexpr int kTrial = 52;   // end of the trial, even
++    static constexpr int kPeriod = 4096; // calls until the next trial
++    int calls_ = 0;
++    int wins_ = 0; // pairs won by the split version minus lost pairs
++    double last_ = 0;
++    bool split_ = true;
++  };
++  SplitChoice split_choice_;
+   // Size of padded input to weight matrices = ni_ + no_ for 1-D operation
+   // and ni_ + 2 * no_ for 2-D operation. Note that there is a phantom 1 input
+   // for the bias that makes the weight matrices of size [na + 1][no].
