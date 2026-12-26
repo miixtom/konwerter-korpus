@@ -6,9 +6,12 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
+
+from probki_emulatora import WIERSZE
 
 
 APP = "pl.arena.konwerterpdf"
@@ -67,7 +70,8 @@ def otworz_aplikacje():
 
 def wybierz_folder_wyniku():
     otworz_aplikacje()
-    dotknij_gdy(lambda e: pole(e, "btnPickOut"), "przycisk wyboru folderu")
+    # od 1.59 folder wybiera się dotknięciem wiersza; karta o tym samym identyfikatorze była klikalna także wcześniej
+    dotknij_gdy(lambda e: pole(e, "cardOut"), "wybór folderu")
     # Na Androidzie 11 katalog główny jest widoczny, ale nie można go zatwierdzić.
     # Tworzymy nowy katalog z menu systemowego, które od razu otwiera go do wyboru.
     dotknij_gdy(lambda e: pole(e, "option_menu_create_dir") or
@@ -89,7 +93,9 @@ def uruchom_konwersje(plik):
     # emulatorze umieszczamy w nim tylko bieżącą próbkę i jej pliki wynikowe.
     adb("push", str(plik), f"{WYNIKI}/{nazwa}")
     otworz_aplikacje()
-    dotknij_gdy(lambda e: pole(e, "btnPickPdf"), "przycisk wyboru PDF")
+    # od 1.59 pierwszy wybór pliku robi duży przycisk na dole
+    dotknij_gdy(lambda e: pole(e, "btnPickPdf") or pole(e, "btnConvert") and e.get("text") == "Wybierz pliki PDF",
+                "przycisk wyboru PDF")
     # W siatce tytuł należy do podpisu pod miniaturą. Kierujemy fokus
     # klawiatury na cały element RecyclerView i sprawdzamy etykietę przed Enter.
     # Kolejne pliki mogą być poza widocznym obszarem. Tab przewija listę.
@@ -107,8 +113,9 @@ def uruchom_konwersje(plik):
             break
     else:
         raise RuntimeError(f"Brak fokusu na {nazwa}")
-    czekaj(lambda: szukaj(lambda e: pole(e, "tvFile") and nazwa in e.get("text", "")), f"wybrany {nazwa}")
-    dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true", "przycisk Konwertuj")
+    czekaj(lambda: szukaj(lambda e: (pole(e, "tvFile") or pole(e, "tvName")) and nazwa in e.get("text", "")), f"wybrany {nazwa}")
+    dotknij_gdy(lambda e: pole(e, "btnConvert") and e.get("enabled") == "true" and
+                e.get("text", "").startswith("Konwertuj"), "przycisk Konwertuj")
 
 
 def powod_bledu():
@@ -137,6 +144,22 @@ def pakiet_poprawny(plik):
         return False
 
 
+def slowa(tekst):
+    tekst = unicodedata.normalize("NFKD", tekst.casefold().replace("ł", "l"))
+    return re.findall(r"[a-z]{4,}", "".join(z for z in tekst if not unicodedata.combining(z)))
+
+
+def odczytane(plik):
+    """Część słów próbki (0–1), która jest w tekście EPUB. Poprawna paczka bez treści to też nieudana konwersja:
+    w 1.58.0 na Androidzie nie odczytywał się żaden skan, a sama budowa plików była w porządku."""
+    with ZipFile(plik) as z:
+        tekst = " ".join(re.sub(r"<[^>]+>", " ", z.read(n).decode("utf-8", "replace"))
+                         for n in z.namelist() if n.endswith((".xhtml", ".html")))
+    jest = set(slowa(tekst))
+    chce = {s for w in WIERSZE for s in slowa(w)}
+    return len(chce & jest) / len(chce)
+
+
 def sprawdz_wyniki(nazwa, katalog):
     pliki = set(adb("shell", "ls", "-1", WYNIKI).splitlines())
     oczekiwane = [f"{nazwa}.epub", f"{nazwa}.docx"]
@@ -163,7 +186,10 @@ def sprawdz_konwersje(probki, katalog, negatywna):
     for nazwa in ("cyfrowy", "skan", "kolumny"):
         uruchom_konwersje(probki / f"{nazwa}.pdf")
         czekaj(lambda: sprawdz_wyniki(nazwa, katalog), f"{nazwa}: gotowe pliki EPUB i DOCX", limit=120)
-        print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX.", flush=True)
+        ile = odczytane(katalog / f"{nazwa}.epub")
+        if ile < 0.8:
+            raise RuntimeError(f"W2: {nazwa}.pdf → w EPUB jest tylko {ile:.0%} słów próbki (co najmniej 80%).")
+        print(f"W2: {nazwa}.pdf → poprawne pakiety EPUB i DOCX, w tekście {ile:.0%} słów próbki.", flush=True)
         # Zostaw w selektorze miejsce dla kolejnego wejścia. Oba wyniki po
         # weryfikacji są też na runnerze w katalogu wskazanym przez test.
         for ext in ("pdf", "docx", "epub"):
