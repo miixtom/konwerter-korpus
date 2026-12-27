@@ -383,6 +383,22 @@ for th in (0.0, 0.5, 0.7, 0.9):
     progi[str(th)] = {"P": round(float((sel & tru).sum() / max(1, sel.sum())), 4), "R": round(float((sel & tru).sum() / max(1, tru.sum())), 4),
                       "usuniete_nie_pagina": int((sel & ~tru).sum()), "z_tego_tekst": int((sel & (yt == 0)).sum())}
 zal["C6_usuwanie_pagin"] = {"ok": True, "progi": progi}
+# C11 (27.12, KonwerterPDF #299): przy jakiej pewności można oddać modelowi listy i nagłówki. Dotąd aplikacja używa modelu tylko do pagin.
+#    Dla każdego progu precyzja i pełność na wierszach testu oraz odsetek dokumentów, w których precyzja też wynosi co najmniej 0,95
+#    (średnia po wierszach ukrywa pojedyncze książki, w których model się myli). „mylone” = z czym najczęściej przy progu 0,9.
+CELE11 = {"lista": ["lista"], "naglowek": ["nag1", "nag2", "nag3"], "podpis": ["podpis"], "spis": ["spis"]}; c11 = {}
+for nazwa, rs in CELE11.items():
+    ci = [ROLE.index(r) for r in rs if r in role_used]
+    if not ci: continue
+    s11 = pp[:, ci].sum(1); t11 = np.isin(yt, ci); g11 = G[te]; c11[nazwa] = {}
+    for th in (0.5, 0.7, 0.8, 0.9, 0.95, 0.98):
+        z11 = s11 >= th; tp = int((z11 & t11).sum())
+        dok = [float(t11[z11 & (g11 == d)].mean()) for d in np.unique(g11[z11]) if int((z11 & (g11 == d)).sum()) >= 10]
+        c11[nazwa][str(th)] = {"P": round(tp / max(1, int(z11.sum())), 4), "R": round(tp / max(1, int(t11.sum())), 4), "wierszy": int(z11.sum()),
+                               "dok": len(dok), "dok_P95": round(float(np.mean([x >= 0.95 for x in dok])), 3) if dok else None}
+    zle = np.bincount(yt[(s11 >= 0.9) & ~t11], minlength=len(ROLE)); c11[nazwa]["mylone"] = {ROLE[i]: int(zle[i]) for i in zle.argsort()[::-1][:4] if zle[i]}
+    print("cele: C11 " + nazwa + " " + "; ".join(f"{t}: P {v['P']:.3f} R {v['R']:.3f} dok {v['dok_P95']}" for t, v in c11[nazwa].items() if t != "mylone") + f"; mylone {c11[nazwa]['mylone']}", flush=True)
+zal["C11_progi_rol"] = {"ok": True, "progi": c11}
 # C7: odporność na marginesy skanu (F1 pagina+numer na teście przesuniętym wobec zwykłego)
 def f1_pn(pred):
     out = {}
