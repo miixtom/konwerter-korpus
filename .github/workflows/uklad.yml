@@ -1,0 +1,19 @@
+name: Modele układu strony
+# KonwerterPDF #299: porównanie obecnego modelu układu (layout_cdla) z gotowymi na wolnej licencji. Tylko dane publiczne (DocLayNet).
+on:
+  push:
+    branches: [ 'ccr-uklad-*' ]
+    paths: [ 'uklad.conf' ]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q onnxruntime onnx numpy opencv-python-headless pyarrow huggingface_hub pillow
+      - name: Próba
+        run: python3 skrypty/uklad.py $(grep -v '^#' uklad.conf)
