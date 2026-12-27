@@ -95,7 +95,8 @@ def porownaj(stron="400", ktore="cdla,s,v4"):
     from huggingface_hub import hf_hub_download
     from PIL import Image
     cv2.setNumThreads(1); F = modele(ktore.split(",")); n = int(stron); r = np.random.default_rng(293)
-    pl = sorted(x for x in HfApi().list_repo_files("docling-project/DocLayNet-v1.2", repo_type="dataset") if "/val-" in x); print("pliki val:", len(pl))
+    pl = sorted(x for x in HfApi().list_repo_files("docling-project/DocLayNet-v1.2", repo_type="dataset") if x.endswith(".parquet") and "/train" not in x)
+    pl = [x for x in pl if "/val" in x] or pl; print("pliki:", pl); assert pl
     St = defaultdict(lambda: np.zeros(3)); Ra = defaultdict(lambda: np.zeros(3)); Sk = defaultdict(int); Cz = defaultdict(list); ile = defaultdict(int); par = 0; na = -(-n // len(pl))
     for f in pl:
         t = pq.ParquetFile(hf_hub_download("docling-project/DocLayNet-v1.2", f, repo_type="dataset")); wz = 0
