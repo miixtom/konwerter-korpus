@@ -1,0 +1,466 @@
+{
+ "role_uzyte": [
+  "tekst",
+  "nag1",
+  "nag2",
+  "nag3",
+  "pagina",
+  "numer",
+  "spis",
+  "lista",
+  "podpis"
+ ],
+ "miary": {
+  "tekst": {
+   "P": 0.987,
+   "R": 0.98,
+   "F1": 0.984,
+   "n": 573764
+  },
+  "nag1": {
+   "P": 0.709,
+   "R": 0.762,
+   "F1": 0.734,
+   "n": 4055
+  },
+  "nag2": {
+   "P": 0.711,
+   "R": 0.543,
+   "F1": 0.616,
+   "n": 3689
+  },
+  "nag3": {
+   "P": 0.466,
+   "R": 0.331,
+   "F1": 0.387,
+   "n": 5408
+  },
+  "pagina": {
+   "P": 0.773,
+   "R": 0.911,
+   "F1": 0.836,
+   "n": 9732
+  },
+  "numer": {
+   "P": 0.762,
+   "R": 0.88,
+   "F1": 0.817,
+   "n": 5927
+  },
+  "spis": {
+   "P": 0.655,
+   "R": 0.917,
+   "F1": 0.764,
+   "n": 2324
+  },
+  "lista": {
+   "P": 0.701,
+   "R": 0.813,
+   "F1": 0.753,
+   "n": 15692
+  },
+  "podpis": {
+   "P": 0.927,
+   "R": 0.964,
+   "F1": 0.945,
+   "n": 3521
+  }
+ },
+ "makro_F1": 0.7596,
+ "zalozenia": {
+  "C1_rozlacznosc_po_dokumentach": {
+   "ok": true,
+   "grupa": "oai",
+   "wspolne_oai_trening_test": 0,
+   "remedium": ""
+  },
+  "C2_tylko_czyste": {
+   "ok": true,
+   "odrzucone_brak_ponad_15": 1,
+   "dok_niekompletne_lub_przeglad": 858
+  },
+  "C5_doclaynet": {
+   "ok": true,
+   "dokumentow_w_treningu": 0,
+   "wlaczone": false,
+   "remedium": ""
+  },
+  "C8_kopie_oai": {
+   "ok": true,
+   "limit": 999,
+   "pominieto_dokumentow": 0,
+   "najwiecej_kopii_przed_limitem": 11,
+   "remedium": ""
+  },
+  "C3_bez_ksiazek_oceny": {
+   "ok": true,
+   "kolizje": [],
+   "remedium": ""
+  },
+  "C4_licznosc_rol": {
+   "ok": true,
+   "trening": {
+    "tekst": 1275685,
+    "nag1": 105734,
+    "nag2": 70424,
+    "nag3": 89853,
+    "pagina": 188030,
+    "numer": 134156,
+    "spis": 47805,
+    "lista": 381706,
+    "podpis": 82337
+   },
+   "test": {
+    "tekst": 573764,
+    "nag1": 4055,
+    "nag2": 3689,
+    "nag3": 5408,
+    "pagina": 9732,
+    "numer": 5927,
+    "spis": 2324,
+    "lista": 15692,
+    "podpis": 3521
+   },
+   "za_malo": [],
+   "remedium": ""
+  },
+  "C5_krzywa_uczenia": {
+   "ok": true,
+   "krzywa": [
+    {
+     "frac": 1.0,
+     "dok": 9446,
+     "wierszy": 2375730,
+     "makro_F1": 0.7596,
+     "iteracje": 2000
+    }
+   ],
+   "wzrost_ostatni_krok_pkt": null,
+   "wniosek": "nie mierzono (KRZYWA=0)"
+  },
+  "C9_przesuniecia": {
+   "ok": true,
+   "makro_F1_argmax": 0.7596,
+   "makro_F1_przesuniete": 0.7626,
+   "delta": {
+    "tekst": 1.2,
+    "nag1": -0.3,
+    "nag2": -0.8,
+    "nag3": 0.9,
+    "pagina": -0.5,
+    "numer": -0.8,
+    "spis": 1.1,
+    "lista": 0.7,
+    "podpis": -1.4
+   },
+   "role_po": {
+    "tekst": {
+     "P": 0.985,
+     "R": 0.986,
+     "F1": 0.985
+    },
+    "nag1": {
+     "P": 0.794,
+     "R": 0.724,
+     "F1": 0.758
+    },
+    "nag2": {
+     "P": 0.874,
+     "R": 0.433,
+     "F1": 0.579
+    },
+    "nag3": {
+     "P": 0.436,
+     "R": 0.341,
+     "F1": 0.382
+    },
+    "pagina": {
+     "P": 0.834,
+     "R": 0.891,
+     "F1": 0.861
+    },
+    "numer": {
+     "P": 0.792,
+     "R": 0.834,
+     "F1": 0.812
+    },
+    "spis": {
+     "P": 0.655,
+     "R": 0.917,
+     "F1": 0.764
+    },
+    "lista": {
+     "P": 0.75,
+     "R": 0.789,
+     "F1": 0.769
+    },
+    "podpis": {
+     "P": 0.958,
+     "R": 0.947,
+     "F1": 0.952
+    }
+   },
+   "remedium": ""
+  },
+  "C10_cele_O2_O3": {
+   "ok": true,
+   "O2_F1": 0.7001,
+   "O2_P": 0.8416,
+   "O2_R": 0.5994,
+   "prog": 0.725,
+   "O2_F1_prog_0_5": 0.6952,
+   "O3_poziom_trafny": 0.8263,
+   "cel_O2": 0.9,
+   "cel_O3": 0.85,
+   "remedium": "O2 poniżej celu — audyt 10.12: pogrubienie (E1), definicja etykiet, poziomy z dokumentu"
+  },
+  "C6_usuwanie_pagin": {
+   "ok": true,
+   "progi": {
+    "0.0": {
+     "P": 0.8259,
+     "R": 0.9655,
+     "usuniete_nie_pagina": 3186,
+     "z_tego_tekst": 2410
+    },
+    "0.5": {
+     "P": 0.8357,
+     "R": 0.9602,
+     "usuniete_nie_pagina": 2956,
+     "z_tego_tekst": 2229
+    },
+    "0.7": {
+     "P": 0.8637,
+     "R": 0.9034,
+     "usuniete_nie_pagina": 2233,
+     "z_tego_tekst": 1710
+    },
+    "0.9": {
+     "P": 0.8953,
+     "R": 0.8074,
+     "usuniete_nie_pagina": 1478,
+     "z_tego_tekst": 1147
+    }
+   }
+  },
+  "C11_progi_rol": {
+   "ok": true,
+   "progi": {
+    "lista": {
+     "0.5": {
+      "P": 0.7085,
+      "R": 0.8107,
+      "wierszy": 17956,
+      "dok": 210,
+      "dok_P95": 0.41
+     },
+     "0.7": {
+      "P": 0.784,
+      "R": 0.7657,
+      "wierszy": 15326,
+      "dok": 199,
+      "dok_P95": 0.492
+     },
+     "0.8": {
+      "P": 0.8229,
+      "R": 0.7331,
+      "wierszy": 13980,
+      "dok": 190,
+      "dok_P95": 0.553
+     },
+     "0.9": {
+      "P": 0.8654,
+      "R": 0.6654,
+      "wierszy": 12066,
+      "dok": 184,
+      "dok_P95": 0.652
+     },
+     "0.95": {
+      "P": 0.8983,
+      "R": 0.5842,
+      "wierszy": 10205,
+      "dok": 176,
+      "dok_P95": 0.722
+     },
+     "0.98": {
+      "P": 0.9322,
+      "R": 0.4512,
+      "wierszy": 7595,
+      "dok": 159,
+      "dok_P95": 0.824
+     },
+     "mylone": {
+      "tekst": 1502,
+      "nag3": 77,
+      "pagina": 39,
+      "nag2": 3
+     }
+    },
+    "naglowek": {
+     "0.5": {
+      "P": 0.7561,
+      "R": 0.6433,
+      "wierszy": 11190,
+      "dok": 278,
+      "dok_P95": 0.219
+     },
+     "0.7": {
+      "P": 0.8314,
+      "R": 0.6045,
+      "wierszy": 9563,
+      "dok": 260,
+      "dok_P95": 0.354
+     },
+     "0.8": {
+      "P": 0.87,
+      "R": 0.5851,
+      "wierszy": 8845,
+      "dok": 250,
+      "dok_P95": 0.444
+     },
+     "0.9": {
+      "P": 0.9095,
+      "R": 0.5473,
+      "wierszy": 7914,
+      "dok": 230,
+      "dok_P95": 0.57
+     },
+     "0.95": {
+      "P": 0.9315,
+      "R": 0.498,
+      "wierszy": 7032,
+      "dok": 213,
+      "dok_P95": 0.662
+     },
+     "0.98": {
+      "P": 0.9458,
+      "R": 0.4222,
+      "wierszy": 5871,
+      "dok": 182,
+      "dok_P95": 0.687
+     },
+     "mylone": {
+      "tekst": 683,
+      "spis": 10,
+      "podpis": 9,
+      "pagina": 8
+     }
+    },
+    "podpis": {
+     "0.5": {
+      "P": 0.932,
+      "R": 0.9619,
+      "wierszy": 3634,
+      "dok": 54,
+      "dok_P95": 0.63
+     },
+     "0.7": {
+      "P": 0.9441,
+      "R": 0.9551,
+      "wierszy": 3562,
+      "dok": 54,
+      "dok_P95": 0.667
+     },
+     "0.8": {
+      "P": 0.95,
+      "R": 0.95,
+      "wierszy": 3521,
+      "dok": 54,
+      "dok_P95": 0.722
+     },
+     "0.9": {
+      "P": 0.9575,
+      "R": 0.9404,
+      "wierszy": 3458,
+      "dok": 53,
+      "dok_P95": 0.755
+     },
+     "0.95": {
+      "P": 0.9657,
+      "R": 0.9287,
+      "wierszy": 3386,
+      "dok": 52,
+      "dok_P95": 0.788
+     },
+     "0.98": {
+      "P": 0.972,
+      "R": 0.9066,
+      "wierszy": 3284,
+      "dok": 50,
+      "dok_P95": 0.86
+     },
+     "mylone": {
+      "tekst": 127,
+      "pagina": 11,
+      "numer": 4,
+      "nag1": 2
+     }
+    },
+    "spis": {
+     "0.5": {
+      "P": 0.66,
+      "R": 0.9161,
+      "wierszy": 3226,
+      "dok": 70,
+      "dok_P95": 0.186
+     },
+     "0.7": {
+      "P": 0.6673,
+      "R": 0.9079,
+      "wierszy": 3162,
+      "dok": 70,
+      "dok_P95": 0.2
+     },
+     "0.8": {
+      "P": 0.6715,
+      "R": 0.9015,
+      "wierszy": 3120,
+      "dok": 70,
+      "dok_P95": 0.2
+     },
+     "0.9": {
+      "P": 0.6827,
+      "R": 0.8795,
+      "wierszy": 2994,
+      "dok": 68,
+      "dok_P95": 0.221
+     },
+     "0.95": {
+      "P": 0.6877,
+      "R": 0.849,
+      "wierszy": 2869,
+      "dok": 67,
+      "dok_P95": 0.239
+     },
+     "0.98": {
+      "P": 0.6913,
+      "R": 0.7883,
+      "wierszy": 2650,
+      "dok": 65,
+      "dok_P95": 0.262
+     },
+     "mylone": {
+      "tekst": 871,
+      "lista": 58,
+      "nag3": 15,
+      "nag2": 5
+     }
+    }
+   }
+  },
+  "C7_marginesy": {
+   "ok": true,
+   "F1_zwykle": {
+    "pagina": 0.8362,
+    "numer": 0.8165
+   },
+   "F1_margines": {
+    "pagina": 0.8362,
+    "numer": 0.8161
+   },
+   "spadek_maks_pkt": 0.04,
+   "remedium": ""
+  }
+ },
+ "wynik": "OK"
+}
