@@ -71,7 +71,7 @@ jobs:
         with: { path: czesci, pattern: 'czesc-*' }
       - name: Paczka
         env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
-        run: pip install -q rapidfuzz lxml; bash skrypty/raport_paczka.sh /tmp/n
+        run: pip install -q rapidfuzz lxml pypdf pdfminer.six pdfplumber; bash skrypty/raport_paczka.sh /tmp/n
       - name: Raport (zielono = bez spadków; czerwono = spadek albo braki)
         run: |
           mkdir -p czesci; N=; [ "$NEG" = 1 ] && N=--negatywna
