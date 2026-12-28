@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Modele układu strony (KonwerterPDF #299). uklad.py sonda — pliki, licencje, wejścia i wyjścia modeli."""
 import sys, os, glob, json
-from huggingface_hub import HfApi, snapshot_download
+
 MODELE = {"v4": "aloudreader/PP-DocLayoutV4-int8", "s": "stefanj0/PP-DocLayout-S-ONNX"}
 
 
 def sonda():
+    from huggingface_hub import HfApi, snapshot_download
     import onnxruntime as ort
     for k, r in MODELE.items():
         i = HfApi().model_info(r); print("##", k, r, "licencja:", getattr(i.card_data, "license", None), "aut:", i.author, flush=True)
@@ -32,10 +33,64 @@ KL_S = "paragraph_title image text number abstract content figure_title formula 
 KL_V4 = "abstract algorithm aside_text chart content display_formula doc_title figure_title footer footer_image footnote formula_number header header_image image inline_formula number paragraph_title reference reference_content seal table text vertical_text vision_footnote".split()
 
 
+def ramki_v4(rows, h, w):
+    """v4_layout.py (omnidocai/PP-DocLayoutV4), model_boxes. Kolejności czytania nie oceniamy."""
+    import numpy as np
+    if rows.ndim != 2 or rows.shape[1] != 10:
+        raise ValueError(f"V4: oczekiwano klasy, wyniku i czterech punktów, jest {rows.shape}")
+    boxes = []
+    for row in sorted(rows[rows[:, 1] > .5], key=lambda r: -r[1]):
+        cls = int(row[0])
+        quad = row[2:].reshape(4, 2) + np.array([w, h], np.float32) / 1600
+        x, y = quad.min(0)
+        u, v = quad.max(0)
+        area = (u - x) * (v - y)
+        if area <= 0:
+            continue
+        for a, b, c, d, k, _ in boxes:
+            inter = max(0, min(c, u) - max(x, a)) * max(0, min(d, v) - max(y, b))
+            if inter > (.6 if cls == k else .98) * (area + (c - a) * (d - b) - inter):
+                break
+        else:
+            boxes.append((x, y, u, v, cls, float(row[1])))
+    limit = (.82 if w > h else .93) * w * h
+    small = [b for b in boxes if b[4] != 14 or (b[2]-b[0]) * (b[3]-b[1]) <= limit]
+    return [(max(0, round(x)), max(0, round(y)), min(w, round(u)), min(h, round(v)), NA[KL_V4[k]], score)
+            for x, y, u, v, k, score in small or boxes if NA[KL_V4[k]]]
+
+
+def test_v4():
+    import numpy as np
+    # Strona 1600 × 3200: przesunięcie (1, 2), pochylony tekst oraz rysunek.
+    rows = np.array([[22, .9, 20, 10, 300, 12, 295, 64, 18, 60],
+                     [14, .8, 10, 100, 240, 100, 240, 500, 10, 500],
+                     [14, .7, 0, 0, 1600, 0, 1600, 3200, 0, 3200]], np.float32)
+    assert [b[:5] for b in ramki_v4(rows, 3200, 1600)] == [
+        (19, 12, 301, 66, "tekst"), (11, 102, 241, 502, "rysunek")]
+
+
+def wariant(im, war):
+    import cv2
+    blur = cv2.GaussianBlur(im, (0, 0), float(war.rstrip("+")))
+    if war.endswith("+"):
+        return cv2.addWeighted(blur, 3, cv2.GaussianBlur(blur, (0, 0), 1.), -2, 0)
+    return blur
+
+
+def rozkladowka(left, right):
+    import numpy as np
+    a, ga = left
+    b, gb = right
+    w = a.shape[1]
+    return np.hstack((a, b)), ga + [(x+w, y, u+w, v, k) for x, y, u, v, k in gb]
+
+
 def modele(ktore):
     """Nazwa → funkcja obraz RGB → [(x0, y0, x1, y1, grupa, pewność)]. Jeden wątek, jak w aplikacji."""
     import numpy as np, cv2, onnxruntime as ort, urllib.request
+    from huggingface_hub import snapshot_download
     def sesja(f):
+        print("MODEL", os.path.basename(f), os.path.getsize(f), "B Apache-2.0")
         o = ort.SessionOptions(); o.intra_op_num_threads = 1; o.inter_op_num_threads = 1; o.log_severity_level = 3
         return ort.InferenceSession(f, o, providers=["CPUExecutionProvider"])
     M = np.array([.485, .456, .406], np.float32); S = np.array([.229, .224, .225], np.float32)
@@ -73,7 +128,7 @@ def modele(ktore):
         def v4(im):
             h, w = im.shape[:2]; x = (cv2.resize(im, (800, 800), interpolation=cv2.INTER_CUBIC) / 255.).astype(np.float32).transpose(2, 0, 1)[None]
             y = s4.run(None, {"image": x, "im_shape": np.array([[800, 800]], np.float32), "scale_factor": np.array([[800 / h, 800 / w]], np.float32)})[0]
-            return nms([(*map(float, r[2:6]), NA[KL_V4[int(r[0])]], float(r[1])) for r in y if r[1] > .5 and NA[KL_V4[int(r[0])]]])
+            return ramki_v4(y, h, w)
         R["v4"] = v4
     return R
 
@@ -87,17 +142,18 @@ def skan(im, r):
     ok, b = cv2.imencode(".jpg", np.clip(g, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 70]); return cv2.cvtColor(cv2.imdecode(b, 0), cv2.COLOR_GRAY2RGB)
 
 
-def porownaj(stron="400", ktore="cdla,s,v4"):
+def porownaj(stron="400", ktore="cdla,s,v4", war="czysta"):
     """DocLayNet v1.2, część „val” (ręczne ramki). Miary: F1 pola na grupę (nie zależy od tego, czy model łączy akapity), F1 ramek rysunków i tabel przy
     IoU ≥ 0,5 oraz sklejone łamy: ramka tekstu modelu, która w co najmniej połowie obejmuje dwie ramki tekstu stojące obok siebie."""
     import numpy as np, cv2, io, time, pyarrow.parquet as pq
     from collections import defaultdict
-    from huggingface_hub import hf_hub_download
+    from huggingface_hub import hf_hub_download, HfApi
     from PIL import Image
     cv2.setNumThreads(1); F = modele(ktore.split(",")); n = int(stron); r = np.random.default_rng(293)
     pl = sorted(x for x in HfApi().list_repo_files("docling-project/DocLayNet-v1.2", repo_type="dataset") if x.endswith(".parquet") and "/train" not in x)
-    pl = [x for x in pl if "/val" in x] or pl; print("pliki:", pl); assert pl
+    pl = [x for x in pl if "/val" in x]; print("pliki:", pl); assert pl
     St = defaultdict(lambda: np.zeros(3)); Ra = defaultdict(lambda: np.zeros(3)); Sk = defaultdict(int); Cz = defaultdict(list); ile = defaultdict(int); par = 0; na = -(-n // len(pl))
+    pending = None
     for f in pl:
         t = pq.ParquetFile(hf_hub_download("docling-project/DocLayNet-v1.2", f, repo_type="dataset")); wz = 0
         rg = list(range(t.num_row_groups)); r.shuffle(rg)
@@ -107,37 +163,46 @@ def porownaj(stron="400", ktore="cdla,s,v4"):
                 if wz >= na or r.random() < .5: continue
                 wz += 1; im = np.array(Image.open(io.BytesIO(row["image"]["bytes"])).convert("RGB")); h, w = im.shape[:2]; kat = row["metadata"]["doc_category"]; ile[kat] += 1
                 gt = [(x * w / 1025, y * h / 1025, (x + a) * w / 1025, (y + b) * h / 1025, DLN[c]) for (x, y, a, b), c in zip(row["bboxes"], row["category_id"])]
+                # Zachowaj też zużycie RNG z 52095073744, inaczej zmieni się próba.
+                scan = skan(im, r)
+                if war == "cała":
+                    if pending is None:
+                        pending = im, gt
+                        continue
+                    im, gt = rozkladowka(pending, (im, gt))
+                    pending = None
+                    h, w = im.shape[:2]
+                # Cięcie dokładnie na styku odtwarza oryginalne strony (wariant czysta).
+                obr = im if war in ("czysta", "cała") else scan if war == "skan" else wariant(im, war)
                 te = [b for b in gt if b[4] == "tekst"]
                 obok = [(a, b) for i, a in enumerate(te) for b in te[i + 1:] if (a[2] <= b[0] or b[2] <= a[0]) and min(a[3], b[3]) - max(a[1], b[1]) > .5 * min(a[3] - a[1], b[3] - b[1])]; par += len(obok)
-                for war, obr in (("czysta", im), ("skan", skan(im, r))):
-                    for m, fn in F.items():
-                        t0 = time.perf_counter(); P = fn(obr); Cz[m].append(time.perf_counter() - t0)
-                        for gr in GR:
-                            A = np.zeros((h // 4 + 1, w // 4 + 1), bool); B = A.copy()
-                            for x in gt:
-                                if x[4] == gr: A[int(x[1] / 4):int(x[3] / 4) + 1, int(x[0] / 4):int(x[2] / 4) + 1] = 1
-                            for x in P:
-                                if x[4] == gr: B[max(0, int(x[1] / 4)):max(0, int(x[3] / 4)) + 1, max(0, int(x[0] / 4)):max(0, int(x[2] / 4)) + 1] = 1
-                            v = np.array([(A & B).sum(), B.sum(), A.sum()], float); St[war, m, gr] += v; St[war, m, gr, kat] += v
-                        for gr in ("rysunek", "tabela"):
-                            a = [x for x in gt if x[4] == gr]; b = [x for x in P if x[4] == gr]; uz = set(); tr = 0
-                            for x in sorted(b, key=lambda x: -x[5]):
-                                k = [(max(0, min(x[2], y[2]) - max(x[0], y[0])) * max(0, min(x[3], y[3]) - max(x[1], y[1])), j) for j, y in enumerate(a) if j not in uz]
-                                if not k: continue
-                                c, j = max(k); y = a[j]
-                                if c / ((x[2] - x[0]) * (x[3] - x[1]) + (y[2] - y[0]) * (y[3] - y[1]) - c + 1e-6) >= .5: tr += 1; uz.add(j)
-                            Ra[war, m, gr] += (tr, len(b), len(a))
-                        cz = lambda p, b: max(0, min(p[2], b[2]) - max(p[0], b[0])) * max(0, min(p[3], b[3]) - max(p[1], b[1])) / max(1, (b[2] - b[0]) * (b[3] - b[1]))
-                        Sk[war, m] += sum(any(cz(p, a) >= .5 and cz(p, b) >= .5 for p in P if p[4] == "tekst") for a, b in obok)
+                for m, fn in F.items():
+                    t0 = time.perf_counter(); P = fn(obr); Cz[m].append(time.perf_counter() - t0)
+                    for gr in GR:
+                        A = np.zeros((h // 4 + 1, w // 4 + 1), bool); B = A.copy()
+                        for x in gt:
+                            if x[4] == gr: A[int(x[1] / 4):int(x[3] / 4) + 1, int(x[0] / 4):int(x[2] / 4) + 1] = 1
+                        for x in P:
+                            if x[4] == gr: B[max(0, int(x[1] / 4)):max(0, int(x[3] / 4)) + 1, max(0, int(x[0] / 4)):max(0, int(x[2] / 4)) + 1] = 1
+                        v = np.array([(A & B).sum(), B.sum(), A.sum()], float); St[war, m, gr] += v; St[war, m, gr, kat] += v
+                    for gr in ("rysunek", "tabela"):
+                        a = [x for x in gt if x[4] == gr]; b = [x for x in P if x[4] == gr]; uz = set(); tr = 0
+                        for x in sorted(b, key=lambda x: -x[5]):
+                            k = [(max(0, min(x[2], y[2]) - max(x[0], y[0])) * max(0, min(x[3], y[3]) - max(x[1], y[1])), j) for j, y in enumerate(a) if j not in uz]
+                            if not k: continue
+                            c, j = max(k); y = a[j]
+                            if c / ((x[2] - x[0]) * (x[3] - x[1]) + (y[2] - y[0]) * (y[3] - y[1]) - c + 1e-6) >= .5: tr += 1; uz.add(j)
+                        Ra[war, m, gr] += (tr, len(b), len(a))
+                    cz = lambda p, b: max(0, min(p[2], b[2]) - max(p[0], b[0])) * max(0, min(p[3], b[3]) - max(p[1], b[1])) / max(1, (b[2] - b[0]) * (b[3] - b[1]))
+                    Sk[war, m] += sum(any(cz(p, a) >= .5 and cz(p, b) >= .5 for p in P if p[4] == "tekst") for a, b in obok)
+    assert pending is None, "nieparzysta liczba stron"
     f1 = lambda v: 2 * v[0] / max(1, v[1] + v[2])
     print("WYNIK strony:", sum(ile.values()), dict(ile), "par łamów obok siebie:", par)
-    for war in ("czysta", "skan"):
-        for m in F:
-            print("WYNIK", war, m, "pole F1:", {g: round(f1(St[war, m, g]), 3) for g in GR}, "ramki F1 (P, R):", {g: tuple(round(float(x), 3) for x in (f1(v), v[0] / max(1, v[1]), v[0] / max(1, v[2]))) for g in ("rysunek", "tabela") for v in [Ra[war, m, g]]},
-                  "sklejone łamy na 100 par:", round(100 * Sk[war, m] / max(1, par), 1))
-    for k in ile: print("WYNIK skan", k, {m: {g: round(f1(St["skan", m, g, k]), 3) for g in GR if St["skan", m, g, k][2]} for m in F})
-    for m in F: print("WYNIK czas s/str. 1 wątek", m, "mediana", round(float(np.median(Cz[m])), 3))
+    for m in F:
+        print("WYNIK", war, m, "pole F1:", {g: round(float(f1(St[war, m, g])), 3) for g in GR}, "ramki F1 (P, R):", {g: tuple(round(float(x), 3) for x in (f1(v), v[0] / max(1, v[1]), v[0] / max(1, v[2]))) for g in ("rysunek", "tabela") for v in [Ra[war, m, g]]},
+              "sklejone łamy na 100 par:", round(100 * Sk[war, m] / max(1, par), 1))
+    for m in F: print("WYNIK czas s/str. 1 wątek", m, "mediana", round(float(np.median(Cz[m]) / (2 if war == "cała" else 1)), 3))
 
 
 if __name__ == "__main__":
-    {"sonda": sonda, "porownaj": porownaj}[sys.argv[1]](*sys.argv[2:])
+    {"test": test_v4, "sonda": sonda, "porownaj": porownaj}[sys.argv[1]](*sys.argv[2:])
