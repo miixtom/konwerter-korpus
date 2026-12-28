@@ -2,9 +2,9 @@
 
 **Wynik: ⛔ SPADEK**
 
-- Nowa: 1.66.0, SHA 0359338494 • poprzednia: 1.65.0, SHA ba829f039f • miary: SHA a788eda39d
+- Nowa: 1.66.0, SHA 0359338494 • poprzednia: 1.65.0, SHA ba829f039f • miary: SHA 0c215e515a
 - Zestaw: roboczy (dev), pełny, książek 40, policzonych w obu wersjach 40, stron 5165
-- O1: 4/6 progów na średnich (paginy3, listy2) • przebieg: https://github.com/miixtom/konwerter-korpus/actions/runs/52386798153
+- O1: 4/6 progów na średnich (paginy3, listy2) • przebieg: https://github.com/miixtom/konwerter-korpus/actions/runs/52390207924
 
 | Miara | 1.65.0 | 1.66.0 | Cel | Książek w celu | Bez wyniku |
 |---|---:|---:|---:|---:|---:|
@@ -40,7 +40,7 @@ W miarach, które są już w celu, największa: O4 menu czytnika, brak tytułu w
 ## Czego nie policzono
 - Książki: brak braków
 - Strony bez warstwy tekstowej (nie da się ocenić): 63: B005_pl s. 1, 5, 7, 91 i 4 innych; B403_pl s. 2, 6, 16, 68 i 4 innych; B510_pl s. 1, 19, 21, 45 i 3 innych; B101_pl s. 1, 3, 150, 152
-- Strony, których tekst prawie zniknął z wyniku: 28: B001_pl s. 33, 56, 131, 141; B107_pl s. 46, 66, 129; B210_en s. 94, 95, 96, 97 i 9 innych; B309_pl s. 115
+- Strony, których tekst prawie zniknął z wyniku: 0
 
 Uwagi: O2 i O6 mają przyczyny oszacowane z ręcznie oznaczonej próbki #337, zysk O6 liczony na `listy3`. O7 nie ma podziału na przyczyny.
 „Bez wyniku” obejmuje też książki, których miara nie dotyczy (np. bez drukowanego spisu); książki z awarią są wymienione wyżej.
