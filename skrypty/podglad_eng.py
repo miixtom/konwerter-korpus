@@ -1,25 +1,12 @@
 #!/usr/bin/env python3
-"""Tymczasowe: próbka linii do obejrzenia (szyfrowana kluczem sesji) i liczby. podglad_eng.py <x> <wyj>"""
-import collections, glob, json, os, random, shutil, sys
-from concurrent.futures import ThreadPoolExecutor
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pomiar_linii import czytaj, LICZBA
-import cudzyslowy as C
-x, wyj = sys.argv[1:]; os.makedirs(wyj + "/l", exist_ok=True); ex = ThreadPoolExecutor(4); L = []; rr = random.Random(11)
-gt = lambda f: " ".join(open(f[:-4] + ".gt.txt", encoding="utf-8").read().split()); K = collections.Counter
-def daj(f, **k): shutil.copy(f, wyj + "/l/"); L.append(dict(f=os.path.basename(f), gt=gt(f), **k))
-F = sorted(glob.glob(x + "/**/test/WS-*_en*_*_*.jpg", recursive=True)); G = [gt(f) for f in F]; O = {m: list(ex.map(lambda f: czytaj(f, m, "eng"), F)) for m in ("oficjalny", "obecny", "nowy")}
-print("linie testowe stare-en", len(F))
-for m, o in O.items(): print(m, "zgubione", sum(sum((K(LICZBA.findall(a)) - K(LICZBA.findall(b))).values()) for a, b in zip(G, o)), "dodane", sum(sum((K(LICZBA.findall(b)) - K(LICZBA.findall(a))).values()) for a, b in zip(G, o)))
-for i, f in enumerate(F):
-    if any(K(LICZBA.findall(O[m][i])) - K(LICZBA.findall(G[i])) for m in ("obecny", "nowy")): daj(f, typ="liczby", o={m: O[m][i] for m in O})
-for j, lg in (("en", "eng"), ("pl", "pol")):
-    for gr, pre in (("stare", "WS"), ("nowe", "BN")):
-        A = sorted(glob.glob(f"{x}/**/{pre}-*_{j}*_*_*.jpg", recursive=True)); T = [gt(f) for f in A]; zn = K(c for t in T for c in t if c in "\"'“”„’‘"); P = [(f, t) for f, t in zip(A, T) if set(t) & set("\"'")]
-        print(gr, j, "linii", len(A), "z prostym znakiem", len(P), dict(zn)); rr.shuffle(P); P = P[:2500]; st = K(); zz = K(); B = collections.defaultdict(list)
-        for (f, t), o in zip(P, ex.map(lambda p: czytaj(p[0], "oficjalny", lg), P)):
-            s, w = C.decyzja(t, o); st[s] += 1; zz.update(f"{t[i]}→{z}" for i, z in C.pary(t, o)); B[s].append((f, o, w))
-        print("   decyzje", dict(st), "odczyt w miejscu prostego:", zz.most_common(12))
-        for s, v in B.items():
-            for f, o, w in v[:40 if s == "popraw" else 20]: daj(f, typ=f"cudz-{gr}-{j}-{s}", o={"oficjalny": o}, w=w)
-json.dump(L, open(wyj + "/l.json", "w"), ensure_ascii=False)
+"""Tymczasowe: próbka po regule cudzysłowów. podglad_eng.py <przed> <po> <wyj>"""
+import glob, json, os, random, shutil, sys
+a, b, w = sys.argv[1:]; os.makedirs(w + "/l"); L = []; G = lambda f: open(f, encoding="utf-8").read().strip(); X = {"popraw": [], "bez zmian": []}
+for f in sorted(glob.glob(b + "/**/WS-*.gt.txt", recursive=True)):
+    p, t = G(a + f[len(b):]), G(f)
+    if p != t: X["popraw"].append((f, p, t))
+    elif set(p) & set("\"'"): X["bez zmian"].append((f, p, t))
+for s, k in (("popraw", 80), ("bez zmian", 40)):
+    random.Random(77).shuffle(X[s])
+    for f, p, t in X[s][:k]: j = f[:-7] + ".jpg"; shutil.copy(j, w + "/l/"); L.append(dict(f=os.path.basename(j), gt=p, w=t, typ=s, o={"oficjalny": ""}))
+json.dump(L, open(w + "/l.json", "w"), ensure_ascii=False)

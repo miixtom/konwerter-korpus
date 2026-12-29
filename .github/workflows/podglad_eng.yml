@@ -2,14 +2,19 @@ name: Podgląd linii eng (tymczasowe)
 on:
   push:
     branches: [claude/trening-ocr-czysty]
-    paths: [.github/workflows/podglad_eng.yml]
+    paths: [skrypty/podglad_eng.py]
 permissions:
   contents: write
-  actions: read
 jobs:
   probki:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
-      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
-        run: gh run download 52627447830 -n podglad -D a -R $R; mv a/w.enc podglad_eng_2912.tar.enc; mv a/h.rsa podglad_eng_2912.klucz; gh release upload probki podglad_eng_2912.* -R $R
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q pillow rapidfuzz numpy requests pymupdf
+          mkdir p x; gh release download dane -p 'czyste_linie_stare-*' -D p -R $R; for f in p/*.enc; do t=x/$(basename $f .tar.enc); mkdir $t; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $t; done
+          cp -r x x0; bash skrypty/oficjalne.sh ofic; OFIC=$PWD/ofic/int8 python3 skrypty/cudzyslowy.py x; python3 skrypty/podglad_eng.py x0 x w
+          openssl rand -hex 32 > h; tar cf - w | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:h -out podglad_eng_2912b.tar.enc; openssl pkeyutl -encrypt -pubin -inkey dane/czyste/podglad.pub -pkeyopt rsa_padding_mode:oaep -in h -out podglad_eng_2912b.klucz
+          gh release upload probki podglad_eng_2912b.* -R $R
