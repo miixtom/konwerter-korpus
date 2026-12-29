@@ -11,12 +11,12 @@ jobs:
   bramka:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs: { j: "${{ steps.p.outputs.j }}", m: "${{ steps.p.outputs.m }}", k: "${{ steps.p.outputs.k }}", z: "${{ steps.p.outputs.z }}" }
+    outputs: { j: "${{ steps.p.outputs.j }}", m: "${{ steps.p.outputs.m }}", k: "${{ steps.p.outputs.k }}", t: "${{ steps.p.outputs.t }}", z: "${{ steps.p.outputs.z }}" }
     env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./trening_czysty.conf; { echo "j=$JEZYK"; echo "m=$MINUTY"; echo "k=$KROKI"; echo "z=$ZNACZNIK"; echo "dane=$DANE_RUN"; echo "sz=$SZTUCZNE"; } >> $GITHUB_OUTPUT
+        run: . ./trening_czysty.conf; { echo "j=$JEZYK"; echo "m=$MINUTY"; echo "k=$WARIANTY"; echo "t=$TRYB"; echo "z=$ZNACZNIK"; echo "dane=$DANE_RUN"; echo "sz=$SZTUCZNE"; } >> $GITHUB_OUTPUT
       - name: Dane i kontrola W5, W6, licencji, podziału, sum
         env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
         run: |
@@ -39,11 +39,11 @@ jobs:
         with: { name: czcionki, path: j/, retention-days: 30 }
   trening:
     needs: bramka
-    # wydanie „modele” dostaje tylko pełny trening; próby zostają artefaktem z samymi liczbami
+    # wydanie „modele” dostaje tylko pełny trening; próby zostawiają same liczby
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    strategy: { fail-fast: false, matrix: { krok: "${{ fromJson(needs.bramka.outputs.k) }}" } }
-    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", LG: "${{ needs.bramka.outputs.j }}", ZN: "${{ needs.bramka.outputs.z }}-lr${{ matrix.krok }}" }
+    strategy: { fail-fast: false, max-parallel: 2, matrix: { w: "${{ fromJson(needs.bramka.outputs.k) }}" } }
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", LG: "${{ needs.bramka.outputs.j }}", ZN: "${{ needs.bramka.outputs.z }}-${{ matrix.w.zestaw }}-${{ matrix.w.krok }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -56,9 +56,10 @@ jobs:
           for f in ob/*.enc; do mkdir -p t; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C t
             [ "$(md5sum < t/out/int8/$LG.traineddata | cut -c1-32)" = "$(awk -v l=$LG '$2 == l {print $1}' dane/czyste/obecne.md5)" ] && cp t/out/int8/$LG.traineddata obecny/; rm -rf t; done; ls -l obecny/$LG.traineddata
       - name: Trening i pomiar
-        run: bash skrypty/trenuj_czyste.sh $LG ${{ needs.bramka.outputs.m }} ${{ matrix.krok }} $ZN
+        run: bash skrypty/trenuj_czyste.sh $LG ${{ needs.bramka.outputs.m }} ${{ matrix.w.krok }} ${{ matrix.w.zestaw }} ${{ needs.bramka.outputs.t }} $ZN
       - name: Model zaszyfrowany do wydania
+        if: needs.bramka.outputs.t == 'pelny'
         run: gh release upload modele model_${LG}_$ZN.tar.enc -R $R
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "wyniki-${{ matrix.krok }}", path: wyniki/, retention-days: 30 }
+        with: { name: "wyniki-${{ matrix.w.zestaw }}-${{ matrix.w.krok }}", path: wyniki/, retention-days: 30 }

@@ -96,7 +96,7 @@ def lista(plik, lang, sh, nsh):
 
 def nowe(lang, sh, nsh, W, O, rej):
     import fitz, k5_pobierz as K, linie
-    K.OUT = W; pelne = K.degrade; mx = int(os.environ.get("MAXLINII", "15")); L = lista("lista.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]
+    K.OUT = W; pelne = K.degrade; mx = int(os.environ.get("MAXLINII", "30")); L = lista("lista.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]
     dane = {}
     def pobierz(d): time.sleep(1); r = K.get(d["adres"]); return d, r.content if r is not None else None
     def zrob(d, b):
@@ -128,10 +128,18 @@ def nowe(lang, sh, nsh, W, O, rej):
 
 def stare(lang, sh, nsh, W, O, rej):
     os.environ.update(OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
-    chce = int(os.environ.get("KSIAZEK", "85")); chce = min(chce, int(os.environ.get("ILE", "9999"))); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
-    pob = P.get; SUMY = threading.local()
+    chce = int(os.environ.get("KSIAZEK", "30")); chce = min(chce, int(os.environ.get("ILE", "9999"))); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
+    SUMY = threading.local(); POBIERANIE = threading.Lock()
     def get(url):
-        b = pob(url)
+        """Jeden plik naraz; przy 429 czekamy tyle, ile każe serwer (Retry-After), a bez wskazówki 90 s."""
+        b = None
+        with POBIERANIE:
+            for _ in range(10):
+                r = P.S.get(url, timeout=600); time.sleep(2)
+                if r.status_code == 200: b = r.content; break
+                P.DIAG.append(f"HTTP {r.status_code}, Retry-After {r.headers.get('Retry-After', 'brak')}")
+                if r.status_code not in (429, 503) or time.time() > T_END: break
+                w = r.headers.get("Retry-After", ""); time.sleep(min(900, int(w) + 5 if w.isdigit() else 90))
         if b is not None and hashlib.sha1(b).hexdigest() != SUMY.sha1: raise ValueError("suma skanu inna niż na liście")
         return b
     P.get = get
@@ -167,10 +175,10 @@ def stare(lang, sh, nsh, W, O, rej):
             try: p = ksiazka(d)
             except Exception as e: p = str(e) if "suma skanu" in str(e) else "wyjątek " + type(e).__name__
             with LOCK: ODRZ["dok.: " + (p or "przyjęty")] += 1; aut[a] -= bool(p)
-    W_ = [threading.Thread(target=watek) for _ in range(3)]; [t.start() for t in W_]; [t.join() for t in W_]
+    W_ = [threading.Thread(target=watek) for _ in range(2)]; [t.start() for t in W_]; [t.join() for t in W_]
     print("powody:", dict(ODRZ)); print("diagnostyka:", collections.Counter(re.sub(r"https?://\S+|\d{4,}", "…", x)[:90] for x in P.DIAG).most_common(8), flush=True)
     if not META: raise SystemExit("żadnej książki")
-    env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "18"))
+    env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "30"))
     subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True); shutil.rmtree(f"{W}/raw/docs")
     n = os.cpu_count() or 2
     pr = [subprocess.Popen([sys.executable, f"{SK}/k4_linie.py"], env=dict(env, OUT=f"{W}/l", SHARD=str(i), NSHARD=str(n)), stdout=subprocess.DEVNULL) for i in range(n)]
