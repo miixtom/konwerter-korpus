@@ -29,7 +29,8 @@ jobs:
         run: gh release view dane -R $R --json assets --jq '.assets[].name' > jest.txt; for f in p/*.tar.enc; do grep -qx $(basename $f) jest.txt || gh release upload dane $f -R $R; done
       - name: Strony sztuczne
         run: |
-          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils >/dev/null
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null
+          bash skrypty/oficjalne.sh ofic; OFIC=$PWD/ofic/int8 python3 skrypty/kapitaliki.py x
           for i in 0 1 2 3; do CZESC=$i/4 python3 -W ignore skrypty/sztuczne_linie.py x dane/czyste/znaki.txt $((${{ steps.p.outputs.sz }} / 4)) sz$i 150 & done; wait
           mkdir -p x/sz/linie/trening j; mv sz?/linie/trening/* x/sz/linie/trening/; cp sz0/czcionki.json j/; ls x/sz/linie/trening/*.jpg | wc -l
           tar cf - x | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out razem.tar.enc

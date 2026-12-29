@@ -59,7 +59,7 @@ jobs:
           for f in p/*.tar.enc; do d=x/$(basename $f .tar.enc); mkdir $d; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $d; done
           python3 -c "import json,glob,sys; json.dump({f[2:-15]: json.load(open(f)) for f in sorted(glob.glob('p/*.odrzucone.json'))}, open('w/odrzucone.json','w'), ensure_ascii=False, indent=0)"
           python3 skrypty/kontrola_linii.py x w/zrodla.jsonl w/linie.stat.json | tee w/kontrola.txt; W=${PIPESTATUS[0]}
-          python3 skrypty/podglad_linii.py x 50 a.png; openssl smime -encrypt -binary -aes256 -outform DER -in a.png -out w/podglad.der dane/czyste/podglad.pem
+          [ ! -s dane/czyste/podglad.pem ] || { python3 skrypty/podglad_linii.py x 50 a.png; openssl smime -encrypt -binary -aes256 -outform DER -in a.png -out w/podglad.der dane/czyste/podglad.pem; }
           # wydanie dopiero po pełnej kontroli (lista dozwolona, W6); nazwa już zajęta = błąd, nigdy nadpisanie
           if [ $W = 0 ] && [ $TRYB = pelny ]; then gh release upload dane p/*.tar.enc -R ${{ github.repository }}; fi
           exit $W
