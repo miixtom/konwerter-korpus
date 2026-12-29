@@ -4,7 +4,7 @@
 
 - Nowa: 1.66.0, SHA 0359338494 • poprzednia: 1.65.0, SHA ba829f039f • miary: SHA 0c215e515a
 - Zestaw: roboczy (dev), pełny, książek 40, policzonych w obu wersjach 40, stron 5165
-- O1: 4/6 progów na średnich (paginy3, listy2) • przebieg: https://github.com/miixtom/konwerter-korpus/actions/runs/52390207924
+- O1: 4/6 progów na średnich (paginy3, listy2) • przebieg: https://github.com/miixtom/konwerter-korpus/actions/runs/52470244905
 
 | Miara | 1.65.0 | 1.66.0 | Cel | Książek w celu | Bez wyniku |
 |---|---:|---:|---:|---:|---:|
