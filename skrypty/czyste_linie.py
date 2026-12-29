@@ -31,6 +31,21 @@ def podzial(d):
     return "test" if m < 11 else "dobor" if m < 16 else "trening"
 
 
+def lekkie(dok):
+    """Które dokumenty (część a/b/c publikacji) dostają lekkie psucie skanu: 65%. Z nazwy, więc pomiar odtworzy podział bez metadanych."""
+    return md("psucie1:" + dok) % 100 < 65
+
+
+def psuj_lekko(img, rr):
+    """Lekki skan: mały szum, rozmycie i przekos, JPEG 70–92, bez cieni i przebitki (te są w k5_pobierz.degrade, pozostałe 35%)."""
+    import io, numpy as np; from PIL import Image, ImageFilter
+    a = np.asarray(img.convert("L")).astype(np.float32); lo = rr.uniform(0, 30); a = lo + a * (rr.uniform(240, 255) - lo) / 255
+    a = np.clip(a + np.random.default_rng(rr.randrange(1 << 30)).normal(0, rr.uniform(0.5, 3), a.shape), 0, 255); im = Image.fromarray(a.astype(np.uint8))
+    if rr.random() < 0.4: im = im.filter(ImageFilter.GaussianBlur(rr.uniform(0.2, 0.5)))
+    kat = rr.uniform(-0.6, 0.6); im = im.rotate(kat, resample=Image.BICUBIC, expand=False, fillcolor=255); b = io.BytesIO(); im.save(b, "JPEG", quality=rr.randint(70, 92))
+    return Image.open(io.BytesIO(b.getvalue())), dict(kat=round(kat, 2), lekkie=1)
+
+
 ZEPSUTE = re.compile(r"[\ue000-\uf8ff\ufffd\x00-\x08\x0b-\x1f]|\(cid:|[³¹¿](?=[^\W\d_])|[^\W\d_][¿¹£¥](?=\s|$)")   # zły zapis znaków w PDF („¹” = „ą”)
 
 
@@ -81,7 +96,7 @@ def lista(plik, lang, sh, nsh):
 
 def nowe(lang, sh, nsh, W, O, rej):
     import fitz, k5_pobierz as K, linie
-    K.OUT = W; mx = int(os.environ.get("MAXLINII", "15")); L = lista("lista.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]
+    K.OUT = W; pelne = K.degrade; mx = int(os.environ.get("MAXLINII", "15")); L = lista("lista.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]
     dane = {}
     def pobierz(d): time.sleep(1); r = K.get(d["adres"]); return d, r.content if r is not None else None
     def zrob(d, b):
@@ -92,6 +107,7 @@ def nowe(lang, sh, nsh, W, O, rej):
         zn = [len(doc[i].get_text("text").strip()) for i in range(doc.page_count)]
         strony = []; n = 0
         for suf, pn in K.pick(doc.page_count, rr, lambda i: zn[i] >= 400):
+            K.degrade = psuj_lekko if lekkie(ID0 + suf) else pelne
             m = K.make_doc(doc, pn, ID0 + suf, dict(jezyk=lang), rr)
             if not m: continue
             m["podzial"] = "x"; n += linie.extract(f"{W}/docs/{ID0 + suf}", m, rr, out=f"{W}/l/{podzial(d)}", maxl=mx); strony += [p + 1 for p in pn]
@@ -112,8 +128,15 @@ def nowe(lang, sh, nsh, W, O, rej):
 
 def stare(lang, sh, nsh, W, O, rej):
     os.environ.update(OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
-    chce = int(os.environ.get("KSIAZEK", "85")); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]); aut = collections.Counter(); META = {}
+    chce = int(os.environ.get("KSIAZEK", "85")); chce = min(chce, int(os.environ.get("ILE", "9999"))); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
+    pob = P.get; SUMY = threading.local()
+    def get(url):
+        b = pob(url)
+        if b is not None and hashlib.sha1(b).hexdigest() != SUMY.sha1: raise ValueError("suma skanu inna niż na liście")
+        return b
+    P.get = get
     def ksiazka(d):
+        SUMY.sha1 = d["sha1"]
         lic, a, tyt = P.prawa(lang, "File:" + d["indeks"].split(":", 1)[1])
         if licencje.ocen(lic)[0] is None: return "licencja: " + licencje.ocen(lic)[1]
         if rozlacznosc.kolizja(d, O): return "zestaw oceny (W6)"
@@ -125,7 +148,7 @@ def stare(lang, sh, nsh, W, O, rej):
         if rozlacznosc.kolizja(dict(d, **licencje.sumy(b)), O): return "zestaw oceny (W6/W5)"
         with LOCK:
             if len(META) >= chce: return "ponad cel"
-            if not rej.dodaj(d["adres"], lic, a or d["autor"], d["tytul"], b, id=d["id"], indeks=d["indeks"], dok=ID, jezyk=lang, zrodlo=d["zrodlo"], podzial=podzial(d),
+            if not rej.dodaj(d["adres"], lic, a or d["autor"], d["tytul"], b, id=d["id"], indeks=d["indeks"], sha1_pliku=d["sha1"], dok=ID, jezyk=lang, zrodlo=d["zrodlo"], podzial=podzial(d),
                              suma_z="obrazy użytych stron", strony=[p["n"] for p in s]): return "rejestr licencji"
             META[ID] = d
         os.makedirs(D)
@@ -142,9 +165,11 @@ def stare(lang, sh, nsh, W, O, rej):
                 if aut[a] >= 4: ODRZ["dok.: limit autora"] += 1; continue
                 aut[a] += 1
             try: p = ksiazka(d)
-            except Exception as e: p = "wyjątek " + type(e).__name__
+            except Exception as e: p = str(e) if "suma skanu" in str(e) else "wyjątek " + type(e).__name__
             with LOCK: ODRZ["dok.: " + (p or "przyjęty")] += 1; aut[a] -= bool(p)
     W_ = [threading.Thread(target=watek) for _ in range(3)]; [t.start() for t in W_]; [t.join() for t in W_]
+    print("powody:", dict(ODRZ)); print("diagnostyka:", collections.Counter(re.sub(r"https?://\S+|\d{4,}", "…", x)[:90] for x in P.DIAG).most_common(8), flush=True)
+    if not META: raise SystemExit("żadnej książki")
     env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "18"))
     subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True); shutil.rmtree(f"{W}/raw/docs")
     n = os.cpu_count() or 2
@@ -158,7 +183,7 @@ LOCK = threading.Lock()
 if __name__ == "__main__":
     rodz, lang, sh, nsh, W = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]; os.makedirs(W, exist_ok=True)
     O = rozlacznosc.ocena(); pr = rozlacznosc.prywatne()
-    if not pr: print("::warning title=W5 nie sprawdzono::brak listy sum prywatnych; dane nie wejdą do treningu ani do wydania")   # twarda blokada: kontrola_linii.py
+    if not pr: print("::warning title=W5 nie sprawdzono::brak listy sum prywatnych; obowiązuje lista dozwolona (kontrola_linii.py)")
     O = (O[0], O[1] | pr, O[2]); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); t0 = time.time()
     dict(nowe=nowe, stare=stare)[rodz](lang, sh, nsh, W, O, rej); t1 = time.time()
     ODRZ["linia: przed kontrolą"] = len(glob.glob(f"{W}/linie/*/*.jpg")); sprawdz_linie(f"{W}/linie", {"pl": "pol", "en": "eng"}[lang])

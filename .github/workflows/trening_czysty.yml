@@ -1,5 +1,5 @@
 name: Trening OCR na czystych danych (od oficjalnego modelu)
-# Bramka: sumy archiwów, W5 (wymaga sekretu PRYWATNE_SHA256), W6, licencje, podział. Bez jej zielonego wyniku trening nie startuje.
+# Bramka: sumy archiwów, lista dozwolona (W5), W6, licencje, podział. Bez jej zielonego wyniku trening nie startuje.
 on:
   push:
     branches: [claude/trening-ocr-czysty]
@@ -39,6 +39,7 @@ jobs:
         with: { name: czcionki, path: j/, retention-days: 30 }
   trening:
     needs: bramka
+    # wydanie „modele” dostaje tylko pełny trening; próby zostają artefaktem z samymi liczbami
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy: { fail-fast: false, matrix: { krok: "${{ fromJson(needs.bramka.outputs.k) }}" } }
