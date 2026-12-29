@@ -158,7 +158,7 @@ LOCK = threading.Lock()
 if __name__ == "__main__":
     rodz, lang, sh, nsh, W = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]; os.makedirs(W, exist_ok=True)
     O = rozlacznosc.ocena(); pr = rozlacznosc.prywatne()
-    if not pr and not os.environ.get("BEZ_W5"): raise SystemExit("W5: brak listy sum prywatnych — przerwane")
+    if not pr: print("::warning title=W5 nie sprawdzono::brak listy sum prywatnych; dane nie wejdą do treningu ani do wydania")   # twarda blokada: kontrola_linii.py
     O = (O[0], O[1] | pr, O[2]); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); t0 = time.time()
     dict(nowe=nowe, stare=stare)[rodz](lang, sh, nsh, W, O, rej); t1 = time.time()
     ODRZ["linia: przed kontrolą"] = len(glob.glob(f"{W}/linie/*/*.jpg")); sprawdz_linie(f"{W}/linie", {"pl": "pol", "en": "eng"}[lang])
