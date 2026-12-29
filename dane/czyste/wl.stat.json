@@ -1,0 +1,112 @@
+{
+ "ksiazek": 7693,
+ "proba": 500,
+ "wynik_proby": [
+  [
+   "Współczesność / oryginał / ODRZ nierozpoznana",
+   120
+  ],
+  [
+   "Współczesność / oryginał / PD",
+   54
+  ],
+  [
+   "Romantyzm / oryginał / PD",
+   53
+  ],
+  [
+   "Dwudziestolecie międzywojenne / oryginał / PD",
+   44
+  ],
+  [
+   "Pozytywizm / oryginał / PD",
+   41
+  ],
+  [
+   "Modernizm / oryginał / PD",
+   38
+  ],
+  [
+   "Romantyzm / przekład / PD",
+   31
+  ],
+  [
+   "Oświecenie / oryginał / PD",
+   24
+  ],
+  [
+   "Renesans / oryginał / PD",
+   24
+  ],
+  [
+   "Modernizm, Dwudziestolecie międzywojenne / oryginał / PD",
+   12
+  ],
+  [
+   "Modernizm / przekład / PD",
+   11
+  ],
+  [
+   "Barok / oryginał / PD",
+   9
+  ],
+  [
+   "Pozytywizm / przekład / PD",
+   8
+  ],
+  [
+   "Starożytność / przekład / PD",
+   6
+  ],
+  [
+   "Renesans / przekład / PD",
+   6
+  ],
+  [
+   "Oświecenie / przekład / PD",
+   4
+  ],
+  [
+   "Dwudziestolecie międzywojenne / przekład / PD",
+   4
+  ],
+  [
+   "Współczesność / oryginał / ODRZ SA",
+   2
+  ],
+  [
+   "Współczesność / przekład / PD",
+   2
+  ],
+  [
+   "Barok / przekład / PD",
+   2
+  ],
+  [
+   "Modernizm / przekład / ODRZ nierozpoznana",
+   1
+  ],
+  [
+   "Pozytywizm / przekład / ODRZ nierozpoznana",
+   1
+  ],
+  [
+   "Dwudziestolecie międzywojenne / przekład / ODRZ SA",
+   1
+  ],
+  [
+   "Młoda Polska - modernizm / oryginał / PD",
+   1
+  ],
+  [
+   "Barok / przekład / ODRZ nierozpoznana",
+   1
+  ]
+ ],
+ "przyklad_praw": "Licencja Wolnej Sztuki 1.3; http://artlibre.org/licence/lal/pl/",
+ "kandydatow": 360,
+ "odrzucone_W6": {
+  "zestaw oceny: identyfikator": 4,
+  "zestaw oceny: tytuł": 1
+ }
+}

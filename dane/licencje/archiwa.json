@@ -1,0 +1,385 @@
+{
+ "linie": {
+  "linie_nowe-en/en": {
+   "zrodel": {
+    "nieznana": 3608,
+    "zastrzezone": 871,
+    "CC-BY": 81,
+    "CC BY-NC-SA": 36,
+    "CC BY-NC-ND": 35,
+    "CC BY-NC": 14,
+    "CC BY-SA": 1
+   },
+   "linii": {
+    "nieznana": 354935,
+    "zastrzezone": 54097,
+    "CC-BY": 5991,
+    "CC BY-NC-SA": 2508,
+    "CC BY-NC-ND": 2425,
+    "CC BY-NC": 857,
+    "CC BY-SA": 90
+   }
+  },
+  "linie_nowe-pl/pl": {
+   "zrodel": {
+    "nieznana": 3318,
+    "zastrzezone": 430,
+    "CC BY-NC-ND": 375,
+    "CC-BY": 111,
+    "CC BY-NC": 111,
+    "CC BY-SA": 77,
+    "CC BY-NC-SA": 25,
+    "CC BY-ND": 19,
+    "PD": 1
+   },
+   "linii": {
+    "nieznana": 357663,
+    "zastrzezone": 30140,
+    "CC BY-NC-ND": 26807,
+    "CC-BY": 8226,
+    "CC BY-NC": 6331,
+    "CC BY-SA": 5956,
+    "CC BY-NC-SA": 1833,
+    "CC BY-ND": 1342,
+    "PD": 17
+   }
+  },
+  "linie_stare-en/en": {
+   "zrodel": {
+    "nieznana": 2579
+   },
+   "linii": {
+    "nieznana": 84013,
+    "pole puste": 0
+   }
+  },
+  "linie_stare-pl/pl": {
+   "zrodel": {
+    "nieznana": 1794
+   },
+   "linii": {
+    "nieznana": 59581,
+    "pole puste": 0
+   }
+  },
+  "stare_linie_1/Ba/pl": {
+   "zrodel": {},
+   "linii": {
+    "nieznana": 0
+   }
+  },
+  "stare_linie_1/Bb/pl": {
+   "zrodel": {},
+   "linii": {
+    "nieznana": 0
+   }
+  },
+  "stare_linie_1/Bc/en": {
+   "zrodel": {},
+   "linii": {
+    "nieznana": 0
+   }
+  },
+  "stare_linie_1/Bcc/en": {
+   "zrodel": {},
+   "linii": {
+    "nieznana": 0
+   }
+  },
+  "stare_linie_1/Bd/en": {
+   "zrodel": {},
+   "linii": {
+    "nieznana": 0
+   }
+  },
+  "stare_linie_1/K/en": {
+   "zrodel": {
+    "nieznana": 157
+   },
+   "linii": {
+    "nieznana": 6828
+   }
+  },
+  "stare_linie_1/K/pl": {
+   "zrodel": {
+    "nieznana": 142
+   },
+   "linii": {
+    "nieznana": 6192
+   }
+  },
+  "stare_linie_1/Na/en": {
+   "zrodel": {
+    "nieznana": 98,
+    "zastrzezone": 7,
+    "CC BY-NC-SA": 1
+   },
+   "linii": {
+    "nieznana": 2832,
+    "zastrzezone": 216,
+    "CC BY-NC-SA": 36
+   }
+  },
+  "stare_linie_1/Na/pl": {
+   "zrodel": {
+    "nieznana": 88,
+    "CC BY-NC": 2,
+    "zastrzezone": 2
+   },
+   "linii": {
+    "nieznana": 2771,
+    "CC BY-NC": 48,
+    "zastrzezone": 48
+   }
+  },
+  "stare_linie_1/Nk/en": {
+   "zrodel": {
+    "nieznana": 45
+   },
+   "linii": {
+    "nieznana": 1597
+   }
+  },
+  "stare_linie_1/Nk/pl": {
+   "zrodel": {
+    "nieznana": 135,
+    "CC BY-NC-ND": 8,
+    "CC BY-SA": 2,
+    "zastrzezone": 2,
+    "CC BY-ND": 1,
+    "CC BY-NC-SA": 1,
+    "CC-BY": 1
+   },
+   "linii": {
+    "nieznana": 4491,
+    "CC BY-NC-ND": 228,
+    "CC BY-SA": 72,
+    "zastrzezone": 36,
+    "CC BY-ND": 24,
+    "CC-BY": 24,
+    "CC BY-NC-SA": 12
+   }
+  },
+  "stare_linie_1/Nu/pl": {
+   "zrodel": {
+    "nieznana": 42
+   },
+   "linii": {
+    "nieznana": 657
+   }
+  },
+  "stare_linie_1/Sar/en": {
+   "zrodel": {
+    "nieznana": 60
+   },
+   "linii": {
+    "nieznana": 136
+   }
+  },
+  "stare_linie_1/Sar/pl": {
+   "zrodel": {
+    "nieznana": 122
+   },
+   "linii": {
+    "nieznana": 295
+   }
+  },
+  "stare_linie_1/Scz/en": {
+   "zrodel": {
+    "nieznana": 57
+   },
+   "linii": {
+    "nieznana": 148
+   }
+  },
+  "stare_linie_1/Scz/pl": {
+   "zrodel": {
+    "nieznana": 117
+   },
+   "linii": {
+    "nieznana": 278
+   }
+  },
+  "stare_linie_1/Sin/en": {
+   "zrodel": {
+    "nieznana": 84
+   },
+   "linii": {
+    "nieznana": 203
+   }
+  },
+  "stare_linie_1/Sin/pl": {
+   "zrodel": {
+    "nieznana": 250
+   },
+   "linii": {
+    "nieznana": 614
+   }
+  },
+  "stare_linie_1/Sks/en": {
+   "zrodel": {
+    "nieznana": 116
+   },
+   "linii": {
+    "nieznana": 272
+   }
+  },
+  "stare_linie_1/Sks/pl": {
+   "zrodel": {
+    "nieznana": 290
+   },
+   "linii": {
+    "nieznana": 683
+   }
+  },
+  "stare_linie_1/Spo/en": {
+   "zrodel": {
+    "nieznana": 96
+   },
+   "linii": {
+    "nieznana": 244
+   }
+  },
+  "stare_linie_1/Spo/pl": {
+   "zrodel": {
+    "nieznana": 188
+   },
+   "linii": {
+    "nieznana": 472
+   }
+  },
+  "stare_linie_1/Sra/en": {
+   "zrodel": {
+    "nieznana": 77
+   },
+   "linii": {
+    "nieznana": 210
+   }
+  },
+  "stare_linie_1/Sra/pl": {
+   "zrodel": {
+    "nieznana": 196
+   },
+   "linii": {
+    "nieznana": 445
+   }
+  },
+  "stare_linie_2/Na/en": {
+   "zrodel": {
+    "nieznana": 98,
+    "zastrzezone": 7,
+    "CC BY-NC-SA": 1
+   },
+   "linii": {
+    "nieznana": 2832,
+    "zastrzezone": 216,
+    "CC BY-NC-SA": 36
+   }
+  },
+  "stare_linie_2/Na/pl": {
+   "zrodel": {
+    "nieznana": 88,
+    "CC BY-NC": 2,
+    "zastrzezone": 2
+   },
+   "linii": {
+    "nieznana": 2771,
+    "CC BY-NC": 48,
+    "zastrzezone": 48
+   }
+  },
+  "stare_linie_2/Nk/en": {
+   "zrodel": {
+    "nieznana": 45
+   },
+   "linii": {
+    "nieznana": 1597
+   }
+  },
+  "stare_linie_2/Nk/pl": {
+   "zrodel": {
+    "nieznana": 135,
+    "CC BY-NC-ND": 8,
+    "CC BY-SA": 2,
+    "zastrzezone": 2,
+    "CC BY-ND": 1,
+    "CC BY-NC-SA": 1,
+    "CC-BY": 1
+   },
+   "linii": {
+    "nieznana": 4491,
+    "CC BY-NC-ND": 228,
+    "CC BY-SA": 72,
+    "zastrzezone": 36,
+    "CC BY-ND": 24,
+    "CC-BY": 24,
+    "CC BY-NC-SA": 12
+   }
+  },
+  "stare_linie_2/Nu/pl": {
+   "zrodel": {
+    "nieznana": 42
+   },
+   "linii": {
+    "nieznana": 657
+   }
+  }
+ },
+ "tabele": {
+  "dane-bn": {
+   "sztuczne": 14934
+  },
+  "dane-stare": {
+   "sztuczne": 23976,
+   "nieznana": 2455
+  },
+  "tabele_nowe-en": {
+   "nieznana": 1546,
+   "zastrzezone": 415,
+   "CC BY-NC-SA": 33,
+   "CC BY-NC-ND": 25,
+   "CC-BY": 18,
+   "CC BY-NC": 7
+  },
+  "tabele_nowe-pl": {
+   "nieznana": 1119,
+   "zastrzezone": 168,
+   "CC BY-NC-ND": 126,
+   "CC BY-NC": 61,
+   "CC-BY": 26,
+   "CC BY-SA": 18,
+   "CC BY-NC-SA": 3,
+   "CC BY-ND": 3
+  },
+  "tabele_synt-en": {
+   "sztuczne": 12000
+  },
+  "tabele_synt-pl": {
+   "sztuczne": 12040
+  }
+ },
+ "role": {},
+ "tabele_bn_grudzien": {
+  "publikacji": 2268,
+  "tabel": 26040,
+  "proba": 600,
+  "proba_publikacji": {
+   "CC BY-NC-ND": 342,
+   "zastrzezone": 90,
+   "CC-BY": 76,
+   "CC BY-SA": 44,
+   "CC BY-ND": 22,
+   "CC BY-NC-SA": 14,
+   "CC BY-NC": 12
+  },
+  "proba_tabel": {
+   "CC BY-NC-ND": 4447,
+   "zastrzezone": 1011,
+   "CC-BY": 546,
+   "CC BY-SA": 367,
+   "CC BY-ND": 228,
+   "CC BY-NC-SA": 102,
+   "CC BY-NC": 55
+  }
+ }
+}
