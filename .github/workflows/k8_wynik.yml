@@ -1,0 +1,20 @@
+name: Podsumowanie oceny K8 (same liczby)
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: [k8_wynik.conf]
+permissions:
+  contents: read
+jobs:
+  wynik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          . ./k8_wynik.conf; mkdir w j; cd w; gh release download k8-wyniki -p "wynik_${ZNACZNIK}_*.enc" -R ${{ github.repository }}
+          for f in *.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f -out ${f%.enc}; done
+          python3 ../skrypty/podsumuj_k8.py ../j/k8_$ZNACZNIK.json $WERSJE | tee ../j/k8_$ZNACZNIK.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: k8, path: j/, retention-days: 30 }

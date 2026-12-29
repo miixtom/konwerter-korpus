@@ -1,0 +1,21 @@
+name: Wyniki przebiegu na gałęzi (same liczby i rejestr)
+# wyniki.conf: wiersze „przebieg artefakt katalog”. Archiwa z danymi nigdy tędy nie idą.
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: [wyniki.conf]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  zapisz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          grep -v '^#' wyniki.conf | while read r a k; do case $a in wynik|k8|czcionki|wyniki-*) ;; *) echo "niedozwolony artefakt $a"; exit 1 ;; esac
+            mkdir -p $k; gh run download $r -n $a -D $k -R ${{ github.repository }} </dev/null; done
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add dane; git commit -qm "Wyniki przebiegu (liczby, rejestr źródeł)"; git pull -q --rebase; git push -q
