@@ -148,7 +148,7 @@ def wl(wyj):
     def jedna(b):
         time.sleep(.5); d = get(f"https://wolnelektury.pl/api/books/{b['slug']}/"); d = d and d.json()
         x = get(d["xml"]) if d and d.get("xml") else None
-        return b, d, x.text if x is not None else ""
+        return b, d, x.content.decode("utf-8", "replace") if x is not None else ""
     with ThreadPoolExecutor(2) as ex:
         for b, d, x in ex.map(jedna, proba):
             if not d: c["brak danych"] += 1; continue

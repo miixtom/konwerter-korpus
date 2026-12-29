@@ -1,0 +1,10 @@
+# Czyste źródła do treningu (same metadane, bez treści)
+
+- `lista.jsonl`: 775 PDF z Biblioteki Nauki (377 polskich, 398 angielskich), CC BY, pobrane i sprawdzone 29.12.2026: suma SHA-256, strony, linie, język, brak zapisu sprzecznego z CC BY.
+- `*.kand.jsonl`: kandydaci według metadanych; plik jeszcze niepobrany, sumę dopisze pobieranie. OAPEN: serwer odpowiadał błędem 503.
+- `*.stat.json`: ile dokumentów według licencji. `*.spr.json`: ile plików przyjęto i dlaczego resztę odrzucono.
+
+Każdy wpis przechodzi `skrypty/licencje.py`, a całość `python3 skrypty/rozlacznosc.py dane/czyste/lista.jsonl dane/czyste/*.kand.jsonl` (W6).
+Wolne Lektury: tylko tekst utworu z domeny publicznej, bez przypisów i opracowania (mają wolną licencję typu SA).
+Project Gutenberg: domena publiczna w USA i wszyscy twórcy zmarli do 1955 r.; teksty pobierać z serwera lustrzanego, bez nagłówka i nazwy PG.
+CC BY wymaga podania autora: lista autorów powstaje z tych plików.
