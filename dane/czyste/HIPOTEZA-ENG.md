@@ -12,3 +12,19 @@ Spełnione 1–3: porównanie w całej aplikacji; tam próg z planu (najwyżej 0
 **Krótka próba** (45 min, krok uczenia 0,001 i 0,0003) wybiera krok według części „dobor”, nie według testu.
 
 **Zastrzeżenia.** Obecny model mógł widzieć część tych dokumentów w swoim treningu (te same serwisy), więc porównanie może go faworyzować, nie nowy. Linie testowe przeszły luźną kontrolę zgodności z odczytem oficjalnego modelu (0,6), a linie ze starych druków także dopasowanie tym modelem, co lekko faworyzuje oficjalny.
+
+## Wynik krótkich prób i wybór (29.12.2026, przed pełnym treningiem)
+
+Przebieg 52514019097, cztery warianty po 75 minut, część „dobor” (1200 linii, 39 dokumentów), błąd znaków int8 w procentach:
+
+| Wariant | Średnia | Współczesne | Stare | Liczby złe z 514 |
+|---|---:|---:|---:|---:|
+| oficjalny | 1,26 | 1,08 | 1,43 | 30 |
+| obecny | 0,92 | 0,81 | 1,03 | 31 |
+| mały, krok 0,001 | 0,765 | 0,57 | 0,96 | 27 |
+| mały, krok 0,0001 | 0,799 | 0,60 | 1,00 | 31 |
+| duży, krok 0,001 | 0,766 | 0,56 | 0,98 | 28 |
+| **duży, krok 0,0001** | **0,762** | 0,56 | 0,96 | 24 |
+
+Wybór: duży zestaw, krok 0,0001. Różnice między wariantami (do 0,04 pkt) są mniejsze niż wahania między kolejnymi punktami jednego treningu (do 0,1 pkt), więc to wybór najniższego wyniku, a nie dowód przewagi.
+Zmiany przed pełnym treningiem: część „dobor” do 1600 linii na grupę zamiast 600 i zatrzymanie po 4 punktach bez poprawy, bo pomiar był zbyt szumny. Czas do 240 minut. Część „test” nie była dotąd użyta.
