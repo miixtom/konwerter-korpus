@@ -6,16 +6,16 @@ on:
     paths: [licencje.conf]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { archiwa: "${{ steps.p.outputs.archiwa }}", zrodla: "${{ steps.p.outputs.zrodla }}" }
+    outputs: { archiwa: "${{ steps.p.outputs.archiwa }}", zrodla: "${{ steps.p.outputs.zrodla }}", z: "${{ steps.p.outputs.z }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./licencje.conf; echo "archiwa=$ARCHIWA" >> $GITHUB_OUTPUT; echo "zrodla=$ZRODLA" >> $GITHUB_OUTPUT
+        run: . ./licencje.conf; echo "archiwa=$ARCHIWA" >> $GITHUB_OUTPUT; echo "zrodla=$ZRODLA" >> $GITHUB_OUTPUT; echo "z=${Z_PRZEBIEGU:-}" >> $GITHUB_OUTPUT
   archiwa:
     needs: plan
     if: needs.plan.outputs.archiwa != '[]'
@@ -51,7 +51,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q requests pymupdf; mkdir -p w
-      - run: python3 skrypty/czyste_zrodla.py ${{ matrix.z }} w
+      - env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", Z: "${{ matrix.z }}" }
+        run: set -- $Z; T=$1; shift; python3 skrypty/czyste_zrodla.py $T w "$@"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "zrodlo-${{ strategy.job-index }}", path: w/, retention-days: 30 }
+  wynik:
+    # Zapis wyników na tej gałęzi (dane/licencje, dane/czyste): liczby, identyfikatory i metadane bibliograficzne, bez treści
+    needs: [plan, archiwa, zrodla]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", Z: "${{ needs.plan.outputs.z }}" }
+        run: |
+          mkdir -p a z; for p in ${{ github.run_id }} $Z; do gh run download $p -p 'liczby-*' -D a/$p -R $R || true; done
+          gh run download ${{ github.run_id }} -p 'zrodlo-*' -D z -R $R || true
+          find a -name '*.md5' -exec cat {} +
+          mkdir -p dane/licencje dane/czyste
+          if [ -n "$(find a -name '*.json' | head -1)" ]; then python3 skrypty/licencje_raport.py a dane/licencje; fi
+          find z -type f -exec cp {} dane/czyste/ \;
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add dane/licencje dane/czyste; git commit -qm "Licencje danych: wyniki przebiegu ${{ github.run_id }} [skip ci]" || exit 0
+          git pull -q --rebase origin ${{ github.ref_name }}; git push -q origin HEAD:${{ github.ref_name }}
