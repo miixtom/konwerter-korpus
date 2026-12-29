@@ -5,11 +5,11 @@ wierszy. Rozłączne z zestawem OCENY: pomija identyfikatory OAI z dane/ocena_bn
 artykuły 4–MAXA stron, ≤ 3 pozycje tego samego wydawcy/czasopisma na przebieg, kolejność deterministyczna (SHARD/NSHARD).
   OUT=b SHARD=0 NSHARD=20 NK=6 NA=20 python3 zbior_b.py  →  b/docs/<ID>/<ID>.pdf + meta.json"""
 from collections import Counter
-import os, sys, re, io, json, random, hashlib, time
+import os, sys, re, io, html, json, random, hashlib, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("CZAS", "60")
 import k5_pobierz as K
-import cechy_b, licencje
+import cechy_b, licencje, rozlacznosc
 import pypdf
 
 OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
@@ -32,6 +32,13 @@ def publisher(oai, kind="books"):
     return m.group(1).strip().lower() if m else ""
 
 
+def autor_zrodla(oai, kind="books"):
+    """Autorzy z rekordu źródła: wpisy kolejki sprzed 29.12 nie mają pola autor, a CC BY bez autora odpada."""
+    r = K.get(f"https://bibliotekanauki.pl/api/oai/{kind}", params={"verb": "GetRecord", "identifier": oai, "metadataPrefix": "oai_dc"})
+    a = re.findall(r"<dc:creator[^>]*>([^<]+)</dc:creator>", r.text) if r is not None else []
+    return "; ".join(x for x in (html.unescape(y).strip() for y in a) if x)
+
+
 ODRZ = {}
 
 
@@ -47,12 +54,14 @@ def main():
     ev_pub = {p for p in (publisher(o) for o in sorted(EVAL)) if p}
     K.log("wydawcy zestawu oceny:", len(ev_pub))
     used = 0; done_ids = set()
-    rej = licencje.Rejestr(f"{OUT}/zrodla.jsonl")
+    rej = licencje.Rejestr(f"{OUT}/zrodla.jsonl"); ocena = rozlacznosc.ocena()
     def save(kind, content, n, lang, meta):
         nonlocal used
+        kol = rozlacznosc.kolizja(dict(id=meta["oai"], adres=meta["zrodlo"], tytul=meta.get("tytul"), **licencje.sumy(content)), ocena)
+        if kol: K.log("odrzucony (W6, zestaw oceny):", meta["oai"], kol); return False
         if not rej.dodaj(meta["zrodlo"], meta.get("licencja"), meta.get("autor"), meta.get("tytul"), content, id=meta["oai"], dok=meta["id"]):
             K.log("odrzucony (licencja):", meta["oai"], dict(rej.odrzucone)); return False
-        meta["sha256"] = hashlib.sha256(content).hexdigest()
+        meta.update(licencje.sumy(content))
         ID = meta["id"]; os.makedirs(f"{OUT}/docs/{ID}", exist_ok=True)
         open(f"{OUT}/docs/{ID}/{ID}.pdf", "wb").write(content)
         json.dump(meta, open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False); used += n; done_ids.add(meta["oai"]); return True
@@ -65,6 +74,7 @@ def main():
             r = K.get(q["zrodlo"])
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
             m = dict(q); m["z_kolejki"] = True
+            if not (m.get("autor") or "").strip(): m["autor"] = autor_zrodla(q["oai"], q["rodzaj"])
             m["id"] = f"T{RUNDA}{SHARD:02d}0q{i:02d}_{q.get('jezyk', 'pl')}"   # „0q” — harness bierze je pierwsze
             if save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m): K.log("kolejka:", m["id"], q["stron"], "str.")
     # kolejka ma pierwszeństwo; cele nowych dokumentów maleją proporcjonalnie do zajętego budżetu (zapis w plan.json —

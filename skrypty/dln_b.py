@@ -67,8 +67,8 @@ def pobierz(B, shard, stron):
             meta = dict(id=ID, oai=f"dln:train-{nr:05d}:{h}:{c0}", rodzaj="doclaynet", jezyk="?", stron=len(ok), tytul=f"DocLayNet {md['doc_category']} ({md['collection']})",
                         licencja="CDLA-Permissive-1.0 (DocLayNet v1.2)", zrodlo=f"docling-project/DocLayNet-v1.2 train-{nr:05d}",
                         dln_kategoria=md["doc_category"], dln_stron_dok=md["num_pages"], dln_strony=[r["metadata"]["page_no"] for r in ok])
-            meta["sha256"] = hashlib.sha256(open(f"{d}/{ID}.pdf", "rb").read()).hexdigest(); json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
-            if not rej.dodaj(HF.format(nr), meta["licencja"], "IBM Research (DocLayNet)", meta["tytul"], meta["sha256"], id=meta["oai"], dok=ID): raise SystemExit(f"licencja: {dict(rej.odrzucone)}")
+            b = open(f"{d}/{ID}.pdf", "rb").read(); meta.update(licencje.sumy(b)); json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
+            if not rej.dodaj(HF.format(nr), meta["licencja"], "IBM Research (DocLayNet)", meta["tytul"], b, id=meta["oai"], dok=ID): raise SystemExit(f"licencja: {dict(rej.odrzucone)}")
             used += len(ok); made += 1; info.append((ID, md["doc_category"], len(ok)))
         if used >= stron: break
     os.remove(src)

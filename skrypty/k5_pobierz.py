@@ -280,8 +280,9 @@ def main():
         seen_src[s] = seen_src.get(s, 0) + 1; k += 1
         rr = random.Random(hash(c["id"]) & 0xffffff)
         sel = pick(doc.page_count, rr, lambda i: chars[i] >= 400)
-        meta0 = dict(jezyk=lang, rodzaj=c["kind"], zrodlo=url, tytul=c["title"], licencja=c["lic"], autor="; ".join(c["aut"]), oai=c["id"], sha256=hashlib.sha256(r.content).hexdigest(), stron_pdf=doc.page_count,
+        meta0 = dict(jezyk=lang, rodzaj=c["kind"], zrodlo=url, tytul=c["title"], licencja=c["lic"], autor="; ".join(c["aut"]), oai=c["id"], **licencje.sumy(r.content), stron_pdf=doc.page_count,
                      wydawca=c["src"], producent=(doc.metadata or {}).get("producer", ""))
+        if rozlacznosc.kolizja(dict(id=c["id"], adres=url, **licencje.sumy(r.content)), ocena): log("pomijam (W6: plik z zestawu oceny)", c["id"]); continue
         if not rej.dodaj(url, c["lic"], c["aut"], c["title"], r.content, id=c["id"], dok=f"N{'k' if c['kind'] == 'books' else 'a'}{os.environ.get('RUNDA', '0')}{SHARD}{k:03d}_{lang}"):
             log("pomijam (rejestr licencji)", dict(rej.odrzucone)); continue
         got = 0

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Czyste źródła do nowego treningu: liczenie i lista dokumentów (same metadane; treści nie zapisujemy).
   python3 czyste_zrodla.py bn|oapen|gutenberg|wl|wikizrodla <wyj>     → <wyj>/<źródło>.stat.json, <źródło>.kand.jsonl
+  python3 czyste_zrodla.py filtruj <katalog>      → po zmianie zestawu oceny albo kontroli W6: usuwa pokrywające się wpisy z *.jsonl, poprawia *.stat.json
+  python3 czyste_zrodla.py sumy <katalog> <przerwa s>   → lista.jsonl: brakujące SHA-1 z ponownie pobranego pliku (SHA-256 musi się zgadzać)
   python3 czyste_zrodla.py sprawdz <wyj> <kand.jsonl> <ile> <przerwa s> <język>   → sprawdzone PDF: suma, strony, linie, licencja w pliku
 Warunki serwisów (odczyt 29.12.2026): docs/LICENCJE.md w repo aplikacji. OAPEN: Crawl-delay 10 s, bez /browse i /discover."""
 import collections as C, csv, datetime, gzip, hashlib, io, json, os, random, re, sys, tarfile, time
@@ -198,9 +200,9 @@ def sprawdz(wyj, plik, ile, przerwa, jezyk):
         if d["jezyk"] != jezyk or (d.get("rok") and d["rok"] <= STARE): continue
         time.sleep(float(przerwa)); r = get(d["adres"])
         if r is None or not r.content.startswith(b"%PDF"): odrz["nie pobrano PDF"] += 1; continue
-        d["sha256"] = hashlib.sha256(r.content).hexdigest()
+        d.update(L.sumy(r.content))
         if W6.kolizja(d, O): odrz["W6"] += 1; continue
-        if L.wpis(d["adres"], d["licencja"], d["autor"], d["tytul"], d["sha256"])[0] is None: odrz["licencja"] += 1; continue
+        if L.wpis(d["adres"], d["licencja"], d["autor"], d["tytul"], d["sha256"], d["sha1"])[0] is None: odrz["licencja"] += 1; continue
         try: p = fitz.open(stream=r.content, filetype="pdf"); t = [x.get_text() for x in p]
         except Exception: odrz["PDF uszkodzony"] += 1; continue
         ls = [sum(len(l.strip()) >= 3 for l in x.split("\n")) for x in t]; dobre = sum(len(x) >= 600 for x in t)
@@ -214,6 +216,39 @@ def sprawdz(wyj, plik, ile, przerwa, jezyk):
     s = dict(przyjete=n, odrzucone=dict(odrz)); json.dump(s, open(f"{wyj}/{naz}.spr.json", "w"), ensure_ascii=False); print(naz, s)
 
 
+def _nadpisz(p, wiersze):
+    with open(p + ".tmp", "w", encoding="utf-8") as f: f.writelines(json.dumps(d, ensure_ascii=False) + "\n" for d in wiersze)
+    os.replace(p + ".tmp", p)
+
+
+def filtruj(kat):
+    O = W6.ocena(); O = (O[0], O[1] | W6.prywatne(), O[2])
+    for n in sorted(x for x in os.listdir(kat) if x.endswith(".jsonl")):
+        with open(f"{kat}/{n}", encoding="utf-8") as f: D = [json.loads(l) for l in f]
+        k = [W6.kolizja(d, O) for d in D]; c = C.Counter("zestaw oceny: " + x for x in k if x); print(n, len(D), "→", len(D) - sum(c.values()), dict(c))
+        if not c: continue
+        _nadpisz(f"{kat}/{n}", [d for d, x in zip(D, k) if not x]); s = f"{kat}/{n.split('.')[0]}.stat.json"
+        if n.endswith(".kand.jsonl") and os.path.exists(s):
+            with open(s, encoding="utf-8") as f: st = json.load(f)
+            st["kandydatow"] = len(D) - sum(c.values()); st["odrzucone_W6"] = dict(C.Counter(st.get("odrzucone_W6", {})) + c)
+            with open(s, "w", encoding="utf-8") as f: json.dump(st, f, ensure_ascii=False, indent=1)
+
+
+def dopisz_sumy(kat, przerwa="1"):
+    p = f"{kat}/lista.jsonl"; c = C.Counter()
+    with open(p, encoding="utf-8") as f: D = [json.loads(l) for l in f]
+    c["było"] = sum(bool(d.get("sha1")) for d in D)
+    def jeden(d):
+        time.sleep(float(przerwa)); r = get(d["adres"]); return d, r is not None and L.sumy(r.content)
+    with ThreadPoolExecutor(3) as ex:                        # 3 naraz, jak przy liczeniu Biblioteki Nauki
+        for i, (d, s) in enumerate(ex.map(jeden, [d for d in D if not d.get("sha1")]), 1):
+            if not s: c["nie pobrano"] += 1
+            elif s["sha256"] != d["sha256"]: c["inny plik niż sprawdzony"] += 1; print("inny plik", d["id"], flush=True)
+            else: d["sha1"] = s["sha1"]; c["dopisano"] += 1
+            if i % 50 == 0: _nadpisz(p, D); print(i, dict(c), flush=True)
+    _nadpisz(p, D); print("sumy", dict(c)); sys.exit(c["było"] + c["dopisano"] != len(D))
+
+
 def diagnoza(wyj, plik):
     """Dlaczego pliki się nie pobierają: kod odpowiedzi, nagłówki i początek treści trzech adresów."""
     for d in [json.loads(l) for l in open(plik, encoding="utf-8")][:3]:
@@ -225,4 +260,4 @@ def diagnoza(wyj, plik):
 
 
 if __name__ == "__main__":
-    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "sprawdz": sprawdz}[sys.argv[1]](*sys.argv[2:])
+    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "sprawdz": sprawdz, "filtruj": filtruj, "sumy": dopisz_sumy}[sys.argv[1]](*sys.argv[2:])

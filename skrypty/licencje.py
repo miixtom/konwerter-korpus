@@ -61,7 +61,12 @@ def ocen(licencja):
     return ("CC-BY" if "CC-BY" in kody else max(kody, key=_kod)), "ok"
 
 
-def wpis(adres, licencja, autor, tytul, sha256, **reszta):
+def sumy(dane):
+    """Obie sumy pliku: pula oceny ma SHA-1, pary K5 i prywatne książki SHA-256, więc jedna nie wystarcza (W6)."""
+    return dict(sha256=hashlib.sha256(dane).hexdigest(), sha1=hashlib.sha1(dane).hexdigest())
+
+
+def wpis(adres, licencja, autor, tytul, sha256, sha1, **reszta):
     """Wiersz rejestru pochodzenia → (wiersz, None) albo (None, powód). Każde pole jest obowiązkowe."""
     kod, powod = ocen(licencja)
     if kod is None: return None, powod
@@ -69,8 +74,8 @@ def wpis(adres, licencja, autor, tytul, sha256, **reszta):
     if kod == "CC-BY" and not autor: return None, "CC BY bez autora"
     if not re.match(r"https?://[^/\s]+", adres or "") and kod != "SZTUCZNE": return None, "brak adresu"
     if not (tytul or "").strip(): return None, "brak tytułu"
-    if not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""): return None, "brak sumy pliku"
-    return dict(adres=adres, licencja=licencja.strip(), kod=kod, autor=autor or "nieznany", tytul=tytul.strip(), sha256=sha256, **reszta), None
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256 or "") or not re.fullmatch(r"[0-9a-f]{40}", sha1 or ""): return None, "brak sumy pliku"
+    return dict(adres=adres, licencja=licencja.strip(), kod=kod, autor=autor or "nieznany", tytul=tytul.strip(), sha256=sha256, sha1=sha1, **reszta), None
 
 
 class Rejestr:
@@ -79,8 +84,7 @@ class Rejestr:
         self.plik = plik; self.odrzucone = collections.Counter(); self.przyjete = collections.Counter()
 
     def dodaj(self, adres, licencja, autor, tytul, dane, **reszta):
-        sha = dane if isinstance(dane, str) else hashlib.sha256(dane).hexdigest()
-        w, powod = wpis(adres, licencja, autor, tytul, sha, **reszta)
+        w, powod = wpis(adres, licencja, autor, tytul, **sumy(dane), **reszta)
         if w is None: self.odrzucone[powod] += 1; return False
         with open(self.plik, "a", encoding="utf-8") as f: f.write(json.dumps(w, ensure_ascii=False) + "\n")
         self.przyjete[w["kod"]] += 1

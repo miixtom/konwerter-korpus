@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import json, os, sys, tempfile, unittest
+import hashlib, json, os, shutil, subprocess, sys, tempfile, types, unittest
+from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje as L
 
@@ -36,9 +37,9 @@ class Test(unittest.TestCase):
             with self.subTest(t): self.assertIsNone(L.ocen(t)[0], L.norm(t))
 
     def test_wpis_wymaga_wszystkich_pol(self):
-        ok = dict(adres="https://a.pl/1.pdf", licencja="CC BY 4.0", autor=["A. B."], tytul="T", sha256="0" * 64)
+        ok = dict(adres="https://a.pl/1.pdf", licencja="CC BY 4.0", autor=["A. B."], tytul="T", sha256="0" * 64, sha1="0" * 40)
         self.assertEqual(L.wpis(**ok)[0]["kod"], "CC-BY")
-        for pole, zle in (("adres", ""), ("licencja", "CC BY-NC"), ("autor", [" "]), ("tytul", ""), ("sha256", "abc")):
+        for pole, zle in (("adres", ""), ("licencja", "CC BY-NC"), ("autor", [" "]), ("tytul", ""), ("sha256", "abc"), ("sha1", None)):
             with self.subTest(pole): self.assertIsNone(L.wpis(**dict(ok, **{pole: zle}))[0])
         self.assertEqual(L.wpis(**dict(ok, licencja="CC0", autor=None))[0]["autor"], "nieznany")
 
@@ -49,6 +50,12 @@ class Test(unittest.TestCase):
             self.assertFalse(r.dodaj("https://a.pl/2", "CC BY-SA 4.0", "A", "T", b"x", id="2"))
             with open(d + "/r.jsonl", encoding="utf-8") as f: self.assertEqual([json.loads(l)["id"] for l in f], ["1"])
             self.assertEqual(r.odrzucone["SA"], 1)
+
+    def test_rejestr_ma_obie_sumy(self):
+        with tempfile.TemporaryDirectory() as d:
+            L.Rejestr(d + "/r.jsonl").dodaj("https://a.pl/1", "CC BY 4.0", "A", "T", b"x")
+            with open(d + "/r.jsonl", encoding="utf-8") as f: w = json.loads(f.read())
+        self.assertEqual((w["sha256"], w["sha1"]), (hashlib.sha256(b"x").hexdigest(), hashlib.sha1(b"x").hexdigest()))
 
 
 OAI = """<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:d="http://datacite.org/schema/kernel-4" xmlns:o="http://namespace.openaire.eu/schema/oaire/"><ListRecords>%s</ListRecords></OAI-PMH>"""
@@ -85,6 +92,128 @@ class Pobieranie(unittest.TestCase):
                   {"indeks": "Indeks:Aleksander Błażejowski - Walizka P. Z.pdf"}, {"tytul": "KAPITAŁ LUDZKI i kapitał społeczny, a rozwój województwa podkarpackiego"}):
             with self.subTest(d): self.assertIsNotNone(W.kolizja(d, O))
         self.assertIsNone(W.kolizja({"id": "BN-1", "adres": "https://bibliotekanauki.pl/articles/1.pdf", "tytul": "Zupełnie inna praca o moście"}, O))
+
+
+DANE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane")
+PLIKI_OCENY = ("ocena_bn.txt", "pula_bn.txt", "pominiete_k5.txt", "pominiete_k4.txt", "pula.jsonl", "k5/bn.tsv", "k5/pary.jsonl", "licencje/k8.txt", "licencje/tytuly_oceny.txt")
+
+
+class RozlacznoscObustronna(unittest.TestCase):
+    """Każdy wpis zestawu oceny musi zostać wykryty, gdyby trafił do treningu; wpis bez klucza = błąd."""
+    @classmethod
+    def setUpClass(cls):
+        import rozlacznosc as W
+        cls.W = W; cls.O = W.ocena()
+
+    def wiersze(self, f):
+        with open(f"{DANE}/{f}", encoding="utf-8") as h: return [l.strip() for l in h if l.strip()]
+
+    def kopia(self, d):
+        for f in PLIKI_OCENY: os.makedirs(os.path.dirname(f"{d}/{f}"), exist_ok=True); shutil.copy(f"{DANE}/{f}", f"{d}/{f}")
+
+    def test_k8_wikizrodla(self):
+        k8 = [l for l in self.wiersze("licencje/k8.txt") if l.startswith("Ind")]
+        self.assertGreater(len(k8), 500)
+        for l in k8:                                         # sam indeks i sam adres, bez pomocy tytułu
+            self.assertEqual(self.W.kolizja({"indeks": l}, self.O), "identyfikator", l)
+            self.assertEqual(self.W.kolizja({"id": "WS-x", "adres": "https://pl.wikisource.org/wiki/" + l.replace(" ", "_")}, self.O), "identyfikator", l)
+        self.assertEqual(self.W.kolizja({"tytul": "Maurycy Jókai - Papuga"}, self.O), "tytuł")
+
+    def test_kazdy_wpis_oceny_jest_wykrywany(self):
+        for f in ("ocena_bn.txt", "pula_bn.txt", "pominiete_k5.txt", "pominiete_k4.txt", "licencje/k8.txt"):
+            for l in self.wiersze(f): self.assertIsNotNone(self.W.kolizja({"id": "nowy", "adres": l}, self.O), f"{f}: {l}")
+        for l in self.wiersze("licencje/tytuly_oceny.txt"): self.assertIsNotNone(self.W.kolizja({"id": "nowy", "tytul": l}, self.O), l)
+        for l in self.wiersze("pula.jsonl"):
+            d = json.loads(l)
+            self.assertIsNotNone(self.W.kolizja({"id": "nowy", "adres": d["url"]}, self.O), d["url"]); self.assertIsNotNone(self.W.kolizja({"id": "nowy", "sha1": d["sha1"]}, self.O))
+
+    def test_wpis_bez_klucza_to_blad(self):
+        for f, wiersz in (("licencje/k8.txt", "Nowy serwis: dokument 7"), ("licencje/tytuly_oceny.txt", "***"), ("pominiete_k4.txt", "Wikisłownik/5"),
+                          ("pula.jsonl", '{"id": "XX-1", "url": "https://przyklad.pl/1.pdf", "sha1": "aa"}'), ("pula.jsonl", '{"id": "WL-abc", "url": "https://wolnelektury.pl/abc.pdf"}'),
+                          ("k5/pary.jsonl", '{"id": "ZZ-1", "sha": "aa"}'), ("k5/bn.tsv", "B999_pl\tbrak\tdev")):
+            with self.subTest(f + wiersz), tempfile.TemporaryDirectory() as d:
+                self.kopia(d); self.W.ocena(d)
+                with open(f"{d}/{f}", "a", encoding="utf-8") as h: h.write("\n" + wiersz + "\n")
+                with self.assertRaises(self.W.BladOceny): self.W.ocena(d)
+
+    def test_brak_albo_pusty_plik_to_blad(self):
+        for f in PLIKI_OCENY:
+            with self.subTest(f), tempfile.TemporaryDirectory() as d:
+                self.kopia(d); open(f"{d}/{f}", "w").close()
+                with self.assertRaises(self.W.BladOceny): self.W.ocena(d)
+                os.remove(f"{d}/{f}")
+                with self.assertRaises(self.W.BladOceny): self.W.ocena(d)
+
+    def test_ten_sam_plik_pod_inna_nazwa(self):
+        """Pula ma SHA-1, rejestr miał tylko SHA-256: te same bajty przechodziły."""
+        O = (set(), {hashlib.sha1(b"%PDF x").hexdigest()}, set())
+        with tempfile.TemporaryDirectory() as d:
+            L.Rejestr(d + "/r.jsonl").dodaj("https://a.pl/inny", "CC BY 4.0", "A", "Inny tytuł", b"%PDF x", id="inny")
+            with open(d + "/r.jsonl", encoding="utf-8") as f: self.assertEqual(self.W.kolizja(json.loads(f.read()), O), "suma pliku")
+
+    def test_lista_czystych(self):
+        with open(f"{DANE}/czyste/lista.jsonl", encoding="utf-8") as f: D = [json.loads(l) for l in f]
+        self.assertEqual([d["id"] for d in D if self.W.nieporownywalny(d) or self.W.kolizja(d, self.O)], [])
+        self.assertIsNotNone(self.W.nieporownywalny({"id": "BN-1", "adres": "https://bibliotekanauki.pl/articles/1.pdf", "sha256": "0" * 64}))
+        self.assertIsNotNone(self.W.nieporownywalny({"id": "X", "adres": "https://przyklad.pl/1"}))
+
+    def test_kandydaci(self):
+        for f in ("bn", "gutenberg", "oapen", "wikizrodla", "wl"):
+            with self.subTest(f), open(f"{DANE}/czyste/{f}.kand.jsonl", encoding="utf-8") as h:
+                self.assertEqual([d["id"] for d in map(json.loads, h) if self.W.nieporownywalny(d) or self.W.kolizja(d, self.O)], [])
+
+
+class Kolejka(unittest.TestCase):
+    """Autor przechodzi: strażnik → raport → kolejka → ponowne pobranie."""
+    M = dict(id="T100a01_pl", oai="oai:bibliotekanauki.pl:900000001", zrodlo="https://bibliotekanauki.pl/articles/900000001.pdf", rodzaj="articles", stron=5, jezyk="pl",
+             tytul="Praca próbna numer jeden", licencja="CC BY 4.0", autor="A. B.; C. D.", wydawca="W", shard=0)
+
+    def uruchom(self, skrypt, *a):
+        return subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), skrypt), *a], capture_output=True, text=True)
+
+    def test_straznik_i_kolejka(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(f"{d}/b/docs/{self.M['id']}"); os.makedirs(f"{d}/rap")
+            for p in (f"o/sk/docs/{self.M['id']}", "o/wz"): os.makedirs(f"{d}/{p}")
+            open(f"{d}/o/sk/docs/{self.M['id']}/{self.M['id']}.pdf", "w").close(); open(f"{d}/o/wz/{self.M['id']}.json", "w").close()
+            with open(f"{d}/b/docs/{self.M['id']}/meta.json", "w") as f: json.dump(self.M, f)
+            r = self.uruchom("straznik_b.py", f"{d}/b", f"{d}/o", f"{d}/rap/b_r1_s0.raport.json")
+            with open(f"{d}/rap/b_r1_s0.raport.json") as f: R = json.load(f)
+            self.assertEqual([q.get("autor") for q in R["kolejka"]], [self.M["autor"]], r.stderr)
+            self.uruchom("kolejka_b.py", f"{d}/rap", f"{d}/kolejka.jsonl")
+            with open(f"{d}/kolejka.jsonl") as f: self.assertEqual([json.loads(l).get("autor") for l in f], [self.M["autor"]])
+
+    def test_kolejka_ponowne_etykietowanie(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(f"{d}/rap"); i = self.M["id"]
+            with open(f"{d}/rap/b_r1_s0.meta.jsonl", "w") as f: f.write(json.dumps(self.M) + "\n")
+            with open(f"{d}/rap/b_r1_s0.raport.json", "w") as f:
+                json.dump(dict(dokumenty={i: dict(stan="do_przegladu", oai=self.M["oai"])}, przeglad=[dict(id=i)], odrzucone=[], kolejka=[], wynik="OK"), f)
+            self.uruchom("kolejka_b.py", f"{d}/rap", f"{d}/kolejka.jsonl")
+            with open(f"{d}/kolejka.jsonl") as f: self.assertEqual([json.loads(l).get("autor") for l in f], [self.M["autor"]])
+
+    def zbior(self, wpis, tworcy, tresc=b"%PDF proba"):
+        sys.modules.setdefault("cechy_b", types.ModuleType("cechy_b"))
+        import zbior_b as Z
+        class PDF: content = tresc; text = ""
+        class REK: content = b""; text = "".join(f"<dc:creator>{t}</dc:creator>" for t in tworcy)
+        siec = patch.multiple(Z.K, get=lambda u, **k: REK if "/api/oai/" in u else PDF, harvest=lambda *a, **k: [], log=lambda *a: None, SKIP=set(), T_END=0, SHARD=0, NSH=1)
+        with tempfile.TemporaryDirectory() as d, siec:
+            with open(f"{d}/kolejka.jsonl", "w") as f: f.write(json.dumps(wpis) + "\n")
+            Z.OUT = f"{d}/b"; os.environ["KOLEJKA"] = f"{d}/kolejka.jsonl"
+            try: Z.main()
+            finally: del os.environ["KOLEJKA"]
+            if not os.path.exists(f"{d}/b/zrodla.jsonl"): return []
+            with open(f"{d}/b/zrodla.jsonl", encoding="utf-8") as f: return [json.loads(l) for l in f]
+
+    def test_ponowne_pobranie(self):
+        self.assertEqual([w["autor"] for w in self.zbior(self.M, [])], ["A. B.; C. D."])
+        stary = {k: v for k, v in self.M.items() if k != "autor"}
+        self.assertEqual([w["autor"] for w in self.zbior(stary, ["E. F.", "G. H."])], ["E. F.; G. H."])   # wpis sprzed 29.12: autor z rekordu źródła
+        self.assertEqual(self.zbior(stary, []), [])                                                          # nadal bez autora: odpada
+
+    def test_zestaw_oceny_nie_wraca_kolejka(self):
+        self.assertEqual(self.zbior(dict(self.M, oai="oai:bibliotekanauki.pl:900000002", tytul="Maurycy Jókai - Papuga"), []), [])
 
 
 if __name__ == "__main__": unittest.main()
