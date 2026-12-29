@@ -24,5 +24,5 @@ for i in range(24): d.text((90 + 200 * (i % 4), 80 + 80 * (i // 4)), f"kom {i}",
 a.save(sys.argv[1])
 P
 for x in "lay/pp1.py layout/layout_cdla.onnx [" "tab/tabpred.py tables/tabstrukt.onnx {"; do set -- $x
-  python3 /home/claude/$1 $N/assets/$2 "$T/t.png" > "$T/o" 2> "$T/e" || true; [ "$(head -c 1 "$T/o")" = "$3" ] || { echo "::error::$1 nie działa: $(tail -1 "$T/e" | cut -d: -f1 | cut -c1-60)"; exit 1; }; echo "$1 działa"; done
+  python3 /home/claude/$1 $N/assets/$2 "$T/t.png" > "$T/o" 2> "$T/e" || true; [ "$(head -c 1 "$T/o")" = "$3" ] || { echo "::error::$1 nie działa: $(tail -1 "$T/e" | grep -oE "^[A-Za-z.]+(: No module named .*)?" | cut -c1-90)"; exit 1; }; echo "$1 działa"; done
 echo "::notice title=Paczka oceny::$(cat $N/wersje.json)"
