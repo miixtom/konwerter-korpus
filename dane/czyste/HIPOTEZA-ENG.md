@@ -28,3 +28,8 @@ Przebieg 52514019097, cztery warianty po 75 minut, część „dobor” (1200 li
 
 Wybór: duży zestaw, krok 0,0001. Różnice między wariantami (do 0,04 pkt) są mniejsze niż wahania między kolejnymi punktami jednego treningu (do 0,1 pkt), więc to wybór najniższego wyniku, a nie dowód przewagi.
 Zmiany przed pełnym treningiem: część „dobor” do 1600 linii na grupę zamiast 600 i zatrzymanie po 4 punktach bez poprawy, bo pomiar był zbyt szumny. Czas do 240 minut. Część „test” nie była dotąd użyta.
+
+## Pełny trening i zasada oceny w całej aplikacji (zapisane przed odczytem wyniku)
+
+Progi 1–3 na części „test” spełnione (przebieg 52554799386). Porównanie w całej aplikacji: ocena8.yml. Mały przebieg `cz1now` ma te same dokumenty co punkt odniesienia `cz1odn`, ale tylko ok. 13 współczesnych angielskich, więc **rozstrzyga większy przebieg `cz1duzy`** (do 40 starych i 12 współczesnych dokumentów na część, trzy modele). Próg: nowy najwyżej 0,3 pkt zgodności wyrazów gorszy od obecnego na dokumentach angielskich, osobno stare i współczesne.
+ocena8.yml nie mierzy liczb w całej aplikacji; ten warunek planu ma wynik tylko z linii.
