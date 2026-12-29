@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q pillow rapidfuzz; bash skrypty/oficjalne.sh ofic
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in razem.tar.enc | tar xf -; rm razem.tar.enc
-          mkdir -p ob obecny; gh release download modele -p "model_${LG}_*_202612011559.tar.enc" -D ob -R $R
+          mkdir -p ob obecny; gh release download modele -p "model_${LG}_*_202612011559.tar.enc" -p "model_${LG}_mix_202612012127.tar.enc" -D ob -R $R
           for f in ob/*.enc; do mkdir -p t; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C t
             [ "$(md5sum < t/out/int8/$LG.traineddata | cut -c1-32)" = "$(awk -v l=$LG '$2 == l {print $1}' dane/czyste/obecne.md5)" ] && cp t/out/int8/$LG.traineddata obecny/; rm -rf t; done; ls -l obecny/$LG.traineddata
       - name: Trening i pomiar

@@ -43,15 +43,6 @@ jobs:
         with: { name: "enc-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: a/, retention-days: 30 }
       - uses: actions/upload-artifact@v4
         with: { name: "jawne-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: j/, retention-days: 30 }
-  odniesienie:
-    needs: plan
-    if: needs.plan.outputs.tryb == 'pelny'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
-        run: which combine_tessdata >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; }; bash skrypty/odniesienie_k8.sh ${{ github.repository }}
   kontrola:
     needs: [plan, shard]
     if: always() && needs.plan.result == 'success'      # pojedyncza nieudana część nie przekreśla reszty; liczby pokażą brak
