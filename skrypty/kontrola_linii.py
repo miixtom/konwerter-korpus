@@ -2,7 +2,7 @@
 """Bramka danych OCR przed treningiem: python3 kontrola_linii.py <katalog z rozpakowanymi archiwami> <zrodla.jsonl> [stat.json]
 Błąd (kod 1), gdy: źródło pokrywa się z zestawem oceny albo listą prywatną (W6/W5), licencja nie przechodzi filtra, linia nie ma źródła
 w rejestrze, dokument lub grupa tomów leży w dwóch częściach podziału.
-Kontrolą W5 jest lista dozwolona (dane/czyste): plik spoza niej, z dysku albo z inną sumą to błąd. Lista prywatna jest dodatkiem; jej brak jest wypisany."""
+Kontrolą W5 jest lista dozwolona (dane/czyste): plik spoza niej, z dysku albo z inną sumą to błąd. Listy prywatnej właściciel nie wysyła (decyzja 29.12)."""
 import collections, glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje, rozlacznosc
@@ -38,5 +38,5 @@ for k, v in sorted(st.items()): print(f"{v:7d}  {k}")
 print(f"kontrola: źródeł {len(R)}, użytych {len(byl)}, błędów {len(zle)}")
 for z in sorted(set(zle))[:20]: print("  BŁĄD", z)
 if len(sys.argv) > 3: json.dump(st, open(sys.argv[3], "w"), ensure_ascii=False, indent=0, sort_keys=True)
-if not pr: print("W5 na liście prywatnej: NIE SPRAWDZONO (brak sekretu PRYWATNE_SHA256); lista dozwolona sprawdzona")
+if not pr: print("W5: sprawdzono listę dozwoloną (adres i suma każdego dokumentu); listy prywatnej właściciel nie wysyła")
 sys.exit(bool(zle) or not byl)

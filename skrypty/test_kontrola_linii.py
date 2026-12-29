@@ -17,7 +17,7 @@ class Bramka(unittest.TestCase):
         return r.returncode, r.stdout
     env = {}
 
-    def test_dobry(self): k, o = self.uruchom(); self.assertEqual(k, 0, o); self.assertIn("NIE SPRAWDZONO", o)
+    def test_dobry(self): k, o = self.uruchom(); self.assertEqual(k, 0, o); self.assertIn("sprawdzono listę dozwoloną", o)
     def test_obca_linia(self): k, o = self.uruchom(obcy="N0123_en_1_00"); self.assertEqual(k, 1); self.assertIn("linia bez źródła", o)
     def test_obcy_pdf(self): k, o = self.uruchom(obcy="ksiazka.pdf"); self.assertEqual(k, 1); self.assertIn("obcy plik", o)
     def test_suma(self): k, o = self.uruchom(dict(sha256="0" * 64)); self.assertEqual(k, 1); self.assertIn("suma inne niż", o)

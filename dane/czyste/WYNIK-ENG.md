@@ -38,7 +38,7 @@ Zgodność wyrazów, w nawiasie różnica do obecnego i przedział 95%. Zmienian
 
 ## Ograniczenia
 
-- **W5 na liście prywatnej: nie sprawdzono**, brak sekretu `PRYWATNE_SHA256`. Kontrolą jest lista dozwolona: adres i suma każdego dokumentu zgodne z `dane/czyste`, każda linia ma źródło w rejestrze (test z obcym plikiem: `skrypty/test_kontrola_linii.py`).
+- **W5:** kontrolą jest lista dozwolona, a nie porównanie z listą prywatnych książek; właściciel niczego nie wysyła z telefonu. Sprawdzane są adres i suma każdego dokumentu zgodne z `dane/czyste`, każda linia ma źródło w rejestrze (test z obcym plikiem: `skrypty/test_kontrola_linii.py`).
 - Współczesne linie są sztucznie pogorszone (65% lekko, 35% mocniej), a nie skanowane. Prawdziwe skany to tylko linie z Wikiźródeł.
 - Linie są cięte z marginesem 0,08–0,12 wysokości w pionie i 0,3 w poziomie, a w aplikacji tnie je Tesseract ze strony. Różnicę obejmuje dopiero ocena całej aplikacji.
 - Obecny model mógł widzieć część dokumentów testowych; linie dobrano z luźną kontrolą odczytem oficjalnego modelu.

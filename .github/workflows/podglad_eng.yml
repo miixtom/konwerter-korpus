@@ -1,37 +1,15 @@
-name: Podgląd linii eng i próba lev (tymczasowe)
+name: Podgląd linii eng (tymczasowe)
 on:
   push:
     branches: [claude/trening-ocr-czysty]
-    paths: [skrypty/podglad_eng.py]
+    paths: [.github/workflows/podglad_eng.yml]
 permissions:
-  contents: read
-env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+  contents: write
+  actions: read
 jobs:
-  lev:
+  probki:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          pip install -q numpy; git fetch -q --depth=1 origin narzedzia; git show FETCH_HEAD:narzedzia.tar.xz.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/n.tar.xz
-          mkdir /tmp/n; tar xJf /tmp/n.tar.xz -C /tmp/n --wildcards '*korpus/lib/*' '*uce/eng.words'; cd $(dirname $(find /tmp/n -name liblev.so)); ls -la; find /tmp/n -name eng.words | xargs wc -l
-          grep -m1 'model name' /proc/cpuinfo; echo "avx512 w procesorze: $(grep -m1 flags /proc/cpuinfo | grep -c avx512f)"; echo "rozkazy zmm: $(objdump -d liblev.so | grep -c zmm), ymm: $(objdump -d liblev.so | grep -c ymm), maski k: $(objdump -d liblev.so | grep -c '{%k')"
-          P='import fastlev,random; r=random.Random(1); a="".join(r.choices("abcdef",k=3000)); print("lev", fastlev.lev(a, a[5:]+"xyz"))'
-          rc=0; python3 -c "$P" || rc=$?; echo "STARY kod wyjścia: $rc"
-          [ -f lev.c ] && gcc -O3 -shared -fPIC lev.c -o liblev.so; rc=0; python3 -c "$P" || rc=$?; echo "NOWY kod wyjścia: $rc"
-  linie:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q pillow rapidfuzz numpy requests pymupdf
-          D="openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ"; mkdir p x m; gh release download dane -p 'czyste_linie_*' -D p -R $R; (cd p; sha256sum -c --quiet ../dane/czyste/linie/archiwa.sha256)
-          for f in p/*.enc; do t=x/$(basename $f .tar.enc); mkdir $t; $D -in $f | tar xf - -C $t; done
-          gh release download modele -p 'model_k8-*.tar.enc' -p 'model_eng_czyste1-duzy-0.0001.tar.enc' -D m -R $R
-          for n in oficjalny:k8-oficjalny obecny:k8-obecny nowy:eng_czyste1-duzy-0.0001; do mkdir t ${n%%:*}; $D -in m/model_${n#*:}.tar.enc | tar xf - -C t; cp t/out/int8/*.traineddata ${n%%:*}/; rm -r t; done; bash skrypty/oficjalne.sh ofic; cp ofic/int8/pol.traineddata oficjalny/
-          python3 skrypty/podglad_eng.py x w
-          openssl rand -hex 32 > h; tar cf - w | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:h -out w.enc; mkdir a; mv w.enc a/; openssl pkeyutl -encrypt -pubin -inkey dane/czyste/podglad.pub -pkeyopt rsa_padding_mode:oaep -in h -out a/h.rsa
-      - uses: actions/upload-artifact@v4
-        with: { name: podglad, path: a/, retention-days: 3 }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: gh run download 52627447830 -n podglad -D a -R $R; mv a/w.enc podglad_eng_2912.tar.enc; mv a/h.rsa podglad_eng_2912.klucz; gh release upload probki podglad_eng_2912.* -R $R
