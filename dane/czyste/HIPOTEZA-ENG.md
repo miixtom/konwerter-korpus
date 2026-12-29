@@ -33,3 +33,8 @@ Zmiany przed pełnym treningiem: część „dobor” do 1600 linii na grupę za
 
 Progi 1–3 na części „test” spełnione (przebieg 52554799386). Porównanie w całej aplikacji: ocena8.yml. Mały przebieg `cz1now` ma te same dokumenty co punkt odniesienia `cz1odn`, ale tylko ok. 13 współczesnych angielskich, więc **rozstrzyga większy przebieg `cz1duzy`** (do 40 starych i 12 współczesnych dokumentów na część, trzy modele). Próg: nowy najwyżej 0,3 pkt zgodności wyrazów gorszy od obecnego na dokumentach angielskich, osobno stare i współczesne.
 ocena8.yml nie mierzy liczb w całej aplikacji; ten warunek planu ma wynik tylko z linii.
+
+## Liczby w całej aplikacji (zapisane 29.12.2026, przed odczytem wyniku)
+
+Przebieg `cz2duzy` na kodzie `dev` 1035ee9: do 60 starych i 24 współczesnych dokumentów na część, 14 części, trzy modele. Miara: zgubione + zmienione + dodane liczby (`liczby_dok.py`, różnica wielozbiorów, więc kolejność akapitów się nie liczy).
+Warunek: na dokumentach angielskich nowy ma nie więcej błędów w liczbach niż obecny, osobno współczesne i stare; próg zgodności wyrazów 0,3 pkt bez zmian. Oba spełnione: przyjęty. Warunek liczb niespełniony, a przedział różnicy cały powyżej zera: odrzucony. Niespełniony, ale przedział obejmuje zero: warunkowy. Większa próba niż w `cz1duzy`, bo błędów w liczbach jest mało; pierwsze 40 i 12 dokumentów każdej części to te same.
