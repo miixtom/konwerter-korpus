@@ -1,6 +1,6 @@
 # Model eng na czystych danych: wynik (29.12.2026)
 
-**Stan: warunkowy.** Progi na liniach spełnione, próg zgodności wyrazów w całej aplikacji też. Błędów w liczbach w całej aplikacji nie zmierzono (ocena8.yml ich nie liczy), a przy publikacjach współczesnych przedział niepewności wychodzi poza próg.
+**Stan: odrzucony (30.12.2026).** Na liniach nowy model wygrywa, ale w całej aplikacji robi istotnie więcej błędów w liczbach niż obecny: współczesne angielskie 2886 wobec 2613, stare 1442 wobec 1231, oba przedziały w całości powyżej zera. Zgodność wyrazów współczesnych spada o 0,32 pkt przy progu 0,3. W aplikacji zostaje obecny model. Użyto 1 z 3 podejść.
 
 Model: wydanie „modele”, `model_eng_czyste1-duzy-0.0001.tar.enc` (zaszyfrowany, float i int8). Trening: przebieg 52554799386, start od oficjalnego `tessdata_best`, 61 462 linie, 240 minut, punkt 6 wybrany na części „dobor”.
 
@@ -18,23 +18,58 @@ Model: wydanie „modele”, `model_eng_czyste1-duzy-0.0001.tar.enc` (zaszyfrowa
 - Przy psuciu lekkim i pełnym nowy wygrywa podobnie: 0,60 wobec 0,86% i 0,54 wobec 0,78%.
 
 **Gdzie nowy przegrywa z obecnym:** wielkie litery na współczesnych (34 → 42 błędy z 7089), małe litery na starych (397 → 486 z 92 193), znaki wstawione na starych (142 → 159).
-**Gdzie jest nadal słaby, choć nie gorszy:** ’ (99 błędów z 143), “ ” na starych drukach (126 z 132), … (6 z 6), × (3 z 3), ± (1 z 1). Dla oficjalnego cudzysłowy na starych: 23 z 132. Najpewniej wzorce Wikiźródeł mają często proste cudzysłowy przy pochyłych w druku (❓ nie sprawdzono). Do poprawy przed modelem polskim.
+**Gdzie jest nadal słaby, choć nie gorszy:** ’ (99 błędów z 143), “ ” na starych drukach (126 z 132), … (6 z 6), × (3 z 3), ± (1 z 1). Dla oficjalnego cudzysłowy na starych: 23 z 132. Przyczyna: proste znaki we wzorcach angielskich Wikiźródeł (część „Cudzysłowy”).
 **Gdzie wyraźnie lepszy:** półpauza (86 → 17 błędów z 151), polskie litery w tekście angielskim (60 → 12 z 361), symbole (77 → 27 z 213), dywiz na końcu linii (17 → 6 z 396).
 
-## Cała aplikacja (ocena8.yml, `cz1duzy`, dokumenty rozłączne z danymi)
+## Cała aplikacja: przebieg rozstrzygający `cz2duzy`
 
-Zgodność wyrazów, w nawiasie różnica do obecnego i przedział 95%. Zmieniany jest tylko model eng.
+Kod `dev` 1035ee9 (po 1.66.0), 14 z 14 części, 1126 dokumentów, żaden bez wyniku; przebieg 52630125987, liczby w `ocena/k8_cz2duzy.txt`. Zmieniany jest tylko model eng. Zasada przyjęcia zapisana przed wynikiem (`HIPOTEZA-ENG.md`). Różnice do obecnego, w nawiasie przedział 95%.
 
-| Grupa | Obecny | Oficjalny | Nowy |
+| Zgodność wyrazów | Obecny | Oficjalny | Nowy |
 |---|---:|---|---|
-| angielskie współczesne, 53 dok. | 91,69% | 91,15% (−0,54; −1,00 do −0,16) | **91,50% (−0,20; −0,61 do +0,08)** |
-| angielskie stare, 165 dok. | 95,68% | 94,98% (−0,70; −1,09 do −0,36) | **95,54% (−0,15; −0,29 do 0,00)** |
-| polskie współczesne, 74 dok. | 94,88% | 94,42% | 94,64% (−0,24; −1,01 do +0,24) |
-| polskie stare, 256 dok. | 96,94% | 96,68% | 96,96% (+0,01; −0,09 do +0,12) |
+| angielskie współczesne, 150 dok. | 91,37% | −0,36 (−0,77 do +0,23) | **−0,32 (−0,49 do −0,19)** |
+| angielskie stare, 348 dok. | 95,67% | −0,91 (−1,26 do −0,62) | **−0,20 (−0,33 do −0,09)** |
+| polskie współczesne, 173 dok. | 95,88% | −0,17 (−0,36 do −0,01) | +0,07 (−0,01 do +0,15) |
+| polskie stare, 442 dok. | 96,88% | −0,32 (−0,41 do −0,24) | −0,17 (−0,47 do +0,05) |
 
-- Znów lepsze linie nie dały lepszej aplikacji (jak w 1.39), ale strata mieści się w progu 0,3 pkt.
-- Ocenę tworzy 11 z 14 części: `metryki_k4.py` nie zapisuje czasem wyniku. Pięć brakujących części ponowiono raz po odczycie wyniku częściowego (−0,21 i −0,23); dwie się udały.
-- Kod aplikacji w tym przepływie pochodzi z grudnia (gałąź `narzedzia`), nie z wersji 1.66.0.
+| Błędy w liczbach | Obecny | Oficjalny | Nowy | Nowy − obecny |
+|---|---:|---:|---:|---|
+| angielskie współczesne (10 936 liczb) | 2613 | 3013 | **2886** | **+273 (+169 do +391)** |
+| angielskie stare (4171) | 1231 | 1444 | **1442** | **+211 (+139 do +288)** |
+| polskie współczesne (6050) | 1170 | 1208 | 1188 | +18 (−66 do +78) |
+| polskie stare (903) | 842 | 888 | 1415 | +573 (+467 do +685) |
+
+Zgubione / zmienione / dodane, obecny → nowy: angielskie współczesne 719 / 127 / 1767 → 784 / 187 / 1915; stare 230 / 120 / 881 → 200 / 113 / 1129; polskie stare 63 / 36 / 743 → 50 / 35 / 1330.
+
+- Główny problem to liczby **dodane**. Na polskich starych drukach nowy eng dodaje ich więcej niż oficjalny (1330 wobec 805), więc wadę wniósł trening, a nie punkt startu.
+- Poziom bezwzględny jest zawyżony dla wszystkich modeli tak samo: numerów stron i części przypisów nie ma we wzorcu, a rozsypane tabele i wykresy dają liczby spoza niego. Rozstrzyga różnica na tych samych dokumentach.
+- Wcześniejszy przebieg `cz1duzy` (kod z grudnia, 11 z 14 części, bez liczb, bez pewności, że działał model tabel) dał −0,20 i −0,15 pkt. Zastępuje go ten przebieg.
+- Drugi odczyt liczb z telefonu (`liczby.onnx`) nie działa w ocenie na serwerze. ❓ Mógłby część błędów poprawić, w obu modelach.
+
+### Liczby dodane na starych liniach: błąd czy wzorzec
+
+Obejrzano wszystkie 45 linii testowych, w których nowy albo obecny dodał liczbę (nowy 41 liczb, obecny 20). **Prawdziwe błędy: nowy 38 z 41, obecny 16 z 20.** Reszta to wady wzorca: „1 16” zamiast 116, 1863 przy druku 1865, „i” zamiast 1.
+Wzory błędów nowego: rozmazany początek linii czytany jako „1” (6 linii), „&” jako „8” (3), dawne cyfry „27” jako „a7”, drobny druk i resztki sąsiedniego wiersza jako cyfry.
+
+### Dlaczego brakowało części oceny
+
+`liblev.so` z grudniowej paczki miała rozkazy AVX-512. Na maszynach GitHuba z procesorem AMD EPYC 7763 proces miar padał (kod 132): 4 z 4 prób, na innych 0 z 6. `ocena8.py` ukrywał błąd. Teraz biblioteka powstaje na miejscu (10 z 10), a awaria miar, brak części albo dokumentu daje czerwony wynik.
+
+## Cudzysłowy i apostrofy
+
+- Angielskie Wikiźródła: 2059 z 22 112 linii ma proste znaki, choć druk zwykle ma pochyłe. Polskie Wikiźródła: 2 linie z 21 832. We współczesnych PDF proste znaki są naprawdę proste (47 z 47 obejrzanych).
+- Sam odczyt linii oficjalnym modelem nie jest dowodem: myli się w obie strony (27 z 27 prostych „residents'” widzi jako pochyłe; 11 z 20 pochyłych jako proste).
+- Reguła `skrypty/cudzyslowy.py` (11 testów, włączona w bramkę treningu dla obu języków): znak zmienia odczyt obrazu **i** pochyły druk całego dokumentu, inaczej linia odpada. Angielskie: poprawione 1178, odrzucone 762 (3,4%), zostawione 119. Nowa próbka: 80 z 80 poprawionych i 40 z 40 zostawionych zgodnych z drukiem.
+- Linie testowe po regule będą inne, więc przy następnym treningu wszystkie modele trzeba zmierzyć na nich od nowa.
+
+## Co zmienić w drugim podejściu
+
+Przyczyny dodawania liczb nie ustalono do końca; punkty 1–3 to hipotezy ❓ do sprawdzenia tanio, przed treningiem.
+1. Najpierw wypisać, jakie liczby nowy model dodaje w aplikacji i gdzie (margines, rycina, tabela, brzeg wiersza), na części „dobor”, nie na dokumentach oceny.
+2. Dodać trudne wycinki: rozmazane brzegi, resztki sąsiedniego wiersza, „&”, dawne cyfry, drobny druk. Ciąć linie tak, jak robi to aplikacja (Tesseract ze strony), a nie z równym marginesem.
+3. Punkt modelu wybierać także według liczb dodanych i w trybie `pol+eng`, a nie tylko według błędu znaków na liniach.
+4. Krótka próba w całej aplikacji (liczby) po pierwszym punkcie treningu; pełny trening tylko wtedy, gdy nie jest gorzej niż obecny.
+5. Cudzysłowy: reguła już gotowa.
 
 ## Ograniczenia
 
@@ -48,4 +83,4 @@ Zgodność wyrazów, w nawiasie różnica do obecnego i przedział 95%. Zmienian
 
 1217 dokumentów, 123 807 linii w 32 archiwach `czyste_linie_*` wydania „dane” (sumy: `linie/archiwa.sha256`, rejestr: `linie/zrodla.jsonl`). Trening / dobór / test według dokumentów: angielskie 52 717 / 3926 / 6289, polskie 51 380 / 2559 / 6936. Obejrzano 50 losowych: treść zgodna w 50, w jednej wersaliki zapisane małymi literami; takie pary usuwa `kapitaliki.py` (234 linie). Strony sztuczne: 3444 linie, 14 czcionek OFL (`linie/czcionki.json`).
 
-**Dalej:** model polski na tych samych danych (`JEZYK=pol` w `trening_czysty.conf`), najpierw poprawa cudzysłowów i pomiar liczb w całej aplikacji. Użyto 1 z 3 podejść dla eng.
+**Dalej:** modelu polskiego nie zaczynać na tym samym przepisie, dopóki punkty 1–4 nie są sprawdzone; ta sama wada mogłaby przejść na drugi język.
