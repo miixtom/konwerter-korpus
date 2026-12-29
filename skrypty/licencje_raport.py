@@ -30,7 +30,8 @@ out = {"linie": {}, "tabele": {}, "role": {}}
 G = C.defaultdict(lambda: [C.Counter(), C.Counter(), set()])
 for f in F:
     for d, (tr, te) in f["linie"].items():
-        a = f["archiwum"].split(".")[0]; a = re.sub(r"(_r\d+)?_\d+$", "", a) if a.startswith("linie") else a + "/" + re.match("[A-Za-z]+", d)[0]
+        a = f["archiwum"].split(".")[0]; a = re.sub(r"(_r\d+)?_\d+$", "", a) if a.startswith("linie") else a + "/" + re.match("Nu|[A-Za-z]+", d)[0]   
+        # Nu: jedna grupa, bez skrótów nazw w publicznym repo
         g = G[a + ("/pl" if "_pl" in d else "/en")]; z = nazwa(M[pdf(d)][1]) if pdf(d) in M else "nieznana"
         if tr and pdf(d) not in g[2]: g[0][z] += 1; g[2].add(pdf(d))
         g[1][z] += tr
