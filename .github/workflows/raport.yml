@@ -1,0 +1,97 @@
+name: Raport z korpusu (dwie wersje aplikacji, 40 książek roboczych, do 60 wierszy)
+on:
+  push:
+    branches: [ main, 'claude/raport-*' ]
+    paths: [ raport.conf ]
+  workflow_dispatch:
+    inputs:
+      proba: { description: "identyfikatory po przecinku; puste = pełny zestaw 40 książek", default: "" }
+      negatywna: { description: "1 = próba negatywna (celowo zepsuty wynik)", default: "0" }
+permissions:
+  contents: write
+concurrency:
+  group: raport
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      proba: ${{ steps.p.outputs.proba }}
+      negatywna: ${{ steps.p.outputs.negatywna }}
+      czesci: ${{ steps.p.outputs.czesci }}
+      paczka: ${{ steps.p.outputs.paczka }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env: { ZD: "${{ github.event_name }}", WP: "${{ inputs.proba }}", WN: "${{ inputs.negatywna }}" }
+        run: |
+          . ./raport.conf
+          if [ "$ZD" = workflow_dispatch ]; then PROBA=$WP; NEGATYWNA=$WN; fi
+          [[ "$PROBA" =~ ^[A-Za-z0-9_,]*$ && "$NEGATYWNA" =~ ^[01]?$ ]] || { echo "::error::złe parametry"; exit 1; }
+          # jeden commit paczki dla całego przebiegu: gałąź może się w tym czasie zmienić
+          PACZKA=$(git ls-remote origin refs/heads/raport-narzedzia | cut -f1); [[ "$PACZKA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::brak gałęzi raport-narzedzia"; exit 1; }
+          { echo "paczka=$PACZKA"; echo "proba=$PROBA"; echo "negatywna=${NEGATYWNA:-0}"; if [ -n "$PROBA" ]; then echo "czesci=[0,1]"; else echo "czesci=[0,1,2,3,4,5,6,7]"; fi; } | tee -a "$GITHUB_OUTPUT"
+  ocena:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        czesc: ${{ fromJson(needs.plan.outputs.czesci) }}
+    env:
+      PROBA: ${{ needs.plan.outputs.proba }}
+      NEG: ${{ needs.plan.outputs.negatywna }}
+      PACZKA: ${{ needs.plan.outputs.paczka }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Programy
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java libicu-dev pkg-config >/dev/null
+          pip install -q pdfplumber pypdf pdfminer.six rapidfuzz lxml img2pdf onnxruntime opencv-python-headless requests numpy pillow PyICU
+      - name: Książki (suma SHA-256 z zestawu)
+        run: mkdir -p /tmp/docs; python3 skrypty/raport_pobierz.py dane/raport/zestaw.tsv /tmp/docs ${{ matrix.czesc }} ${{ strategy.job-total }} "$PROBA"
+      - name: Paczka
+        env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+        run: bash skrypty/raport_paczka.sh /tmp/n "$PACZKA"
+      - name: Konwersja i ocena (błąd bez śladu stosu, bo dziennik jest publiczny)
+        run: |
+          mkdir -p wynik; P=; [ "$NEG" = 1 ] && P=--psuj
+          RAPORT_N=/tmp/n python3 /tmp/n/struktura/raport_korpus.py czesc /tmp/docs /tmp/praca wynik $P 2>/tmp/blad.txt || { echo "::error::ocena przerwana: $(tail -1 /tmp/blad.txt | cut -d: -f1 | cut -c1-60)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "czesc-${{ matrix.czesc }}", path: wynik, retention-days: 30, if-no-files-found: warn }
+  raport:
+    needs: [ plan, ocena ]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      PROBA: ${{ needs.plan.outputs.proba }}
+      NEG: ${{ needs.plan.outputs.negatywna }}
+      PACZKA: ${{ needs.plan.outputs.paczka }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: czesci, pattern: 'czesc-*' }
+      - name: Paczka
+        env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+        run: pip install -q rapidfuzz lxml pypdf pdfminer.six pdfplumber; bash skrypty/raport_paczka.sh /tmp/n "$PACZKA"
+      - name: Raport (zielono = bez spadków; czerwono = spadek albo braki)
+        run: |
+          mkdir -p czesci; N=; [ "$NEG" = 1 ] && N=--negatywna
+          rc=0; python3 /tmp/n/struktura/raport_korpus.py zloz czesci dane/raport/zestaw.tsv raport/RAPORT.md --tsv raport ${PROBA:+--proba "$PROBA"} $N \
+            --link "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" 2>/tmp/blad.txt || rc=$?
+          [ -s raport/RAPORT.md ] || { echo "::error::raport nie powstał: $(tail -1 /tmp/blad.txt | cut -d: -f1 | cut -c1-60)"; exit 1; }
+          cat raport/RAPORT.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$PROBA" ] && [ "$NEG" != 1 ]; then
+            cp raport/RAPORT.md dane/raport/RAPORT.md
+            W=$(python3 -c "import json;print(json.load(open('/tmp/n/wersje.json'))['nowa']['wersja'])"); [ ! -f raport/nowa.tsv ] || cp raport/nowa.tsv "dane/raport/$W.tsv"
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add dane/raport; git commit -qm "AUTO: raport z korpusu, $W [skip ci]" || true
+            for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 10; done
+          fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: raport, path: raport, retention-days: 90 }
