@@ -1,0 +1,18 @@
+## nowe-en: 600 linii, 22 dokumentów, 442 liczb
+oficjalny    CER 1.08%  bezbłędne 71.2%  liczby złe 22/442, dodane 21
+             CER przy psuciu lekkim 1.13%, pełnym 1.04%
+nowy-float   CER 0.56%  bezbłędne 83.3%  liczby złe 18/442, dodane 13
+             CER przy psuciu lekkim 0.47%, pełnym 0.65%
+obecny       CER 0.81%  bezbłędne 74.8%  liczby złe 20/442, dodane 14
+             CER przy psuciu lekkim 0.88%, pełnym 0.74%
+nowy         CER 0.57%  bezbłędne 83.3%  liczby złe 18/442, dodane 14
+             CER przy psuciu lekkim 0.48%, pełnym 0.66%
+różnica CER nowy − obecny: -0.23 pkt (95%: -0.37 do -0.12)
+rodzaje znaków, w których nowy przegrywa z obecny: inne litery z akcentem 16→19 z 25; znak … 3→5 z 5; wstawione 64→67 z 36000
+## stare-en: 600 linii, 17 dokumentów, 72 liczb
+oficjalny    CER 1.43%  bezbłędne 73.0%  liczby złe 8/72, dodane 24
+nowy-float   CER 0.92%  bezbłędne 79.0%  liczby złe 8/72, dodane 10
+obecny       CER 1.03%  bezbłędne 75.2%  liczby złe 11/72, dodane 13
+nowy         CER 0.96%  bezbłędne 79.0%  liczby złe 9/72, dodane 12
+różnica CER nowy − obecny: -0.07 pkt (95%: -0.26 do +0.14)
+rodzaje znaków, w których nowy przegrywa z obecny: cudzysłowy i apostrofy 43→44 z 99; spacja 41→43 z 4700; wstawione 55→69 z 29180

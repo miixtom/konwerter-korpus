@@ -1,0 +1,1406 @@
+{
+"nowe-en": {
+"linii": 2400,
+"dokumentow": 38,
+"modele": {
+"oficjalny": {
+"cer": 1.077,
+"bezbledne": 76.7,
+"liczby_zle": 79,
+"liczby_dodane": 82,
+"liczb": 1702,
+"znakow": 150323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+40,
+298
+],
+"cyfry": [
+59,
+5493
+],
+"dywiz na końcu linii": [
+0,
+216
+],
+"inne litery z akcentem": [
+84,
+98
+],
+"interpunkcja": [
+101,
+4762
+],
+"kreski": [
+160,
+909
+],
+"małe litery": [
+84,
+110176
+],
+"nawiasy i ukośniki": [
+11,
+1393
+],
+"polskie litery": [
+361,
+361
+],
+"spacja": [
+45,
+19588
+],
+"symbole (± × ° § % itd.)": [
+17,
+156
+],
+"wielkie litery": [
+50,
+7089
+],
+"znak ±": [
+1,
+1
+],
+"znak ×": [
+3,
+3
+],
+"znak –": [
+151,
+151
+],
+"znak ’": [
+21,
+90
+],
+"znak “": [
+0,
+68
+],
+"znak ”": [
+3,
+97
+],
+"znak …": [
+6,
+6
+],
+"wstawione": [
+607,
+150323
+]
+},
+"psucie": {
+"lekkie": 1.108,
+"pełne": 1.017
+}
+},
+"nowy-float": {
+"cer": 0.561,
+"bezbledne": 87.1,
+"liczby_zle": 37,
+"liczby_dodane": 52,
+"liczb": 1702,
+"znakow": 150323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+64,
+298
+],
+"cyfry": [
+17,
+5493
+],
+"dywiz na końcu linii": [
+1,
+216
+],
+"inne litery z akcentem": [
+41,
+98
+],
+"interpunkcja": [
+35,
+4762
+],
+"kreski": [
+28,
+909
+],
+"małe litery": [
+39,
+110176
+],
+"nawiasy i ukośniki": [
+9,
+1393
+],
+"polskie litery": [
+13,
+361
+],
+"spacja": [
+12,
+19588
+],
+"symbole (± × ° § % itd.)": [
+18,
+156
+],
+"wielkie litery": [
+30,
+7089
+],
+"znak ±": [
+1,
+1
+],
+"znak ×": [
+3,
+3
+],
+"znak –": [
+18,
+151
+],
+"znak ’": [
+47,
+90
+],
+"znak “": [
+6,
+68
+],
+"znak ”": [
+6,
+97
+],
+"znak …": [
+6,
+6
+],
+"wstawione": [
+537,
+150323
+]
+},
+"psucie": {
+"lekkie": 0.589,
+"pełne": 0.507
+}
+},
+"obecny": {
+"cer": 0.834,
+"bezbledne": 79.1,
+"liczby_zle": 60,
+"liczby_dodane": 59,
+"liczb": 1702,
+"znakow": 150323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+123,
+298
+],
+"cyfry": [
+55,
+5493
+],
+"dywiz na końcu linii": [
+2,
+216
+],
+"inne litery z akcentem": [
+64,
+98
+],
+"interpunkcja": [
+113,
+4762
+],
+"kreski": [
+100,
+909
+],
+"małe litery": [
+88,
+110176
+],
+"nawiasy i ukośniki": [
+11,
+1393
+],
+"polskie litery": [
+60,
+361
+],
+"spacja": [
+31,
+19588
+],
+"symbole (± × ° § % itd.)": [
+30,
+156
+],
+"wielkie litery": [
+34,
+7089
+],
+"znak ±": [
+1,
+1
+],
+"znak ×": [
+3,
+3
+],
+"znak –": [
+86,
+151
+],
+"znak ’": [
+57,
+90
+],
+"znak “": [
+22,
+68
+],
+"znak ”": [
+21,
+97
+],
+"znak …": [
+6,
+6
+],
+"wstawione": [
+545,
+150323
+]
+},
+"psucie": {
+"lekkie": 0.864,
+"pełne": 0.777
+}
+},
+"nowy": {
+"cer": 0.577,
+"bezbledne": 87.2,
+"liczby_zle": 40,
+"liczby_dodane": 54,
+"liczb": 1702,
+"znakow": 150323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+66,
+298
+],
+"cyfry": [
+25,
+5493
+],
+"dywiz na końcu linii": [
+1,
+216
+],
+"inne litery z akcentem": [
+40,
+98
+],
+"interpunkcja": [
+52,
+4762
+],
+"kreski": [
+28,
+909
+],
+"małe litery": [
+27,
+110176
+],
+"nawiasy i ukośniki": [
+10,
+1393
+],
+"polskie litery": [
+12,
+361
+],
+"spacja": [
+17,
+19588
+],
+"symbole (± × ° § % itd.)": [
+19,
+156
+],
+"wielkie litery": [
+42,
+7089
+],
+"znak ±": [
+1,
+1
+],
+"znak ×": [
+3,
+3
+],
+"znak –": [
+17,
+151
+],
+"znak ’": [
+49,
+90
+],
+"znak “": [
+6,
+68
+],
+"znak ”": [
+6,
+97
+],
+"znak …": [
+6,
+6
+],
+"wstawione": [
+530,
+150323
+]
+},
+"psucie": {
+"lekkie": 0.598,
+"pełne": 0.538
+}
+}
+},
+"roznica": [
+-0.257,
+-0.325,
+-0.196
+]
+},
+"nowe-pl": {
+"linii": 2400,
+"dokumentow": 41,
+"modele": {
+"oficjalny": {
+"cer": 5.575,
+"bezbledne": 17.5,
+"liczby_zle": 118,
+"liczby_dodane": 216,
+"liczb": 1255,
+"znakow": 153323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+121,
+234
+],
+"cyfry": [
+129,
+3847
+],
+"dywiz na końcu linii": [
+1,
+498
+],
+"inne litery z akcentem": [
+21,
+23
+],
+"interpunkcja": [
+152,
+4436
+],
+"kreski": [
+177,
+972
+],
+"małe litery": [
+650,
+112528
+],
+"nawiasy i ukośniki": [
+28,
+1148
+],
+"polskie litery": [
+6455,
+6455
+],
+"spacja": [
+72,
+18041
+],
+"symbole (± × ° § % itd.)": [
+43,
+134
+],
+"wielkie litery": [
+73,
+5505
+],
+"znak –": [
+170,
+170
+],
+"znak ’": [
+5,
+11
+],
+"znak “": [
+0,
+11
+],
+"znak ”": [
+14,
+105
+],
+"znak …": [
+18,
+18
+],
+"wstawione": [
+627,
+153323
+]
+},
+"psucie": {
+"lekkie": 5.492,
+"pełne": 5.775
+}
+},
+"nowy-float": {
+"cer": 0.624,
+"bezbledne": 82.4,
+"liczby_zle": 55,
+"liczby_dodane": 64,
+"liczb": 1255,
+"znakow": 153323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+20,
+234
+],
+"cyfry": [
+45,
+3847
+],
+"dywiz na końcu linii": [
+1,
+498
+],
+"inne litery z akcentem": [
+12,
+23
+],
+"interpunkcja": [
+47,
+4436
+],
+"kreski": [
+38,
+972
+],
+"małe litery": [
+298,
+112528
+],
+"nawiasy i ukośniki": [
+8,
+1148
+],
+"polskie litery": [
+110,
+6455
+],
+"spacja": [
+23,
+18041
+],
+"symbole (± × ° § % itd.)": [
+34,
+134
+],
+"wielkie litery": [
+15,
+5505
+],
+"znak –": [
+31,
+170
+],
+"znak ’": [
+6,
+11
+],
+"znak “": [
+2,
+11
+],
+"znak ”": [
+8,
+105
+],
+"znak …": [
+16,
+18
+],
+"wstawione": [
+307,
+153323
+]
+},
+"psucie": {
+"lekkie": 0.64,
+"pełne": 0.586
+}
+},
+"obecny": {
+"cer": 1.839,
+"bezbledne": 47.7,
+"liczby_zle": 86,
+"liczby_dodane": 98,
+"liczb": 1255,
+"znakow": 153323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+114,
+234
+],
+"cyfry": [
+91,
+3847
+],
+"dywiz na końcu linii": [
+4,
+498
+],
+"inne litery z akcentem": [
+19,
+23
+],
+"interpunkcja": [
+144,
+4436
+],
+"kreski": [
+124,
+972
+],
+"małe litery": [
+439,
+112528
+],
+"nawiasy i ukośniki": [
+42,
+1148
+],
+"polskie litery": [
+1265,
+6455
+],
+"spacja": [
+46,
+18041
+],
+"symbole (± × ° § % itd.)": [
+40,
+134
+],
+"wielkie litery": [
+47,
+5505
+],
+"znak –": [
+98,
+170
+],
+"znak ’": [
+10,
+11
+],
+"znak “": [
+0,
+11
+],
+"znak ”": [
+34,
+105
+],
+"znak …": [
+15,
+18
+],
+"wstawione": [
+449,
+153323
+]
+},
+"psucie": {
+"lekkie": 1.795,
+"pełne": 1.947
+}
+},
+"nowy": {
+"cer": 0.682,
+"bezbledne": 82.0,
+"liczby_zle": 70,
+"liczby_dodane": 80,
+"liczb": 1255,
+"znakow": 153323,
+"znaki": {
+"cudzysłowy i apostrofy": [
+21,
+234
+],
+"cyfry": [
+62,
+3847
+],
+"dywiz na końcu linii": [
+1,
+498
+],
+"inne litery z akcentem": [
+13,
+23
+],
+"interpunkcja": [
+61,
+4436
+],
+"kreski": [
+42,
+972
+],
+"małe litery": [
+307,
+112528
+],
+"nawiasy i ukośniki": [
+8,
+1148
+],
+"polskie litery": [
+109,
+6455
+],
+"spacja": [
+27,
+18041
+],
+"symbole (± × ° § % itd.)": [
+34,
+134
+],
+"wielkie litery": [
+43,
+5505
+],
+"znak –": [
+32,
+170
+],
+"znak ’": [
+6,
+11
+],
+"znak “": [
+2,
+11
+],
+"znak ”": [
+10,
+105
+],
+"znak …": [
+15,
+18
+],
+"wstawione": [
+319,
+153323
+]
+},
+"psucie": {
+"lekkie": 0.723,
+"pełne": 0.584
+}
+}
+},
+"roznica": [
+-1.157,
+-1.37,
+-0.954
+]
+},
+"stare-en": {
+"linii": 2376,
+"dokumentow": 23,
+"modele": {
+"oficjalny": {
+"cer": 1.34,
+"bezbledne": 71.4,
+"liczby_zle": 30,
+"liczby_dodane": 30,
+"liczb": 315,
+"znakow": 119054,
+"znaki": {
+"cudzysłowy i apostrofy": [
+292,
+487
+],
+"cyfry": [
+31,
+858
+],
+"dywiz na końcu linii": [
+6,
+180
+],
+"inne litery z akcentem": [
+19,
+26
+],
+"interpunkcja": [
+76,
+3142
+],
+"kreski": [
+14,
+396
+],
+"małe litery": [
+650,
+92193
+],
+"nawiasy i ukośniki": [
+5,
+104
+],
+"polskie litery": [
+5,
+5
+],
+"spacja": [
+142,
+18937
+],
+"symbole (± × ° § % itd.)": [
+2,
+57
+],
+"wielkie litery": [
+41,
+2849
+],
+"znak °": [
+0,
+2
+],
+"znak ’": [
+21,
+53
+],
+"znak “": [
+8,
+69
+],
+"znak ”": [
+15,
+63
+],
+"wstawione": [
+318,
+119054
+]
+}
+},
+"nowy-float": {
+"cer": 0.887,
+"bezbledne": 78.5,
+"liczby_zle": 27,
+"liczby_dodane": 27,
+"liczb": 315,
+"znakow": 119054,
+"znaki": {
+"cudzysłowy i apostrofy": [
+226,
+487
+],
+"cyfry": [
+24,
+858
+],
+"dywiz na końcu linii": [
+5,
+180
+],
+"inne litery z akcentem": [
+8,
+26
+],
+"interpunkcja": [
+61,
+3142
+],
+"kreski": [
+13,
+396
+],
+"małe litery": [
+387,
+92193
+],
+"nawiasy i ukośniki": [
+9,
+104
+],
+"polskie litery": [
+0,
+5
+],
+"spacja": [
+126,
+18937
+],
+"symbole (± × ° § % itd.)": [
+9,
+57
+],
+"wielkie litery": [
+29,
+2849
+],
+"znak °": [
+1,
+2
+],
+"znak ’": [
+50,
+53
+],
+"znak “": [
+65,
+69
+],
+"znak ”": [
+62,
+63
+],
+"wstawione": [
+164,
+119054
+]
+}
+},
+"obecny": {
+"cer": 1.04,
+"bezbledne": 74.9,
+"liczby_zle": 32,
+"liczby_dodane": 20,
+"liczb": 315,
+"znakow": 119054,
+"znaki": {
+"cudzysłowy i apostrofy": [
+246,
+487
+],
+"cyfry": [
+38,
+858
+],
+"dywiz na końcu linii": [
+15,
+180
+],
+"inne litery z akcentem": [
+14,
+26
+],
+"interpunkcja": [
+95,
+3142
+],
+"kreski": [
+68,
+396
+],
+"małe litery": [
+397,
+92193
+],
+"nawiasy i ukośniki": [
+8,
+104
+],
+"polskie litery": [
+3,
+5
+],
+"spacja": [
+147,
+18937
+],
+"symbole (± × ° § % itd.)": [
+47,
+57
+],
+"wielkie litery": [
+33,
+2849
+],
+"znak °": [
+1,
+2
+],
+"znak ’": [
+50,
+53
+],
+"znak “": [
+69,
+69
+],
+"znak ”": [
+63,
+63
+],
+"wstawione": [
+142,
+119054
+]
+}
+},
+"nowy": {
+"cer": 0.984,
+"bezbledne": 77.7,
+"liczby_zle": 30,
+"liczby_dodane": 40,
+"liczb": 315,
+"znakow": 119054,
+"znaki": {
+"cudzysłowy i apostrofy": [
+231,
+487
+],
+"cyfry": [
+27,
+858
+],
+"dywiz na końcu linii": [
+5,
+180
+],
+"inne litery z akcentem": [
+8,
+26
+],
+"interpunkcja": [
+65,
+3142
+],
+"kreski": [
+13,
+396
+],
+"małe litery": [
+486,
+92193
+],
+"nawiasy i ukośniki": [
+8,
+104
+],
+"polskie litery": [
+0,
+5
+],
+"spacja": [
+133,
+18937
+],
+"symbole (± × ° § % itd.)": [
+8,
+57
+],
+"wielkie litery": [
+33,
+2849
+],
+"znak °": [
+1,
+2
+],
+"znak ’": [
+50,
+53
+],
+"znak “": [
+65,
+69
+],
+"znak ”": [
+61,
+63
+],
+"wstawione": [
+159,
+119054
+]
+}
+}
+},
+"roznica": [
+-0.056,
+-0.182,
+0.029
+]
+},
+"stare-pl": {
+"linii": 2400,
+"dokumentow": 26,
+"modele": {
+"oficjalny": {
+"cer": 8.998,
+"bezbledne": 3.6,
+"liczby_zle": 1,
+"liczby_dodane": 119,
+"liczb": 44,
+"znakow": 108161,
+"znaki": {
+"cudzysłowy i apostrofy": [
+103,
+122
+],
+"cyfry": [
+0,
+103
+],
+"dywiz na końcu linii": [
+12,
+607
+],
+"inne litery z akcentem": [
+18,
+101
+],
+"interpunkcja": [
+92,
+3136
+],
+"kreski": [
+25,
+965
+],
+"małe litery": [
+853,
+79340
+],
+"nawiasy i ukośniki": [
+0,
+55
+],
+"polskie litery": [
+7835,
+7835
+],
+"spacja": [
+111,
+14625
+],
+"symbole (± × ° § % itd.)": [
+1,
+2
+],
+"wielkie litery": [
+32,
+1877
+],
+"znak °": [
+1,
+2
+],
+"znak ’": [
+1,
+1
+],
+"znak “": [
+34,
+53
+],
+"znak ”": [
+1,
+1
+],
+"znak …": [
+4,
+4
+],
+"wstawione": [
+662,
+108161
+]
+}
+},
+"nowy-float": {
+"cer": 0.957,
+"bezbledne": 77.5,
+"liczby_zle": 2,
+"liczby_dodane": 43,
+"liczb": 44,
+"znakow": 108161,
+"znaki": {
+"cudzysłowy i apostrofy": [
+10,
+122
+],
+"cyfry": [
+1,
+103
+],
+"dywiz na końcu linii": [
+5,
+607
+],
+"inne litery z akcentem": [
+35,
+101
+],
+"interpunkcja": [
+70,
+3136
+],
+"kreski": [
+17,
+965
+],
+"małe litery": [
+398,
+79340
+],
+"nawiasy i ukośniki": [
+1,
+55
+],
+"polskie litery": [
+164,
+7835
+],
+"spacja": [
+70,
+14625
+],
+"symbole (± × ° § % itd.)": [
+2,
+2
+],
+"wielkie litery": [
+23,
+1877
+],
+"znak °": [
+2,
+2
+],
+"znak ’": [
+1,
+1
+],
+"znak “": [
+5,
+53
+],
+"znak ”": [
+1,
+1
+],
+"znak …": [
+4,
+4
+],
+"wstawione": [
+244,
+108161
+]
+}
+},
+"obecny": {
+"cer": 6.14,
+"bezbledne": 10.8,
+"liczby_zle": 2,
+"liczby_dodane": 94,
+"liczb": 44,
+"znakow": 108161,
+"znaki": {
+"cudzysłowy i apostrofy": [
+95,
+122
+],
+"cyfry": [
+0,
+103
+],
+"dywiz na końcu linii": [
+20,
+607
+],
+"inne litery z akcentem": [
+74,
+101
+],
+"interpunkcja": [
+350,
+3136
+],
+"kreski": [
+264,
+965
+],
+"małe litery": [
+617,
+79340
+],
+"nawiasy i ukośniki": [
+0,
+55
+],
+"polskie litery": [
+4624,
+7835
+],
+"spacja": [
+177,
+14625
+],
+"symbole (± × ° § % itd.)": [
+2,
+2
+],
+"wielkie litery": [
+33,
+1877
+],
+"znak °": [
+2,
+2
+],
+"znak ’": [
+1,
+1
+],
+"znak “": [
+52,
+53
+],
+"znak ”": [
+1,
+1
+],
+"znak …": [
+4,
+4
+],
+"wstawione": [
+405,
+108161
+]
+}
+},
+"nowy": {
+"cer": 1.018,
+"bezbledne": 77.5,
+"liczby_zle": 2,
+"liczby_dodane": 54,
+"liczb": 44,
+"znakow": 108161,
+"znaki": {
+"cudzysłowy i apostrofy": [
+12,
+122
+],
+"cyfry": [
+1,
+103
+],
+"dywiz na końcu linii": [
+5,
+607
+],
+"inne litery z akcentem": [
+35,
+101
+],
+"interpunkcja": [
+74,
+3136
+],
+"kreski": [
+14,
+965
+],
+"małe litery": [
+464,
+79340
+],
+"nawiasy i ukośniki": [
+1,
+55
+],
+"polskie litery": [
+161,
+7835
+],
+"spacja": [
+82,
+14625
+],
+"symbole (± × ° § % itd.)": [
+2,
+2
+],
+"wielkie litery": [
+21,
+1877
+],
+"znak °": [
+2,
+2
+],
+"znak ’": [
+1,
+1
+],
+"znak “": [
+7,
+53
+],
+"znak ”": [
+1,
+1
+],
+"znak …": [
+4,
+4
+],
+"wstawione": [
+234,
+108161
+]
+}
+}
+},
+"roznica": [
+-5.122,
+-5.559,
+-4.704
+]
+}
+}
