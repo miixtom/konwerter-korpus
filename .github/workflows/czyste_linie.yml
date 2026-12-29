@@ -1,0 +1,66 @@
+name: Czyste linie OCR (źródła z rejestrem licencji)
+# Archiwa zaszyfrowane; jawne są tylko rejestr źródeł i liczby. Podgląd 50 linii szyfrowany certyfikatem dane/czyste/podglad.pem.
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: [czyste.conf]
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { m: "${{ steps.p.outputs.m }}", tryb: "${{ steps.p.outputs.tryb }}", r: "${{ steps.p.outputs.r }}", n: "${{ steps.p.outputs.n }}", ile: "${{ steps.p.outputs.ile }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          . ./czyste.conf; { echo "tryb=$TRYB"; echo "r=$RUNDA"; echo "n=$SHARDY"; echo "ile=$ILE"; } >> $GITHUB_OUTPUT
+          N=$SHARDY python3 -c 'import json,os; print("m="+json.dumps([dict(k=k,l=l,s=s) for s in range(int(os.environ["N"])) for k in ("stare","nowe") for l in ("en","pl")]))' >> $GITHUB_OUTPUT
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: { fail-fast: false, max-parallel: 12, matrix: { x: "${{ fromJson(needs.plan.outputs.m) }}" } }
+    env: { K: "${{ matrix.x.k }}", L: "${{ matrix.x.l }}", SH: "${{ matrix.x.s }}", N: "${{ needs.plan.outputs.n }}", R: "${{ needs.plan.outputs.r }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Narzędzia i oficjalny model (Apache 2.0)
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf
+          bash skrypty/oficjalne.sh ofic
+      - name: Linie
+        env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", ILE: "${{ needs.plan.outputs.ile }}", PYTHONWARNINGS: ignore }
+        run: sleep $((SH * 10)); OFIC=$PWD/ofic/int8 python3 skrypty/czyste_linie.py $K $L $SH $N w
+      - name: Archiwum
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -n "$KLUCZ" ] || { echo "brak KLUCZ"; exit 1; }
+          A=czyste_linie_$K-${L}_r${R}_$SH; mkdir -p a j; mv w/zrodla.jsonl j/$A.zrodla.jsonl; mv w/odrzucone.json j/$A.odrzucone.json
+          tar cf - -C w linie | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/$A.tar.enc
+          (cd a; sha256sum *) > j/$A.sha256
+          if [ "${{ needs.plan.outputs.tryb }}" = pelny ]; then gh release upload dane a/*.tar.enc -R ${{ github.repository }}; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "enc-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: a/, retention-days: 5 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "jawne-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: j/, retention-days: 14 }
+  kontrola:
+    needs: [plan, shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: p, merge-multiple: true }
+      - name: W5, W6, licencje, podział, sumy
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
+        run: |
+          pip install -q pillow; mkdir -p x w; cat p/*.zrodla.jsonl > w/zrodla.jsonl; cat p/*.sha256 > w/archiwa.sha256; (cd p; sha256sum -c ../w/archiwa.sha256 --quiet)
+          for f in p/*.tar.enc; do d=x/$(basename $f .tar.enc); mkdir $d; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $d; done
+          python3 -c "import json,glob,sys; json.dump({f[2:-15]: json.load(open(f)) for f in sorted(glob.glob('p/*.odrzucone.json'))}, open('w/odrzucone.json','w'), ensure_ascii=False, indent=0)"
+          python3 skrypty/kontrola_linii.py x w/zrodla.jsonl w/linie.stat.json | tee w/kontrola.txt; W=${PIPESTATUS[0]}
+          python3 skrypty/podglad_linii.py x 50 a.png; openssl smime -encrypt -binary -aes256 -outform DER -in a.png -out w/podglad.der dane/czyste/podglad.pem
+          exit $W
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: wynik, path: w/, retention-days: 14 }
