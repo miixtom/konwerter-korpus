@@ -1,0 +1,26 @@
+     22  nowe-en dobor dokumentów
+   2305  nowe-en dobor linii
+     38  nowe-en test dokumentów
+   3909  nowe-en test linii
+    327  nowe-en trening dokumentów
+  34606  nowe-en trening linii
+     13  nowe-pl dobor dokumentów
+   1384  nowe-pl dobor linii
+     41  nowe-pl test dokumentów
+   4518  nowe-pl test linii
+    312  nowe-pl trening dokumentów
+  33141  nowe-pl trening linii
+     17  stare-en dobor dokumentów
+   1621  stare-en dobor linii
+     23  stare-en test dokumentów
+   2380  stare-en test linii
+    189  stare-en trening dokumentów
+  18111  stare-en trening linii
+     12  stare-pl dobor dokumentów
+   1175  stare-pl dobor linii
+     26  stare-pl test dokumentów
+   2418  stare-pl test linii
+    197  stare-pl trening dokumentów
+  18239  stare-pl trening linii
+kontrola: źródeł 1217, użytych 1217, błędów 0
+W5 na liście prywatnej: NIE SPRAWDZONO (brak sekretu PRYWATNE_SHA256); lista dozwolona sprawdzona
