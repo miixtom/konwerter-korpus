@@ -13,8 +13,10 @@ Zmienne: N_PL, N_EN (książek-próbek), C_PL, C_EN (książek-ciągów), CIAG (
 import os, re, sys, json, time, random, html
 import requests
 from bs4 import BeautifulSoup
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import licencje, rozlacznosc
 
-UA = {"User-Agent": "KonwerterPDF-OCR-eval/1.0 (https://github.com/miixtom; OCR quality test corpus)"}
+UA = {"User-Agent": "open-access-corpus/1.0"}
 S = requests.Session(); S.headers.update(UA)
 OUT = os.environ.get("OUT", "k4")
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "95"))
@@ -177,6 +179,15 @@ def render_pages(lang, file, ns_list):
     return out
 
 
+def prawa(lang, file_title):
+    """(licencja, autor, tytuł) skanu z opisu pliku (Commons). Brak opisu = brak licencji = odrzucenie."""
+    j = api(lang, action="query", prop="imageinfo", titles=file_title, iiprop="extmetadata")
+    try: em = j["query"]["pages"][0]["imageinfo"][0]["extmetadata"]
+    except Exception: return "", "", ""
+    t = lambda k: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(em.get(k, {}).get("value", ""))))).strip()
+    return t("LicenseShortName"), t("Artist"), t("ObjectName")
+
+
 DIAG = []
 def get(url):
     for a in range(6):
@@ -245,6 +256,7 @@ def main():
     os.makedirs(f"{OUT}/docs", exist_ok=True)
     made = {"probka": 0, "ciag": 0}; busy = {"probka": 0, "ciag": 0}
     lock = threading.Lock(); log = open(f"{OUT}/log.txt", "a"); seen_auth = {}; tries = [0]; fails = [0]
+    rej = licencje.Rejestr(f"{OUT}/zrodla.jsonl"); ocena = rozlacznosc.ocena()
     pns, ins = namespaces(lang)
     idx = [t for t in all_indexes(lang, ins) if (t.endswith(".djvu") or t.endswith(".pdf")) and not SKIP.search(t)
            and t not in POMIN and int(hashlib.md5(t.encode()).hexdigest(), 16) % nsh == shard]
@@ -268,6 +280,11 @@ def main():
                 seen_auth[auth] = seen_auth.get(auth, 0) + 1; busy[kind] += 1
             ok = False
             try:
+                plik = "File:" + it.split(":", 1)[1]; lic, aut, tyt = prawa(lang, plik); kod, powod = licencje.ocen(lic)
+                if rozlacznosc.kolizja(dict(indeks=it, tytul=it.split(":", 1)[1].rsplit(".", 1)[0]), ocena): kod, powod = None, "zestaw oceny"
+                if kod is None:
+                    with lock: rej.odrzucone[powod] += 1; fails[0] += 1; busy[kind] -= 1; seen_auth[auth] -= 1
+                    continue
                 pages = book(lang, it, kind, ciag if kind == "ciag" else 4, pns)
                 if not pages and kind == "ciag":
                     with lock:
@@ -283,13 +300,17 @@ def main():
                         imgs = [x[0] for x in r]
                         for p, x in zip(pages, r): p["szer"] = x[1]
                     if imgs:
+                        # suma obrazów użytych stron: oryginał bywa większy niż 100 MB i nie zostaje na dysku
+                        adres = f"https://{lang}.wikisource.org/wiki/" + it.replace(" ", "_")
+                        with lock: jest = rej.dodaj(adres, lic, aut or auth, tyt or it, b"".join(imgs), id=it, suma_z="obrazy użytych stron", strony=[p["n"] for p in pages])
+                        if not jest: raise ValueError("rejestr licencji: " + str(dict(rej.odrzucone)))
                         with lock:
                             made[kind] += 1; k = made[kind]
                         ID = f"B{'c' if kind == 'ciag' else ''}{tag}{k:03d}_{lang}"
                         D = f"{OUT}/docs/{ID}"; os.makedirs(D, exist_ok=True)
                         for i, img in enumerate(imgs, 1): open(f"{D}/p{i:03d}.jpg", "wb").write(img)
                         json.dump(pages, open(f"{D}/strony.json", "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-                        json.dump(dict(id=ID, jezyk=lang, rodzaj=kind, indeks=it, autor=auth, strony=len(pages),
+                        json.dump(dict(id=ID, jezyk=lang, rodzaj=kind, indeks=it, autor=aut or auth, licencja=lic, strony=len(pages),
                                        tabele=sum(len(p["tabs"]) for p in pages), przypisy=sum(len(p["fns"]) for p in pages)),
                                   open(f"{D}/meta.json", "w", encoding="utf-8"), ensure_ascii=False)
                         print(ID, it, len(pages), flush=True); ok = True
@@ -304,6 +325,7 @@ def main():
     with ThreadPoolExecutor(int(os.environ.get("WATKI", "8"))) as ex:
         for _ in range(int(os.environ.get("WATKI", "8"))): ex.submit(worker)
     print("\n".join(DIAG[:40]), flush=True)
+    print("licencje:", dict(rej.przyjete), "odrzucone:", dict(rej.odrzucone), flush=True)
     print("gotowe:", made, "prób", tries[0], "odrzuconych", fails[0], flush=True); log.write(f"gotowe {made}\n")
 
 

@@ -27,7 +27,7 @@ case $K in
     tail -5 $W/pobierz.log | tee -a $LOG
     # limit zadania CI to 350 min: przygotowanie i linie dostają resztę budżetu (runda 2: 3 shardy przekroczyły limit i przepadły)
     K4DOCS=$W/docs PODZIAL=10 timeout $(( $(zostalo) / 3 )) python3 $ROOT/skrypty/prep_k4.py $W/raw/docs >> $LOG 2>&1 || true
-    rm -rf $W/raw
+    cp $W/raw/zrodla.jsonl $W/zrodla.jsonl 2>/dev/null; rm -rf $W/raw
     K4DOCS=$W/docs OUT=$W/linie TD=$ROOT/modele/int8 TRENING=100000 TEST=100000 MAXLINII=$MAXL \
       timeout $(zostalo) python3 $ROOT/skrypty/k4_linie.py > $W/linie.log 2>&1 || true
     tail -2 $W/linie.log | tee -a $LOG
@@ -67,6 +67,8 @@ enc() {
   if [ -n "${PUB:-}" ]; then printf '%s' "$KLUCZ" | openssl pkeyutl -encrypt -pubin -inkey $ROOT/modele/publiczny.pem \
       -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0 > "$1.klucz"; fi
 }
+# rejestr pochodzenia (adres, licencja, autor, tytuł, suma) — jawny, bez treści; bez niego archiwum nie wchodzi do treningu
+[ -s $W/zrodla.jsonl ] && cp $W/zrodla.jsonl $OUTD/zrodla_${K}_r${RUNDA}_${SH}.jsonl
 # linie: trening + test
 (cd $W && tar cf - linie) | enc $OUTD/linie_${K}_r${RUNDA}_${SH}.tar.enc
 [ -d $W/tabele ] && [ "$(ls $W/tabele | head -1)" ] && (cd $W && tar cf - tabele) | enc $OUTD/tabele_${K}_r${RUNDA}_${SH}.tar.enc

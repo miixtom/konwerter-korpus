@@ -58,10 +58,14 @@ def bn_rekordy(kind, start):
     return out, nast
 
 
+def _gz(b):                                                  # biblioteka HTTP bywa, że rozpakowuje sama
+    return (gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b).decode()
+
+
 def bn(wyj):
     mapy = re.findall(r"<loc>([^<]+)", get("https://bibliotekanauki.pl/sitemap_index.xml").text); ids = C.defaultdict(set)
     for u in mapy:
-        for k, n in re.findall(r"bibliotekanauki\.pl/(articles|books|chapters)/(\d+)<", gzip.decompress(get(u).content).decode()): ids[k].add(int(n))
+        for k, n in re.findall(r"bibliotekanauki\.pl/(articles|books|chapters)/(\d+)<", _gz(get(u).content)): ids[k].add(int(n))
     R = random.Random(2912); klucz = lambda d: (d["jezyk"], "stare" if d["rok"] and d["rok"] <= STARE else "wspolczesne", (L.ocen(d["licencja"])[0] or L.ocen(d["licencja"])[1]))
     st = dict(razem={k: len(v) for k, v in ids.items()}, uwaga="articles: próba losowa; books: wszystkie"); kand = []
     n = int(os.environ.get("PACZEK", "1000")); paczki = []
@@ -91,6 +95,7 @@ def oapen(wyj):
     csv.field_size_limit(10 ** 9)
     r = get("https://library.oapen.org/download-export?format=csv"); rows = csv.DictReader(io.StringIO(r.content.decode("utf-8-sig")))
     st = C.Counter(); str_ = C.Counter(); kand = []; wszystkie = 0; war = C.Counter()
+    kol = [k for k in rows.fieldnames if re.search(r"publish.*name|publisher$|isPublishedBy", k, re.I)]; print("kolumny wydawcy:", kol)
     for d in rows:
         wszystkie += 1; lic = " ".join(x for x in {d.get("BITSTREAM License") or "", d.get("dc.rights.uri") or ""} if x)
         kod, p = L.ocen(lic); jez = d.get("dc.language") or ""; jz = "pl" if jez.startswith("Polish") else "en" if jez.startswith("English") and "||" not in jez else "inny"
@@ -104,11 +109,11 @@ def oapen(wyj):
             url = next((u for u in (d.get("BITSTREAM Download URL") or "").split("||") if ".pdf" in u.lower()), "")
             if url and a and d.get("dc.title"):
                 kand.append(dict(id="OAPEN-" + "-".join(re.findall(r"20\.500\.12657/(\d+)", url)[:1]), zrodlo="OAPEN", rodzaj=d.get("dc.type"), adres=url, licencja=lic, autor=a[:400], tytul=d["dc.title"][:300],
-                                 jezyk=jz, rok=rok, stron_katalog=s, wydawca=(d.get("publisher.name") or "")[:120]))
+                                 jezyk=jz, rok=rok, stron_katalog=s, wydawca=next((d[k] for k in kol if d.get(k)), "")[:120]))
     random.Random(2912).shuffle(kand); per = C.Counter(); dobre = []
     for d in kand:
         per[d["wydawca"]] += 1
-        if d["jezyk"] == "pl" or per[d["wydawca"]] <= 25: dobre.append(d)
+        if d["jezyk"] == "pl" or per[d["wydawca"]] <= 40: dobre.append(d)
     zapisz(wyj, "oapen", dict(pozycji=wszystkie, liczba=[[*k, v] for k, v in st.most_common() if k[0] != "inny"], stron_wg_katalogu=[[*k, v] for k, v in str_.most_common()],
                               nierozpoznane=war.most_common(8), wydawcow=len(per)), dobre)
 

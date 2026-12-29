@@ -9,7 +9,7 @@ import os, sys, re, io, json, random, hashlib, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("CZAS", "60")
 import k5_pobierz as K
-import cechy_b
+import cechy_b, licencje
 import pypdf
 
 OUT = os.environ.get("OUT", "b"); NK = int(os.environ.get("NK", "6")); NA = int(os.environ.get("NA", "20"))
@@ -47,11 +47,15 @@ def main():
     ev_pub = {p for p in (publisher(o) for o in sorted(EVAL)) if p}
     K.log("wydawcy zestawu oceny:", len(ev_pub))
     used = 0; done_ids = set()
+    rej = licencje.Rejestr(f"{OUT}/zrodla.jsonl")
     def save(kind, content, n, lang, meta):
         nonlocal used
+        if not rej.dodaj(meta["zrodlo"], meta.get("licencja"), meta.get("autor"), meta.get("tytul"), content, id=meta["oai"], dok=meta["id"]):
+            K.log("odrzucony (licencja):", meta["oai"], dict(rej.odrzucone)); return False
+        meta["sha256"] = hashlib.sha256(content).hexdigest()
         ID = meta["id"]; os.makedirs(f"{OUT}/docs/{ID}", exist_ok=True)
         open(f"{OUT}/docs/{ID}/{ID}.pdf", "wb").write(content)
-        json.dump(meta, open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False); used += n; done_ids.add(meta["oai"])
+        json.dump(meta, open(f"{OUT}/docs/{ID}/meta.json", "w"), ensure_ascii=False); used += n; done_ids.add(meta["oai"]); return True
     # 1) kolejka: dokumenty niedokończone w poprzednich rundach (raporty strażnika) — najpierw, w całości
     kq = os.environ.get("KOLEJKA")
     if kq and os.path.exists(kq):
@@ -62,7 +66,7 @@ def main():
             if r is None or not r.content.startswith(b"%PDF"): K.log("kolejka: nie pobrano", q["oai"]); continue
             m = dict(q); m["z_kolejki"] = True
             m["id"] = f"T{RUNDA}{SHARD:02d}0q{i:02d}_{q.get('jezyk', 'pl')}"   # „0q” — harness bierze je pierwsze
-            save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m); K.log("kolejka:", m["id"], q["stron"], "str.")
+            if save(q["rodzaj"], r.content, q["stron"], q.get("jezyk", "pl"), m): K.log("kolejka:", m["id"], q["stron"], "str.")
     # kolejka ma pierwszeństwo; cele nowych dokumentów maleją proporcjonalnie do zajętego budżetu (zapis w plan.json —
     # strażnik Z3 rozlicza wobec celu po kolejce, a nie po cichu)
     wolne = max(0.0, 1 - used / BUDZET); na_cel, nk_cel = round(NA * wolne), round(NK * wolne)
@@ -111,10 +115,10 @@ def main():
         for sc, _, c, content, n, lang, url, pub, pr in sorted(pula_k, key=lambda x: (-x[0], x[1])):
             if made >= n_want: break
             if used + n > cap: continue
+            ID = f"T{RUNDA}{SHARD:02d}{kind[0]}{made + 1:02d}_{lang}"
+            if not save(kind, content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], autor="; ".join(c["aut"]), oai=c["id"], zrodlo=url,
+                                              wydawca=pub or c["src"], shard=SHARD, profil=pr, wynik_profilu=sc)): continue
             made += 1
-            ID = f"T{RUNDA}{SHARD:02d}{kind[0]}{made:02d}_{lang}"
-            save(kind, content, n, lang, dict(id=ID, rodzaj=kind, jezyk=lang, stron=n, tytul=c["title"], licencja=c["lic"], oai=c["id"], zrodlo=url,
-                                              wydawca=pub or c["src"], shard=SHARD, profil=pr, wynik_profilu=sc))
             K.log(made, ID, n, "str.", f"profil {sc}", c["title"][:60])
         if nadmiar > 1: K.log(kind, "kandydatów z profilem:", len(pula_k), "wyniki:", sorted(round(x[0], 2) for x in pula_k)[::-1][:20])
         K.log(kind, "gotowe:", made, "| stron w przebiegu:", used, "/", BUDZET, "| kandydatów:", len(cands), "| odrzuty:", dict(odrz))

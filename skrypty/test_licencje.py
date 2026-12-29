@@ -51,4 +51,40 @@ class Test(unittest.TestCase):
             self.assertEqual(r.odrzucone["SA"], 1)
 
 
+OAI = """<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:d="http://datacite.org/schema/kernel-4" xmlns:o="http://namespace.openaire.eu/schema/oaire/"><ListRecords>%s</ListRecords></OAI-PMH>"""
+REK = """<record><header><identifier>oai:bibliotekanauki.pl:%s</identifier></header><metadata><dc:title>T%s</dc:title>%s<dc:language>pol</dc:language>
+<d:rights>%s</d:rights><o:licenseCondition uri="%s">%s</o:licenseCondition><o:file>https://bibliotekanauki.pl/articles/%s.pdf</o:file></metadata></record>"""
+
+
+class Pobieranie(unittest.TestCase):
+    """Filtr działa w samych skryptach pobierania, nie tylko w module."""
+    def test_biblioteka_nauki(self):
+        import k5_pobierz as K
+        aut = "<d:creatorName>A. B.</d:creatorName>"
+        zle = ["CC BY-NC: Creative Commons Uznanie autorstwa - Użycie niekomercyjne 4.0", "CC BY-SA", "Wszystkie prawa zastrzeżone", ""]
+        rek = [REK % (900000001 + i, i, aut, x, "", x, 900000001 + i) for i, x in enumerate(zle)]
+        rek.append(REK % (900000010, 10, aut, "CC BY 4.0", BN + "by/4.0/", "CC BY 4.0", 900000010))
+        rek.append(REK % (900000011, 11, "", "CC BY 4.0", "", "CC BY 4.0", 900000011))                    # bez autora
+        rek.append(REK % (900000012, 12, aut, "CC BY 4.0", BN + "by-nc/4.0/", "CC BY 4.0", 900000012))    # dwie licencje naraz
+        class R: text = "<metadataPrefix>oai_openaire</metadataPrefix>"; content = (OAI % "".join(rek)).encode()
+        K.get = lambda *a, **k: R; K.SKIP = set(); K.NSH = 1; K.SHARD = 0; K.T_END = 9e12; K.log = lambda *a: None
+        self.assertTrue(K.FILTR_LICENCJI)
+        self.assertEqual([c["id"][-2:] for c in K.harvest("articles", 1)], ["10"])
+        self.assertEqual(sum(K.ODRZUCONE_LICENCJE.values()), 6)
+
+    def test_wikizrodla(self):
+        import pobierz_k4 as P
+        def odp(lic): return lambda *a, **k: {"query": {"pages": [{"imageinfo": [{"extmetadata": {"LicenseShortName": {"value": lic}, "Artist": {"value": "<b>X</b>"}}}]}]}}
+        P.api = odp("Public domain"); self.assertEqual(P.prawa("pl", "File:a")[:2], ("Public domain", "X"))
+        P.api = lambda *a, **k: {}; self.assertIsNone(L.ocen(P.prawa("pl", "File:a")[0])[0])
+
+    def test_rozlacznosc(self):
+        import rozlacznosc as W
+        O = W.ocena(); self.assertGreater(len(O[0]), 1000)
+        for d in ({"adres": "https://bibliotekanauki.pl/articles/9087.pdf"}, {"adres": "https://www.gutenberg.org/ebooks/7773"}, {"adres": "https://wolnelektury.pl/katalog/lektura/lord-jim/"},
+                  {"indeks": "Indeks:Aleksander Błażejowski - Walizka P. Z.pdf"}, {"tytul": "KAPITAŁ LUDZKI i kapitał społeczny, a rozwój województwa podkarpackiego"}):
+            with self.subTest(d): self.assertIsNotNone(W.kolizja(d, O))
+        self.assertIsNone(W.kolizja({"id": "BN-1", "adres": "https://bibliotekanauki.pl/articles/1.pdf", "tytul": "Zupełnie inna praca o moście"}, O))
+
+
 if __name__ == "__main__": unittest.main()
