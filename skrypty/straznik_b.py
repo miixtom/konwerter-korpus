@@ -54,7 +54,7 @@ for ID, m in sorted(metas.items()):
     elif m.get("proba", 1) >= 3:
         R["odrzucone"].append({"id": ID, "oai": m["oai"], "powod": f"trzeci raz niekompletny ({L}/{N} str.) — za długi na przebieg"})
     else:
-        R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard", "proba") if k in m})
+        R["kolejka"].append({k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "autor", "licencja", "wydawca", "shard", "proba") if k in m})
     niekompl.append(f"{ID} {L}/{N}")
 R["zalozenia"]["Z1_cale_dokumenty"] = {"ok": not niekompl, "niekompletne": niekompl,
     "remedium": "poza danymi; do kolejki następnej rundy (w całości, przed nowymi; DocLayNet — bez ponowienia)" if niekompl else ""}

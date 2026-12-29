@@ -1,0 +1,71 @@
+{
+ "pl": {
+  "stron": {
+   "Kategoria:Skorygowana": 220274,
+   "Kategoria:Uwierzytelniona": 427763
+  },
+  "indeksow": 6754,
+  "indeksow_djvu_pdf": 4962,
+  "licencje_plikow_proba": [
+   [
+    "PD",
+    1953
+   ],
+   [
+    "ODRZ SA",
+    23
+   ],
+   [
+    "CC-BY",
+    19
+   ],
+   [
+    "ODRZ brak licencji",
+    5
+   ]
+  ]
+ },
+ "en": {
+  "stron": {
+   "Category:Proofread": 1632056,
+   "Category:Validated": 796220
+  },
+  "indeksow": 43998,
+  "indeksow_djvu_pdf": 38492,
+  "licencje_plikow_proba": [
+   [
+    "PD",
+    1873
+   ],
+   [
+    "ODRZ nierozpoznana",
+    74
+   ],
+   [
+    "CC-BY",
+    24
+   ],
+   [
+    "CC0",
+    14
+   ],
+   [
+    "ODRZ SA",
+    13
+   ],
+   [
+    "ODRZ PDM-owner",
+    1
+   ],
+   [
+    "ODRZ brak licencji",
+    1
+   ]
+  ]
+ },
+ "kandydatow": 3672,
+ "odrzucone_W6": {
+  "zestaw oceny: identyfikator": 208,
+  "zestaw oceny: tytuł": 1
+ }
+}

@@ -14,6 +14,7 @@ import os, sys, io, re, json, time, hashlib, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import k5_pobierz as K
 import pdfplumber
+K.FILTR_LICENCJI = False   # pula = zestaw OCENY (sama lista adresów); do treningu nie wchodzi (Z2 w straznik_b.py)
 
 ZR = os.environ.get("ZRODLO", "bn"); SHARD = int(os.environ.get("SHARD", "0")); NSH = int(os.environ.get("NSHARD", "1"))
 N = int(os.environ.get("N", "100")); T_END = time.time() + 60 * float(os.environ.get("CZAS", "80"))

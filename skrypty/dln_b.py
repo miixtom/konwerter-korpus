@@ -36,6 +36,8 @@ def pobierz(B, shard, stron):
     src = f"/tmp/dln_{nr}.parquet"
     if not os.path.exists(src):
         subprocess.run(["curl", "-sSL", "--retry", "4", "--retry-delay", "20", "-o", src, HF.format(nr)], check=True)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import licencje
+    os.makedirs(B, exist_ok=True); rej = licencje.Rejestr(f"{B}/zrodla.jsonl")
     pf = pq.ParquetFile(src); docs = defaultdict(list); used = 0
     for rg in range(pf.num_row_groups):
         for r in pf.read_row_group(rg, columns=["bboxes", "category_id", "metadata", "pdf", "pdf_cells"]).to_pylist():
@@ -65,7 +67,8 @@ def pobierz(B, shard, stron):
             meta = dict(id=ID, oai=f"dln:train-{nr:05d}:{h}:{c0}", rodzaj="doclaynet", jezyk="?", stron=len(ok), tytul=f"DocLayNet {md['doc_category']} ({md['collection']})",
                         licencja="CDLA-Permissive-1.0 (DocLayNet v1.2)", zrodlo=f"docling-project/DocLayNet-v1.2 train-{nr:05d}",
                         dln_kategoria=md["doc_category"], dln_stron_dok=md["num_pages"], dln_strony=[r["metadata"]["page_no"] for r in ok])
-            json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
+            b = open(f"{d}/{ID}.pdf", "rb").read(); meta.update(licencje.sumy(b)); json.dump(meta, open(f"{d}/meta.json", "w"), ensure_ascii=False)
+            if not rej.dodaj(HF.format(nr), meta["licencja"], "IBM Research (DocLayNet)", meta["tytul"], b, id=meta["oai"], dok=ID): raise SystemExit(f"licencja: {dict(rej.odrzucone)}")
             used += len(ok); made += 1; info.append((ID, md["doc_category"], len(ok)))
         if used >= stron: break
     os.remove(src)

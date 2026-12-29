@@ -24,7 +24,7 @@ for f in sorted(glob.glob(f"{D}/*.raport.json")):
             pr = m.get("proba", 2 if m.get("z_kolejki") else 1) - (1 if ID in bez_proby else 0) if m else 0
             if m and (pr >= 3 or m.get("rodzaj") == "doclaynet"): odrz.add(m["oai"])   # DocLayNet nie wraca w kolejce     # trzecia nieudana próba — odrzucony z powodem
             elif m:
-                q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "licencja", "wydawca", "shard") if k in m}
+                q[m["oai"]] = {k: m[k] for k in ("oai", "zrodlo", "rodzaj", "stron", "jezyk", "tytul", "autor", "licencja", "wydawca", "shard") if k in m}
                 q[m["oai"]]["proba"] = pr + 1
         else: stat["niekompletne"] += 1
     odrz |= {o["oai"] for o in R["odrzucone"]}

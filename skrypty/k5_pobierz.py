@@ -21,7 +21,9 @@ try:
 except ImportError:
     fitz = None
 
-UA = {"User-Agent": "KonwerterPDF-OCR-eval/1.0 (https://github.com/miixtom; OCR quality test corpus, open access only)"}
+import licencje, rozlacznosc
+
+UA = {"User-Agent": "open-access-corpus/1.0"}
 S = requests.Session() if requests else None
 if S: S.headers.update(UA)
 OUT = os.environ.get("OUT", "k5"); T_END = time.time() + 60 * float(os.environ.get("CZAS", "90"))
@@ -51,6 +53,9 @@ def get(url, **kw):
 
 
 HARVEST_INFO = []
+# Dane treningowe: tylko licencje z licencje.py (domyślnie odrzuca). False ustawia wyłącznie pula.py — zestaw OCENY, nigdy trening.
+FILTR_LICENCJI = True
+ODRZUCONE_LICENCJE = {}   # powód → rekordów
 HARVEST_SKIP = {}   # rodzaj → rekordów pominiętych przy przeglądaniu (wydawca zestawu oceny)
 
 
@@ -109,6 +114,11 @@ def harvest(kind, want, skip_pub=frozenset()):
             langs = [e.text.strip().lower() for e in rec.iter() if e.tag.endswith("}language") and e.text]
             lic = " ".join((e.attrib.get("uri", "") + " " + (e.text or "")) for e in rec.iter()
                            if e.tag.endswith("}licenseCondition") or e.tag.endswith("}rights"))
+            aut = [e.text.strip() for e in rec.iter() if e.tag.endswith(("}creatorName", "}creator")) and e.text and e.text.strip()]
+            if FILTR_LICENCJI:
+                kod, powod = licencje.ocen(lic)
+                if kod == "CC-BY" and not aut: kod, powod = None, "CC BY bez autora"
+                if kod is None: ODRZUCONE_LICENCJE[powod] = ODRZUCONE_LICENCJE.get(powod, 0) + 1; continue
             urls = []
             for e in rec.iter():
                 for v in [e.text or ""] + list(e.attrib.values()):
@@ -116,11 +126,12 @@ def harvest(kind, want, skip_pub=frozenset()):
                     if v.startswith("http") and (e.tag.endswith("}file") or ".pdf" in v.lower() or "/files/" in v or "download" in v.lower()):
                         urls.append(v)
             src = next((e.text for e in rec.iter() if (e.tag.endswith("}source") or e.tag.endswith("}citationTitle")) and e.text), "")
-            if urls: out.append(dict(id=ident, title=title.strip()[:200], lang=langs, lic=lic.strip()[:200], urls=list(dict.fromkeys(urls)), src=(src or "")[:120], kind=kind, pub=pub))
+            if urls: out.append(dict(id=ident, title=title.strip()[:200], lang=langs, lic=lic.strip(), aut=aut[:50], urls=list(dict.fromkeys(urls)), src=(src or "")[:120], kind=kind, pub=pub))
         t = root.find(".//{http://www.openarchives.org/OAI/2.0/}resumptionToken")
         tok = t.text if t is not None and t.text else None
         if not tok: break
     info["pominieto_wydawca_oceny"] = HARVEST_SKIP.get(kind, 0); info["kandydatow"] = len(out)
+    if FILTR_LICENCJI: info["odrzucone_licencje"] = dict(ODRZUCONE_LICENCJE); log(kind, "odrzucone licencje:", ODRZUCONE_LICENCJE)
     log(kind, "rekordów z plikami:", len(out), "stron OAI:", pages, "| pominięte (wydawca oceny):", HARVEST_SKIP.get(kind, 0))
     return out
 
@@ -240,12 +251,14 @@ def pick(n_pages, rr, text_ok):
 def main():
     global LOG
     os.makedirs(f"{OUT}/docs", exist_ok=True); LOG = open(f"{OUT}/log_{SHARD}.txt", "a")
-    cands = []
+    cands = []; ocena = rozlacznosc.ocena(); rej = licencje.Rejestr(f"{OUT}/zrodla.jsonl")
     JZ = os.environ.get("JEZYK", "")
     for kind in ZR: cands += harvest(kind, NPDF * (12 if JZ == "en" else 6))
     if JZ:                              # język z metadanych (gdy jest) — wstępne sito przed pobraniem PDF
         kod = {"pl": ("pl", "pol"), "en": ("en", "eng")}[JZ[:2]]
         cands = [c for c in cands if not c["lang"] or any(l.startswith(kod) for l in c["lang"])]
+    n0 = len(cands); cands = [c for c in cands if not rozlacznosc.kolizja(dict(id=c["id"], adres=c["id"], tytul=c["title"]), ocena)]   # W6
+    log("pominięte (zestaw oceny):", n0 - len(cands))
     R.shuffle(cands)
     seen_src = {}; made = 0; k = 0
     for c in cands:
@@ -267,8 +280,11 @@ def main():
         seen_src[s] = seen_src.get(s, 0) + 1; k += 1
         rr = random.Random(hash(c["id"]) & 0xffffff)
         sel = pick(doc.page_count, rr, lambda i: chars[i] >= 400)
-        meta0 = dict(jezyk=lang, rodzaj=c["kind"], zrodlo=url, tytul=c["title"], licencja=c["lic"], oai=c["id"], stron_pdf=doc.page_count,
+        meta0 = dict(jezyk=lang, rodzaj=c["kind"], zrodlo=url, tytul=c["title"], licencja=c["lic"], autor="; ".join(c["aut"]), oai=c["id"], **licencje.sumy(r.content), stron_pdf=doc.page_count,
                      wydawca=c["src"], producent=(doc.metadata or {}).get("producer", ""))
+        if rozlacznosc.kolizja(dict(id=c["id"], adres=url, **licencje.sumy(r.content)), ocena): log("pomijam (W6: plik z zestawu oceny)", c["id"]); continue
+        if not rej.dodaj(url, c["lic"], c["aut"], c["title"], r.content, id=c["id"], dok=f"N{'k' if c['kind'] == 'books' else 'a'}{os.environ.get('RUNDA', '0')}{SHARD}{k:03d}_{lang}"):
+            log("pomijam (rejestr licencji)", dict(rej.odrzucone)); continue
         got = 0
         for suf, pn in sel:
             ID = f"N{'k' if c['kind'] == 'books' else 'a'}{os.environ.get('RUNDA', '0')}{SHARD}{k:03d}_{lang}{suf}"
@@ -276,7 +292,7 @@ def main():
                 if make_doc(doc, pn, ID, meta0, rr): got += 1
             except Exception as e: log("BŁĄD dok", ID, e)
         if got: made += 1; log(made, c["kind"], lang, doc.page_count, "str.", c["title"][:70], "→", got, "dok.")
-    log("gotowe PDF:", made)
+    log("gotowe PDF:", made, "| licencje:", dict(rej.przyjete), "odrzucone:", dict(rej.odrzucone))
 
 
 if __name__ == "__main__":

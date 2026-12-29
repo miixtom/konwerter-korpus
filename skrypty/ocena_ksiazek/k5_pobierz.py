@@ -21,7 +21,7 @@ try:
 except ImportError:
     fitz = None
 
-UA = {"User-Agent": "KonwerterPDF-OCR-eval/1.0 (https://github.com/miixtom; OCR quality test corpus, open access only)"}
+UA = {"User-Agent": "open-access-corpus/1.0"}
 S = requests.Session() if requests else None
 if S: S.headers.update(UA)
 OUT = os.environ.get("OUT", "k5"); T_END = time.time() + 60 * float(os.environ.get("CZAS", "90"))

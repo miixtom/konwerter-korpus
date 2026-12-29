@@ -1,0 +1,50 @@
+{
+ "granica_smierci": 1955,
+ "liczba": [
+  [
+   "en",
+   "wolne w USA i UE",
+   37274
+  ],
+  [
+   "en",
+   "bez autora lub daty śmierci",
+   16017
+  ],
+  [
+   "en",
+   "chronione w UE",
+   8414
+  ],
+  [
+   "en",
+   "chronione w USA",
+   319
+  ],
+  [
+   "pl",
+   "wolne w USA i UE",
+   25
+  ],
+  [
+   "pl",
+   "bez autora lub daty śmierci",
+   2
+  ],
+  [
+   "pl",
+   "chronione w USA",
+   1
+  ],
+  [
+   "pl",
+   "chronione w UE",
+   1
+  ]
+ ],
+ "kandydatow": 3022,
+ "odrzucone_W6": {
+  "zestaw oceny: tytuł": 2,
+  "zestaw oceny: identyfikator": 1
+ }
+}
