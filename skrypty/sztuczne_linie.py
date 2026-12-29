@@ -42,8 +42,9 @@ def wstaw(c, t, rr):
 
 
 def main():
-    kat, zn, ile, W = sys.argv[1].split(","), [c for c in open(sys.argv[2], encoding="utf-8").read().split() if len(c) == 1], int(sys.argv[3]), sys.argv[4]; mn = int((sys.argv + ["150"])[5])
-    K.OUT = W; os.makedirs(W + "/f", exist_ok=True); rr = random.Random(77); T = []
+    kat, zn, ile, W = sys.argv[1].split(","), [c for c in open(sys.argv[2], encoding="utf-8").read().split() if len(c) == 1], int(sys.argv[3]), sys.argv[4]; mn = int(([*sys.argv, "150"][5]))
+    cz, nc = map(int, os.environ.get("CZESC", "0/1").split("/"))              # kilka procesów naraz: osobne ziarno i numery
+    K.OUT = W; os.makedirs(W + "/f", exist_ok=True); rr = random.Random(77 + cz); T = []
     for k in kat:
         for f in sorted(glob.glob(k + "/**/trening/*.gt.txt", recursive=True)): T.append(open(f, encoding="utf-8").read().strip())
     licz = collections.Counter("".join(T)); T = [t for t in T if 25 <= len(t) <= 75]; assert len(T) > 100, "za mało tekstu"
@@ -54,7 +55,7 @@ def main():
         F.append((fitz.Font(fontfile=p), c)); spis.append(dict(czcionka=os.path.basename(c), adres=FB + c + ".ttf", licencja="SIL Open Font License 1.1", tekst_licencji=FB + c.split("/")[0] + "/OFL.txt", sha256=hashlib.sha256(open(p, "rb").read()).hexdigest()))
     json.dump(spis, open(f"{W}/czcionki.json", "w"), ensure_ascii=False, indent=0)
     # braki do progu, najwyżej 20 wystąpień jednego znaku na 1000 linii; reszta miejsca równo między wszystkie znaki
-    brak = {c: max(0, mn - licz[c]) for c in zn}; kol = [c for c, n in brak.items() for _ in range(n)]; rr.shuffle(kol); kol = kol[:ile]; kol += [rr.choice(zn) for _ in range(ile - len(kol))]
+    brak = {c: -(-max(0, mn - licz[c]) // nc) for c in zn}; kol = [c for c, n in brak.items() for _ in range(n)]; rr.shuffle(kol); kol = kol[:ile]; kol += [rr.choice(zn) for _ in range(ile - len(kol))]
     print("znaki poniżej progu w prawdziwych liniach:", "".join(c for c, n in brak.items() if n))
     n = 0; s = 0; nieme = set()
     while kol:
@@ -71,7 +72,7 @@ def main():
             else: continue
             tw.append((45, y), t, font=f, fontsize=st); y += st * rr.uniform(1.5, 1.9)
             if y > 800: break
-        tw.write_text(pg); doc = fitz.open(stream=doc.tobytes(), filetype="pdf"); ID = f"SZ-{s:04d}_sz"
+        tw.write_text(pg); doc = fitz.open(stream=doc.tobytes(), filetype="pdf"); ID = f"SZ-{cz}{s:04d}_sz"
         if not K.make_doc(doc, [0], ID, {}, rr): continue
         m = json.load(open(f"{W}/docs/{ID}/meta.json")); m["podzial"] = "x"; n += linie.extract(f"{W}/docs/{ID}", m, rr, out=f"{W}/linie", maxl=99)
         import shutil; shutil.rmtree(f"{W}/docs/{ID}")
