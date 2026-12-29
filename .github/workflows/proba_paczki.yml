@@ -1,0 +1,17 @@
+name: Próba paczki oceny (tymczasowe)
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: [skrypty/ocena_paczka.sh]
+permissions:
+  contents: read
+jobs:
+  proba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          pip install -q numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh dev-1035ee9
+          ls -la /home/claude/tab/
