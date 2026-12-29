@@ -1,0 +1,57 @@
+name: Licencje danych (liczby z archiwów, czyste źródła)
+# Bez treści dokumentów: z zaszyfrowanych archiwów wychodzą tylko liczby i identyfikatory (skrypty/licencje_archiwa.py).
+on:
+  push:
+    branches: [claude/licencje-etap2]
+    paths: [licencje.conf]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { archiwa: "${{ steps.p.outputs.archiwa }}", zrodla: "${{ steps.p.outputs.zrodla }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./licencje.conf; echo "archiwa=$ARCHIWA" >> $GITHUB_OUTPUT; echo "zrodla=$ZRODLA" >> $GITHUB_OUTPUT
+  archiwa:
+    needs: plan
+    if: needs.plan.outputs.archiwa != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, max-parallel: 10, matrix: { a: "${{ fromJson(needs.plan.outputs.archiwa) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", A: "${{ matrix.a }}", R: "${{ github.repository }}" }
+        run: |
+          mkdir -p p w; O="openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000"; declare -A AK
+          gh release download dane -p klucze.txt.enc -D p -R $R
+          while read n k; do AK[$n]=$k; done < <($O -pass env:KLUCZ -in p/klucze.txt.enc)
+          pobierz() { case "$A" in
+            art:*) gh run download "$(echo $A | cut -d: -f2)" -n "$(echo $A | cut -d: -f3)" -D p -R $R ;;
+            b_r*) gh release download struktura-b-arch -p "$A" -D p -R $R ;;
+            model_*) gh release download modele -p "$A" -D p -R $R ;;
+            *) gh release download dane -p "$A" -D p -R $R ;; esac; }
+          set -f; pobierz; set +f; rm p/klucze.txt.enc
+          for f in p/*; do n=$(basename $f); case $n in *.klucz) continue ;; esac
+            if [[ $n = *.enc ]]; then P="${AK[$n]:-$KLUCZ}" $O -pass env:P -in $f; else cat $f; fi > t.tar || { echo "nie odszyfrowano $n"; continue; }
+            if [[ $n = model_* ]]; then mkdir -p m; tar xf t.tar -C m; (cd m; find . -name '*.traineddata' -exec md5sum {} +) | tee w/$n.md5; rm -rf m
+            else python3 skrypty/licencje_archiwa.py $n w/$n.json < t.tar; fi; rm -f $f t.tar; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "liczby-${{ strategy.job-index }}", path: w/, retention-days: 30 }
+  zrodla:
+    needs: plan
+    if: needs.plan.outputs.zrodla != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { z: "${{ fromJson(needs.plan.outputs.zrodla) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests pymupdf; mkdir -p w
+      - run: python3 skrypty/czyste_zrodla.py ${{ matrix.z }} w
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "zrodlo-${{ strategy.job-index }}", path: w/, retention-days: 30 }
