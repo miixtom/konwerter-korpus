@@ -214,5 +214,15 @@ def sprawdz(wyj, plik, ile, przerwa, jezyk):
     s = dict(przyjete=n, odrzucone=dict(odrz)); json.dump(s, open(f"{wyj}/{naz}.spr.json", "w"), ensure_ascii=False); print(naz, s)
 
 
+def diagnoza(wyj, plik):
+    """Dlaczego pliki się nie pobierają: kod odpowiedzi, nagłówki i początek treści trzech adresów."""
+    for d in [json.loads(l) for l in open(plik, encoding="utf-8")][:3]:
+        try:
+            t = time.time(); r = S.get(d["adres"], timeout=60, stream=True); b = next(r.iter_content(300), b"")
+            print(r.status_code, round(time.time() - t, 1), "s", r.url[:120], {k: v for k, v in r.headers.items() if k.lower() in ("content-type", "retry-after", "server", "content-length")}, b[:200])
+        except requests.RequestException as e: print("wyjątek", str(e)[:200])
+        time.sleep(10)
+
+
 if __name__ == "__main__":
-    {"bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "sprawdz": sprawdz}[sys.argv[1]](*sys.argv[2:])
+    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "sprawdz": sprawdz}[sys.argv[1]](*sys.argv[2:])
