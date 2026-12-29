@@ -18,4 +18,4 @@ jobs:
           grep -v '^#' wyniki.conf | while read r a k; do case $a in wynik|k8|czcionki|wyniki-*) ;; *) echo "niedozwolony artefakt $a"; exit 1 ;; esac
             mkdir -p $k; gh run download $r -n $a -D $k -R ${{ github.repository }} </dev/null; done
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add dane; git commit -qm "Wyniki przebiegu (liczby, rejestr źródeł)"; git pull -q --rebase; git push -q
+          git add dane; git commit -qm "Wyniki przebiegu (liczby, rejestr źródeł)"; for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done; exit 1
