@@ -11,7 +11,7 @@ base64 -d < "$T/ocena_$1.klucz" | openssl pkeyutl -decrypt -inkey "$T/k.pem" -pk
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$T/p.txt" -in "$T/ocena_$1.tar.xz.aes" | tar xJ -C $N
 git fetch -q --depth=1 origin narzedzia; git show FETCH_HEAD:narzedzia.tar.xz.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > "$T/n.tar.xz"
 mkdir "$T/n"; tar xJf "$T/n.tar.xz" -C "$T/n" --wildcards '*korpus/trening/uce/eng.words' '*claude/tab/*.py'; mkdir -p $N/korpus/trening/uce $N/tab; cp $(find "$T/n" -path '*/tab/*.py') $N/tab/; cp "$(find "$T/n" -name eng.words | head -1)" $N/korpus/trening/uce/
-mkdir -p /home/claude/port /home/claude/buss/apk; ln -sfn $N/korpus /home/claude/korpus; ln -sfn $N/nowa /home/claude/port/tools; ln -sfn $N/lay /home/claude/lay; ln -sfn $N/tab /home/claude/tab; ln -sfn $N/assets /home/claude/buss/apk/assets
+mkdir -p /home/claude/port /home/claude/buss/apk; ln -sfn $N/korpus /home/claude/korpus; ln -sfn $N/nowa /home/claude/port/tools; ln -sfn $N/lay /home/claude/lay; ln -sfn $N/tab /home/claude/tab; ln -sfn "$PWD" /home/claude/korpus-repo; ln -sfn $N/assets /home/claude/buss/apk/assets
 gcc -O3 -shared -fPIC $N/korpus/lib/lev.c -o $N/korpus/lib/liblev.so
 (cd $N/korpus/lib && python3 -c "import fastlev; assert fastlev.lev('kot 12', 'kos 1') == 2")
 # harness przemilcza awarię skryptów układu i tabel, więc próba na sztucznej tabeli: oba muszą oddać wynik
