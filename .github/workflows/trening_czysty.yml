@@ -20,7 +20,7 @@ jobs:
       - name: Dane i kontrola W5, W6, licencji, podziału, sum
         env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
         run: |
-          pip install -q pillow pymupdf numpy requests; gh run download ${{ steps.p.outputs.dane }} -R $R -p 'enc-*' -p 'jawne-*' -D d; mkdir -p p x; find d -type f -exec mv {} p/ \;
+          pip install -q pillow pymupdf numpy requests rapidfuzz; gh run download ${{ steps.p.outputs.dane }} -R $R -p 'enc-*' -p 'jawne-*' -D d; mkdir -p p x; find d -type f -exec mv {} p/ \;
           cat p/*.zrodla.jsonl > zrodla.jsonl; (cd p; cat *.sha256 | sha256sum -c --quiet)
           for f in p/*.tar.enc; do t=x/$(basename $f .tar.enc); mkdir $t; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $t; done
           python3 skrypty/kontrola_linii.py x zrodla.jsonl
@@ -31,6 +31,7 @@ jobs:
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null
           bash skrypty/oficjalne.sh ofic; OFIC=$PWD/ofic/int8 python3 skrypty/kapitaliki.py x
+          OFIC=$PWD/ofic/int8 python3 skrypty/cudzyslowy.py x      # Wikiźródła: proste cudzysłowy przy pochyłym druku (poprawa z dowodem albo odrzucenie linii)
           for i in 0 1 2 3; do CZESC=$i/4 python3 -W ignore skrypty/sztuczne_linie.py x dane/czyste/znaki.txt $((${{ steps.p.outputs.sz }} / 4)) sz$i 150 & done; wait
           mkdir -p x/sz/linie/trening j; mv sz?/linie/trening/* x/sz/linie/trening/; cp sz0/czcionki.json j/; ls x/sz/linie/trening/*.jpg | wc -l
           tar cf - x | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out razem.tar.enc
