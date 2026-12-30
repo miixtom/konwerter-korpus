@@ -78,7 +78,8 @@ jobs:
           # plik powstaje dopiero z pełnego wyniku: awaria miar to czerwona część, nie pusty plik
           python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/w.json
           python3 -c "import json;r=json.load(open('/tmp/w.json'));print(len(r),'wierszy, bez wyniku:',sum('brak' in x for x in r))"
-          mv /tmp/w.json /tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json
+          # numer przebiegu w nazwie: podsumowanie nie miesza przebiegów, a ponowienie nieudanych części zachowuje numer
+          mv /tmp/w.json "/tmp/wynik_${ZNACZNIK}_${{ github.run_id }}_${{ matrix.shard }}.json"
       - name: Wyniki
         if: always()
         env:
@@ -97,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Same liczby; brak części albo dokumentu to czerwony wynik
-        env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", M: "${{ inputs.modele }}", Z: "${{ inputs.znacznik }}" }
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", M: "${{ inputs.modele }}", Z: "${{ inputs.znacznik }}_${{ github.run_id }}" }
         run: |
           mkdir j w; cd w; gh release download k8-wyniki -p "wynik_${Z}_*.enc" -R ${{ github.repository }} || true
           for f in *.enc; do [ -f "$f" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f -out ${f%.enc}; done
