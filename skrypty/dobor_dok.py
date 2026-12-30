@@ -2,23 +2,34 @@
 """Całe dokumenty części „dobor” do oceny w aplikacji (diagnoza i wybór punktu; nigdy dokumenty oceny K8 ani część „test”).
   python3 dobor_dok.py nowe|stare <pl|en> <katalog>      → <katalog>/docs/<ID>/{<ID>.pdf, gt.txt, meta.json, digital.pdf}, <katalog>/zrodla.jsonl
 nowe: publikacje z lista.jsonl, do PAR par stron z tekstem, to samo pogorszenie skanu co w treningu. stare: wszystkie książki „dobor” z wikizrodla.kand.jsonl, po 12, 8 albo 4 strony.
+stare z CZESC=i/n: DODATKOWE książki z listy dozwolonej, które nie dały żadnej linii do treningu ani testu (ani inny tom tego dzieła); potem ta sama kontrola linii co w treningu.
+nowe z LISTA=<plik.jsonl>: wszystkie publikacje z tej listy (źródła spoza Biblioteki Nauki, tylko „dobor”), do PAR par stron.
 meta.polowa: „w” = wybór wariantu i punktu, „s” = sprawdzian po wyborze; tomy jednego dzieła zawsze razem."""
 import json, os, random, shutil, sys
 import czyste_linie as C, licencje, rozlacznosc
 rodz, lang, W = sys.argv[1:4]; os.makedirs(W, exist_ok=True); L0 = C.lista
-C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "dobor"]
+LISTA = os.environ.get("LISTA", "lista.jsonl"); CZESC = [int(x) for x in os.environ.get("CZESC", "0/0").split("/")]
+if CZESC[1]:
+    UZYTE = [json.loads(l) for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")]; GR = {C.grupa(d) for d in UZYTE}
+    C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "trening" and C.grupa(d) not in GR][:int(os.environ.get("KANDYDATOW", "240"))][CZESC[0]::CZESC[1]]
+elif LISTA != "lista.jsonl": C.lista = lambda plik, l, sh, n: L0(plik, l, 0, 1)
+else: C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "dobor"]
 def polowa(d): return "ws"[C.md("polowa1:" + C.grupa(d)) % 2]
-O = rozlacznosc.ocena(); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); POL = {f"{d['id']}_{lang}": polowa(d) for d in C.lista("lista.jsonl" if rodz == "nowe" else "wikizrodla.kand.jsonl", lang, 0, 1)}
+O = rozlacznosc.ocena(); O = (O[0], O[1] | rozlacznosc.prywatne(), O[2]); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); POL = {f"{d['id']}_{lang}": polowa(d) for d in C.lista(LISTA if rodz == "nowe" else "wikizrodla.kand.jsonl", lang, 0, 1)}
 if rodz == "stare":
     # tylko książki, które przeszły już całą drogę do linii (rejestr linie/zrodla.jsonl); ciąg 12 stron po korekcie, a gdy go nie ma, 8 albo dwie pary
-    os.environ.update(KSIAZEK="999", MAXLINII="1", OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
-    zn = {json.loads(l)["dok"] for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")}; L1 = C.lista; C.lista = lambda *a: [d for d in L1(*a) if f"{d['id']}_{lang}" in zn]
+    os.environ.update(KSIAZEK=os.environ.get("KSIAZEK", "999"), MAXLINII="30" if CZESC[1] else "1", OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
+    zn = set(POL) if CZESC[1] else {json.loads(l)["dok"] for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")}; L1 = C.lista; C.lista = lambda *a: [d for d in L1(*a) if f"{d['id']}_{lang}" in zn]
     B0 = P.book; P.book = lambda l, i, k, n, x: B0(l, i, "ciąg", 12, x) or B0(l, i, "ciąg", 8, x) or B0(l, i, k, n, x)
     C.stare(lang, 0, 1, W, O, rej)
+    if CZESC[1]:                                             # wzorzec niezgodny z obrazem: ta sama kontrola i ten sam próg co przy liniach treningowych
+        C.sprawdz_linie(f"{W}/linie", {"pl": "pol", "en": "eng"}[lang]); import glob; dobre = {os.path.basename(f).rsplit("_", 2)[0] for f in glob.glob(f"{W}/linie/*/*.jpg")}
+        for ID in sorted(os.listdir(f"{W}/docs")):
+            if ID not in dobre: print("odrzucony: linie niezgodne z obrazem", ID); shutil.rmtree(f"{W}/docs/{ID}")
 else:
     import fitz, time, k5_pobierz as K
     K.OUT = W; pelne = K.degrade; PAR = int(os.environ.get("PAR", "6"))
-    for d in C.lista("lista.jsonl", lang, 0, 1):
+    for d in C.lista(LISTA, lang, 0, 1):
         time.sleep(1); r = K.get(d["adres"]); b = r.content if r is not None else b""; s = licencje.sumy(b)
         if s["sha256"] != d["sha256"]: print("suma inna albo nie pobrano", d["id"]); continue
         if rozlacznosc.kolizja(dict(d, **s), O): print("zestaw oceny", d["id"]); continue

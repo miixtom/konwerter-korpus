@@ -1,0 +1,81 @@
+name: Druga krótka próba eng (trening, dokumenty, ocena w aplikacji)
+# Zasady: dane/czyste/HIPOTEZA-ENG.md. Dokumenty i modele tylko zaszyfrowane; jawne są liczby i metadane publicznych książek.
+on:
+  push:
+    branches: [claude/ocr-proba-2]
+    paths: [proba2.conf]
+permissions: { contents: write, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: proba2.conf }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { w: "${{ steps.p.outputs.w }}", s: "${{ steps.p.outputs.s }}", n: "${{ steps.p.outputs.n }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./proba2.conf; { echo "w=$WARIANTY"; echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
+  proba:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    env: { ZN: "proba2-${{ matrix.w.n }}", SMIECI: "${{ matrix.w.smieci }}", SMIECI_GRUPY: stare, CYFRY: "${{ matrix.w.cyfry }}", CYFRY_GRUPY: sz, BRZEGI: "${{ matrix.w.brzegi }}", MIGAWKI: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./proba2.conf; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q pillow rapidfuzz numpy; bash skrypty/oficjalne.sh ofic
+          odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
+          gh run download $RAZEM_RUN -R $R -n razem -D d; odsz d/razem.tar.enc | tar xf -; rm -rf d
+          gh release download modele -R $R -p model_k8-obecny.tar.enc; mkdir -p t obecny; odsz model_k8-obecny.tar.enc | tar xf - -C t; cp t/out/int8/eng.traineddata obecny/; rm model_k8-obecny.tar.enc
+          bash skrypty/trenuj_czyste.sh eng $MINUTY $KROK duzy proba $ZN
+          gh release upload modele model_eng_$ZN.tar.enc -R $R --clobber
+  dokumenty:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix: { include: [ {k: stare, l: en, c: 0}, {k: stare, l: en, c: 1}, {k: stare, l: en, c: 2}, {k: stare, l: pl, c: 0}, {k: stare, l: pl, c: 1}, {k: stare, l: pl, c: 2}, {k: nowe, l: en, c: 0} ] }
+    env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", KANDYDATOW: "240", KSIAZEK: "14", CZAS: "150", N: "${{ matrix.k }}2-${{ matrix.l }}-${{ matrix.c }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz; bash skrypty/oficjalne.sh ofic; export OFIC=$PWD/ofic/int8
+          if [ ${{ matrix.k }} = stare ]; then export CZESC=${{ matrix.c }}/3; else export LISTA=lista_dobor2.jsonl PAR=3; fi
+          python3 -W ignore skrypty/dobor_dok.py ${{ matrix.k }} ${{ matrix.l }} w
+          python3 skrypty/kontrola_dok.py w/zrodla.jsonl w/docs
+          python3 - <<'P'
+          import json, os, re
+          D = {re.sub(r"p\d+$", "", x) for x in os.listdir("w/docs")}
+          for l in open("w/zrodla.jsonl", encoding="utf-8"):
+              if json.loads(l)["dok"] in D: print("@@" + l.strip())
+          P
+          mkdir a; tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$N.tar.enc; cp w/zrodla.jsonl a/$N.zrodla.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: "dok-${{ env.N }}", path: a/, retention-days: 30 }
+  ocena:
+    needs: [plan, proba, dokumenty]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy: { fail-fast: false, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    env: { TRYBY: app, POLSAM: "0", ZRZUTY: "0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          . ./proba2.conf; k=0; for r in $DOK_RUN ${{ github.run_id }}; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done; ls p/*
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh dev-1035ee9
+      - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "liczby-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
+  razem:
+    needs: ocena
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; . ./proba2.conf; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
+          python3 skrypty/podsumuj_diag.py j; set +e; echo "=== PROGI"; python3 skrypty/progi_proba2.py j; k=$?; echo "=== KONIEC kod $k"; [ $k = 0 ] || [ $k = 3 ]
