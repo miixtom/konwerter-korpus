@@ -3,7 +3,8 @@
 # maly: najwyżej 12 500 linii starych i tyle samo współczesnych; duzy: wszystkie. proba: wynik tylko z części „dobor”, bez testu i bez modelu.
 # Wejście: x/ (rozpakowane linie po bramce), ofic/ (oficjalne.sh), obecny/ (model aplikacji, tylko porównanie).
 # Zmienne próby (drugie podejście): SMIECI=udział linii z kopią ze śmieciami skanu (smieci_linii.py), CYFRY=największy udział linii z cyframi w grupach współczesnych i sztucznych,
-# MIGAWKI=1 zapisuje wszystkie punkty int8 (zaszyfrowane) i wyłącza wczesne zatrzymanie. Bez nich przepis jest taki jak w pierwszym podejściu.
+# CYFRY_GRUPY=sz: ograniczenie CYFRY tylko w liniach sztucznych; BRZEGI=największy udział linii, których pierwszy albo ostatni wyraz jest samą liczbą (każda grupa osobno);
+# SMIECI_GRUPY=stare: śmieci tylko przy starych liniach. MIGAWKI=1 zapisuje wszystkie punkty int8 (zaszyfrowane) i wyłącza wczesne zatrzymanie. Bez nich przepis jest taki jak w pierwszym podejściu.
 # Punkt modelu wybiera część „dobor”; część „test” służy wyłącznie do końcowego pomiaru.
 set -euo pipefail
 LG=$1; MIN=$2; LR=$3; ZES=$4; TRYB=$5; ZN=$6; W=$PWD/tr; O=$PWD/wyniki; P=$(nproc); mkdir -p $W/tr $W/do $W/te $O $W/out/int8; T0=$(date +%s); min() { echo $(( ($(date +%s) - T0) / 60 )); }
@@ -30,8 +31,14 @@ def kopiuj(L, d, box):
 G = bierz("trening"); wszystkie = {k: len(v) for k, v in G.items()}
 cy = float(os.environ.get("CYFRY") or 1)
 if cy < 1:                                                          # mniej linii z cyframi: tylko współczesne i sztuczne, w starych jest ich mało
-    for k in [k for k in G if k == "sz" or k.startswith("n-")]:
+    for k in [k for k in G if k == "sz" or k.startswith("n-") and os.environ.get("CYFRY_GRUPY") != "sz"]:
         C = [f for f in G[k] if any(c.isdigit() for c in open(f[:-4] + ".gt.txt", encoding="utf-8").read())]; B = sorted(set(G[k]) - set(C)); rr.shuffle(B); n = int(cy / (1 - cy) * len(B)); print(k, "z cyfrą", len(C), "→", min(n, len(C)), "bez", len(B)); G[k] = C[:n] + B; rr.shuffle(G[k])
+br = float(os.environ.get("BRZEGI") or 1)
+if br < 1:                                                          # wiersz zaczęty albo zakończony samą liczbą („1863.”, „[12]”): uczy, że na brzegu stoi cyfra
+    import re
+    lcz = lambda w: bool(re.fullmatch(r"[^\w\s]*\d+(?:[^\w\s]+\d+)*[^\w\s]*", w))
+    def brzeg(f): w = open(f[:-4] + ".gt.txt", encoding="utf-8").read().split(); return lcz(w[0]) or lcz(w[-1])
+    for k in list(G): C = [f for f in G[k] if brzeg(f)]; cs = set(C); B = [f for f in G[k] if f not in cs]; n = int(br / (1 - br) * len(B)); print(k, "liczba na brzegu", len(C), "→", min(n, len(C)), "reszta", len(B)); G[k] = C[:n] + B; rr.shuffle(G[k])
 if zes == "maly": G = {k: v[:12500] if k in ("s-" + sw, "n-" + sw) else v for k, v in G.items()}; G = collections.defaultdict(list, G)
 wl = len(G["s-" + sw]) + len(G["n-" + sw]); k = int(0.06 * wl); wyb = G["s-" + sw] + G["n-" + sw] + G["s-" + ob][:k] + G["n-" + ob][:k] + G["sz"]
 kopiuj(wyb, "tr", True); D = bierz("dobor"); kopiuj(D["s-" + sw][:1600] + D["n-" + sw][:1600], "do", True)

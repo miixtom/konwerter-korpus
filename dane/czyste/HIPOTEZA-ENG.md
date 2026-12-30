@@ -61,3 +61,44 @@ Warunek: na dokumentach angielskich nowy ma nie więcej błędów w liczbach ni�
 Wszystkie spełnione: pełny trening warto. Niespełniony 1 albo 2: nie warto na tym przepisie. Dokumentów oceny K8 próba nie używa.
 
 **Zastrzeżenie.** Starych dokumentów jest mało (16 angielskich, 13 polskich), więc próba wykryje tylko dużą poprawę.
+
+---
+
+# Druga krótka próba: hipoteza, zasada wyboru i progi (zapisane 30.12.2026, przed startem treningu)
+
+**Hipoteza** ❓. Śmieci skanu dodane tylko do starych linii, w małym udziale, oraz mniej cyfr w liniach sztucznych i na brzegach wiersza usuną dodawane liczby na starych drukach i nie pogorszą współczesnych. Poprzednie S i L zawiodły, bo zmieniały też współczesne linie: gubiły i zmieniały prawdziwe liczby.
+
+**Warianty** (75 minut, krok 0,0001, od oficjalnego `tessdata_best`, te same linie co dotąd):
+
+| Wariant | Śmieci | Cyfry w sztucznych | Liczba na brzegu wiersza |
+|---|---|---|---|
+| P | kopie 15% starych linii (13% starych po dodaniu) | bez zmian | bez zmian |
+| PZ (zalecenie z `WYNIK-ENG.md`) | jak P | linie z cyfrą najwyżej 12% (było 50%) | bez zmian |
+| PB (pełna hipoteza) | jak P | jak PZ | najwyżej 5% linii w każdej grupie |
+| B (same cyfry) | brak | jak PZ | jak PB |
+
+„Liczba na brzegu” to linia, której pierwszy albo ostatni wyraz jest samą liczbą. We współczesnych angielskich cyfrą zaczyna się 7,6%, a kończy 17,3% linii, w starych 1,6% i 1,9%. PB i B zmieniają więc głównie współczesne i sztuczne; to jest ryzyko dla progu 3. Linii sztucznych jest tylko 3444, więc P i PZ są prawie tym samym przepisem: różnica między nimi pokaże też, ile waży przypadek w jednym treningu.
+
+**Pomiar.** Cztery grupy, tryb jak w aplikacji: stare angielskie (sam `eng`), stare polskie (`pol+eng`), współczesne angielskie z Biblioteki Nauki (te same 117 fragmentów co dotąd), współczesne angielskie spoza niej (`lista_dobor2.jsonl`: 57 pozycji od 23 wydawców, książki, artykuły i raporty, po najwyżej 2 pary stron; CC BY albo domena publiczna; Zenodo, PLOS, Crossref, arXiv, NASA). Stare: dotychczasowe 16 i 13 książek oraz nowe z listy dozwolonej, które nie dały żadnej linii do treningu ani testu, razem z innymi tomami tego samego dzieła. Nowe przechodzą tę samą kontrolę zgodności tekstu z obrazem co linie. Bramka: `kontrola_dok.py`. Te książki trzeba odtąd trzymać poza treningiem. Obecny, pierwszy nowy i K (dawny przepis po 75 minutach) mierzone są od nowa na wszystkich dokumentach.
+
+**Wybór punktu.** Punkty 3, 6 i ostatni każdego wariantu, tylko połowa „w”. Najpierw zostają punkty, które na tej połowie spełniają progi 1–4; z nich najniższa średnia stosunków błędów w liczbach do obecnego, cztery grupy po równo. Gdy nie zostaje żaden, najniższa średnia ze wszystkich dwunastu. Punkt bez wyniku choćby jednego dokumentu przerywa ocenę.
+
+**Progi dla wybranego punktu** (int8, obie połowy razem, odniesienie: obecny na tych samych dokumentach):
+1. Stare angielskie: dodanych liczb najwyżej tyle, ile w połowie drogi między obecnym a pierwszym nowym, i najwyżej 82/57 = 1,44 razy tyle co w obecnym. Obowiązuje niższa granica.
+2. Stare polskie: tak samo, z granicą 48/32 = 1,5 razy.
+3. Współczesne angielskie: błędów w liczbach razem nie więcej niż obecny, **osobno** w Bibliotece Nauki i poza nią.
+4. Zgodność wyrazów w żadnej z czterech grup nie gorsza o więcej niż 0,30 pkt.
+5. Połowa „s”: mniej dodanych liczb niż pierwszy nowy, w obu starych grupach.
+
+Jeżeli pierwszy nowy nie ma nadmiaru wobec obecnego, granicą w 1 i 2 jest wynik obecnego. Progi 1, 2, 4 i 5 są takie jak poprzednio, przeliczone na większą próbę; próg 3 jest ostrzejszy (dwie grupy zamiast jednej).
+
+**Decyzja.**
+- Wszystkie pięć: pełny trening wybranym przepisem (drugie z trzech podejść).
+- Choć jeden niespełniony: pełnego treningu nie ma, niezależnie od tego, który i o ile. Zapisujemy, czego zabrakło, bez kolejnych wariantów.
+- Inny punkt spełnia progi, a wybrany nie: tylko informacja. Nie zamieniamy wyboru po fakcie.
+
+**Wynik w granicach szumu.** Rozstrzyga wartość zmierzona, w obie strony. Szum niczego nie ratuje: próg przekroczony o jeden błąd jest niespełniony, choćby przedział 95% (losowanie dzieł) obejmował granicę. Taki próg opisujemy jako „niespełniony, w granicach szumu”, a wniosek jako „nierozstrzygnięte”, nie „przepis zły”. Próg spełniony, którego przedział obejmuje granicę, liczy się jako spełniony, z dopiskiem „niepewny”; ostateczna jest i tak ocena K8 pełnego modelu.
+
+**Miara.** Wszystkie modele, także obecny i pierwszy nowy, liczy jedna wersja `liczby_dok.py`, w tym samym przebiegu: poprawiona `ef974b9` (KonwerterPDF #380), która dobrze paruje powtórzone liczby i widzi zgubiony minus. Reszta oceny pochodzi z paczki `dev-1035ee9`. Granice wynikają z obecnego i pierwszego nowego z tego przebiegu, nie z dawnych 57, 32 i 1105; z poprzedniej próby zostają tylko krotności 1,44 i 1,5. ⚠ Nowych liczb nie wolno porównywać wprost z tabelami z `WYNIK-ENG.md` sprzed poprawki. Miary nie zmieniamy w trakcie próby.
+
+Zasadę wykonuje `skrypty/progi_proba2.py` (test: `test_progi_proba2.py`).

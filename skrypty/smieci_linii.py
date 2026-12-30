@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Kopie linii ze śmieciami skanu przed i za tekstem; wzorzec bez zmian, więc model uczy się, że śmieci nie dają żadnego znaku.
   python3 smieci_linii.py <katalog linii> <udział> [podgląd.png]
+SMIECI_GRUPY=stare: kopie dostają tylko linie prawdziwych skanów (WS-*); bez niej wszystkie.
 Śmieci powstają wyłącznie z tych samych linii treningowych: plamy, przebitka (odbicie lustrzane), połówki wierszy, faktura papieru, czarny brzeg skanu."""
 import glob, os, random, sys
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageFilter
-D, UD = sys.argv[1], float(sys.argv[2]); F = sorted(glob.glob(D + "/*.jpg"))
+D, UD = sys.argv[1], float(sys.argv[2]); F = sorted(glob.glob(D + ("/WS-*.jpg" if os.environ.get("SMIECI_GRUPY") == "stare" else "/*.jpg")))
 def tlo(a): return float(np.percentile(a, 80))                     # papier, nie biel
 def papier(w, h, t, rr, g, sz=None):
     """tło z ziarnem; sz = siła faktury"""
