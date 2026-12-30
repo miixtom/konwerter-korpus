@@ -15,6 +15,9 @@ if CZESC[1]:
 elif LISTA != "lista.jsonl": C.lista = lambda plik, l, sh, n: L0(plik, l, 0, 1)
 else: C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "dobor"]
 def polowa(d): return "ws"[C.md("polowa1:" + C.grupa(d)) % 2]
+def skan(p):
+    """Strona-obraz z ukrytą warstwą OCR: jej tekst to cudzy odczyt, nie wzorzec."""
+    P = abs(p.rect); return any(abs(p.rect & x["bbox"]) > 0.6 * P for x in p.get_image_info()) or any(b[3] == 3 for b in ((0, 0, 0, t.get("type")) for t in p.get_texttrace()))
 O = rozlacznosc.ocena(); O = (O[0], O[1] | rozlacznosc.prywatne(), O[2]); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); POL = {f"{d['id']}_{lang}": polowa(d) for d in C.lista(LISTA if rodz == "nowe" else "wikizrodla.kand.jsonl", lang, 0, 1)}
 if rodz == "stare":
     # tylko książki, które przeszły już całą drogę do linii (rejestr linie/zrodla.jsonl); ciąg 12 stron po korekcie, a gdy go nie ma, 8 albo dwie pary
@@ -33,7 +36,7 @@ else:
         time.sleep(1); r = K.get(d["adres"]); b = r.content if r is not None else b""; s = licencje.sumy(b)
         if s["sha256"] != d["sha256"]: print("suma inna albo nie pobrano", d["id"]); continue
         if rozlacznosc.kolizja(dict(d, **s), O): print("zestaw oceny", d["id"]); continue
-        doc = fitz.open(stream=b, filetype="pdf"); rr = random.Random(C.md("caly1:" + d["id"])); ok = [i for i in range(doc.page_count) if len(doc[i].get_text("text").strip()) >= 400]
+        doc = fitz.open(stream=b, filetype="pdf"); rr = random.Random(C.md("caly1:" + d["id"])); ok = [i for i in range(doc.page_count) if len(doc[i].get_text("text").strip()) >= 400 and not (LISTA != "lista.jsonl" and skan(doc[i]))]
         pary = [ok[i:i + 2] for i in range(0, len(ok), 2)]; rr.shuffle(pary); n = 0; st = []
         for p in pary:
             if n >= PAR: break
