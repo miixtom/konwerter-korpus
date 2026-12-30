@@ -16,7 +16,12 @@ for d in ID:
     for m in sorted(os.listdir(MOD)): Z += [(d, m, o) for o in (OBR if m in ("obecny", "K", "PBo") else ["bez zmian"])]
 def licz(z):
     d, m, o = z; t = ""
-    for s in sorted(glob.glob(f"{W}/{o}~{glob.escape(d)}-*.png")): t += subprocess.run(["tesseract", s, "-", "--tessdata-dir", f"{MOD}/{m}", "-l", "eng", "--psm", "4", "--dpi", "300"], capture_output=True, text=True, env=dict(os.environ, OMP_THREAD_LIMIT="1")).stdout + "\n"
+    strony = sorted(glob.glob(f"{W}/{o}~{glob.escape(d)}-*.png"))
+    if not strony: sys.exit(f"::error::brak stron: {d}, {o}")
+    for s in strony:
+        r = subprocess.run(["tesseract", s, "-", "--tessdata-dir", f"{MOD}/{m}", "-l", "eng", "--psm", "4", "--dpi", "300"], capture_output=True, text=True, env=dict(os.environ, OMP_THREAD_LIMIT="1"))
+        if r.returncode: sys.exit(f"::error::Tesseract, kod {r.returncode}: {d}, {m}, {o}: {r.stderr.strip()[-500:]}")   # awaria to nie utrata tekstu przez model
+        t += r.stdout + "\n"
     g = collections.Counter(T(open(f"{glob.glob(f'{DOK}/{d}')[0]}/gt.txt", encoding="utf-8").read())); w = collections.Counter(T(t)); n = sum((g & w).values()); return d, m, o, 200 * n / max(1, sum(g.values()) + sum(w.values())), sum(w.values()), sum(g.values())
 with cf.ThreadPoolExecutor(4) as ex:
     for d, m, o, b, n, g in ex.map(licz, Z): print(f"{d} | {m} | {o} | {b:.1f} | {n}/{g}")

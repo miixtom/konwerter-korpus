@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          . ./proba2.conf; gh run download 52707256244 -R $R -p "liczby-*" -D j; python3 - <<'P'
+          set -o pipefail; . ./proba2.conf; gh run download 52707256244 -R $R -p "liczby-*" -D j; python3 - <<'P'
           import glob, json
           W = "WS-en-4195bb8ba0_en WS-en-66c751aa7c_en PLOS-journal.pgen.1000919_enp1 WS-pl-ecb16de2d0_pl NASA-20040010797_enp0".split(); T = {}
           for f in glob.glob("j/*/wynik_*.json"):
