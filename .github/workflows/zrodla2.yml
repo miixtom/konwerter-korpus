@@ -1,0 +1,25 @@
+name: Współczesne źródła dobor spoza Biblioteki Nauki (metadane i sumy)
+# Istniejąca bramka czyste_zrodla.py sprawdz: licencja w metadanych i w pliku, W6, lista prywatna, język, suma. W dzienniku tylko metadane publicznych książek.
+on:
+  push:
+    branches: [claude/ocr-proba-2]
+    paths: [zrodla2.conf]
+permissions: { contents: read }
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", CZAS: "60" }
+        run: |
+          . ./zrodla2.conf; pip install -q requests pymupdf; mkdir w
+          python3 - $NA_WYDAWCE <<'P'
+          import collections, hashlib, json, sys
+          L = [json.loads(l) for l in open("dane/czyste/oapen.kand.jsonl", encoding="utf-8")]; c = collections.Counter()
+          with open("w/oapen_dobor.kand.jsonl", "w", encoding="utf-8") as h:
+              for d in sorted((d for d in L if d["jezyk"] == "en"), key=lambda d: hashlib.md5(("dobor2:" + d["id"]).encode()).hexdigest()):
+                  c[d["wydawca"]] += 1
+                  if c[d["wydawca"]] <= int(sys.argv[1]): h.write(json.dumps(d, ensure_ascii=False) + "\n")
+          P
+          wc -l w/*.jsonl; python3 skrypty/czyste_zrodla.py sprawdz w w/oapen_dobor.kand.jsonl $ILE 10 en; sed 's/^/@@/' w/oapen_dobor.en.ok.jsonl
