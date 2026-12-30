@@ -41,7 +41,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - run: gh run download ${{ needs.plan.outputs.d || github.run_id }} -R $R -p "${{ needs.plan.outputs.w }}" -D p0; mkdir p; mv p0/*/* p/; ls p
+      - run: |
+          # kilka przebiegów: pierwszy na liście ma pierwszeństwo (ten sam dokument z dalszych jest pomijany)
+          k=0; for r in ${{ needs.plan.outputs.d || github.run_id }}; do k=$((k + 1)); gh run download $r -R $R -p "${{ needs.plan.outputs.w }}" -D p0 && mkdir -p p/$k && mv p0/*/* p/$k/; rm -rf p0; done; ls -R p
       - name: Narzędzia
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null

@@ -4,8 +4,9 @@
 set -euo pipefail
 S=$1; NS=$2; . ./diag.conf; H=$PWD; N=/home/claude/ocena; A=$N/assets; Q=/home/claude/korpus; mkdir -p j z x $Q/k8s/docs $Q/k8n/docs /tmp/zrzut
 odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
-for f in p/dok_*.tar.enc; do odsz $f | tar xf - -C x; case $f in *stare*) D=k8s;; *) D=k8n;; esac
-  ls x/docs | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/docs/$d $Q/$D/docs/; done; rm -rf x/docs; done
+for f in $(ls p/*/dok_*.tar.enc); do case $f in *stare*) D=k8s;; *) D=k8n;; esac; mkdir -p x/$D; odsz $f | tar xf - -C x
+  for d in x/docs/*/; do i=$(basename $d); [ -e x/$D/$i ] || mv $d x/$D/$i; done; rm -rf x/docs; done
+for D in k8s k8n; do [ -d x/$D ] || continue; ls x/$D | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/$D/$d $Q/$D/docs/; done; done; rm -rf x
 # miary K5 wymagają pola „rodzaj”; połowa bez dokumentów danego rodzaju jest poprawna (nullglob)
 python3 -c "
 import glob, json
