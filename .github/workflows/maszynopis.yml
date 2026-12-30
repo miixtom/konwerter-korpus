@@ -1,0 +1,30 @@
+name: Maszynopis – warianty i przygotowanie obrazu (opis)
+# Bez treningu i bez zmiany progów. Jawne są tylko liczby i identyfikatory publicznych dokumentów.
+on:
+  push:
+    branches: [claude/ocr-trzy-dokumenty]
+    paths: [.github/workflows/maszynopis.yml]
+permissions: { contents: read, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+jobs:
+  licz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -o pipefail; . ./proba2.conf; gh run download 52707256244 -R $R -p "liczby-*" -D j; python3 - <<'P'
+          import glob, json
+          W = "WS-en-4195bb8ba0_en WS-en-66c751aa7c_en PLOS-journal.pgen.1000919_enp1 WS-pl-ecb16de2d0_pl NASA-20040010797_enp0".split(); T = {}
+          for f in glob.glob("j/*/wynik_*.json"):
+              for r in json.load(open(f)):
+                  if r["id"] in W and r.get("bow") is not None and (r["jezyk"][:2] == "en") == r["wersja"].endswith("@eng"): T[r["id"], r["wersja"].replace("@eng", "")] = f"{r['bow']:.1f}, {r['lg']}/{r['lm']}/{r['ld']}"
+          for d in W: print("@@", d, "|", " | ".join(f"{m}: {v}" for (i, m), v in sorted(T.items()) if i == d))
+          P
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr poppler-utils >/dev/null; pip install -q numpy opencv-python-headless
+          odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
+          for r in $DOK_RUN 52707256244; do gh run download $r -R $R -p "dok-stare*en*" -D p/$r || true; done
+          mkdir -p d; for f in $(find p -name '*.tar.enc'); do mkdir x; odsz $f | tar xf - -C x; for k in x/docs/*/; do [ -e d/$(basename $k) ] || mv $k d/; done; rm -rf x; done
+          for mm in $MODELE; do n=${mm%%=*}; a=${mm#*=}; case $n in P3|P6|PZ3|PZ6|B3|B6) continue;; esac; [ "$a" != - ] || a=model_k8-obecny.tar.enc; f=${a%%#*}; [ -s $f ] || gh release download modele -R $R -p $f
+            rm -rf m; mkdir -p m t/$n; odsz $f | tar xf - -C m; pk=${a#*#}; case $pk in $a) s=m/out/int8;; ost) s=m/mig/$(cut -d' ' -f1 m/mig/punkty.txt);; *) s=m/mig/$pk; [ -d $s ] || s=m/mig/$(cut -d' ' -f1 m/mig/punkty.txt);; esac; cp $s/eng.traineddata t/$n/; done
+          python3 skrypty/maszynopis.py d t WS-en-4195bb8ba0_en WS-en-66c751aa7c_en WS-en-fd00b0cd1e_en WS-en-db086e1723_en WS-en-1eeea7f0ab_en | sed 's/^/@@ /'
