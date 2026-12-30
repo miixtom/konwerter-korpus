@@ -47,6 +47,8 @@ Angielskie dokumenty oceny zmierzono jeszcze raz samym `eng` (przebieg 526667856
 | współczesne: zgodność wyrazów | 91,19% | −1,21 pkt | −0,24 pkt |
 | stare: zgodność wyrazów | 95,57% | −1,29 pkt | −0,20 pkt |
 
+**Czy przebiegi się nie zmieszały: nie.** `ocena_eng.yml` zapisywał wyniki pod stałą nazwą, bez numeru przebiegu, więc kolejny przebieg mógłby domieszać stare części. Tu do tego nie doszło: 52666785640 jest jedynym przebiegiem tego przepływu, ma jedno podejście, a wszystkie 14 plików `wynik_cz2eng_*` powstało w jego trakcie (30.12, 4:01–4:24), przed startem podsumowania. Żaden przebieg `ocena8.yml` nie zaczął się w tym czasie ani później. Liczby zostają bez zmian. Numer przebiegu jest już w nazwie, tak jak w `ocena8.yml`.
+
 ### Krótka próba
 
 Hipoteza, warianty i progi zapisane przed startem (`HIPOTEZA-ENG.md`). Trening: przebieg 52664099941, od oficjalnego `tessdata_best`, 75 minut, krok 0,0001. Ocena w całej aplikacji: 52679130771 i 52683067064, wszystkie liczby w `ocena/dobor_proba.txt`. K = dawny przepis, S = kopie 35% linii ze śmieciami przed i za tekstem, L = linie z cyframi najwyżej 12% w grupach współczesnych i sztucznych, SL = oba.
@@ -121,6 +123,8 @@ Model: wydanie „modele”, `model_eng_czyste1-duzy-0.0001.tar.enc` (zaszyfrowa
 ## Cała aplikacja: przebieg rozstrzygający `cz2duzy`
 
 Kod `dev` 1035ee9 (po 1.66.0), 14 z 14 części, 1126 dokumentów, żaden bez wyniku; przebieg 52630125987, liczby w `ocena/k8_cz2duzy.txt`. Zmieniany jest tylko model eng. Zasada przyjęcia zapisana przed wynikiem (`HIPOTEZA-ENG.md`). Różnice do obecnego, w nawiasie przedział 95%.
+
+**Porównanie obejmuje 1113 z 1126 dokumentów.** Stare: 790 z 790. Współczesne: 323 z 336; 13 pominięto tak samo we wszystkich trzech modelach. Przyczyna ≈ rozbity wzorzec (miara znaków albo wyrazów bez wartości); nie wykluczono powtórzonego identyfikatora ❓. Powtórka samym `eng` pomija tak samo 8 z 158 współczesnych angielskich, więc z tych 13 ≈ 8 jest angielskich i 5 polskich.
 
 | Zgodność wyrazów | Obecny | Oficjalny | Nowy |
 |---|---:|---|---|
