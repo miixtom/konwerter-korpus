@@ -9,13 +9,24 @@ permissions:
   actions: read
 env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { d: "${{ steps.p.outputs.d }}", w: "${{ steps.p.outputs.w }}", s: "${{ steps.p.outputs.s }}", n: "${{ steps.p.outputs.n }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./diag.conf; { echo "d=$DOK_RUN"; echo "w=$DOK_WZOR"; echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
   sklad:
+    needs: plan
+    if: needs.plan.outputs.d == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: gh run download 52554799386 -R $R -n razem -D d; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in d/razem.tar.enc | tar xf -; python3 skrypty/sklad_linii.py x
   dokumenty:
+    needs: plan
+    if: needs.plan.outputs.d == ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy: { fail-fast: false, matrix: { k: [nowe, stare], l: [en, pl] } }
@@ -29,21 +40,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "dok-${{ matrix.k }}-${{ matrix.l }}", path: a/, retention-days: 30 }
   przebieg:
-    needs: dokumenty
+    needs: [plan, dokumenty]
+    if: always() && needs.plan.result == 'success' && (needs.plan.outputs.d != '' || needs.dokumenty.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 300
-    strategy: { fail-fast: false, matrix: { s: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] } }
+    strategy: { fail-fast: false, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - uses: actions/download-artifact@v4
-        with: { pattern: "dok-*", path: p, merge-multiple: true }
+      - run: gh run download ${{ needs.plan.outputs.d || github.run_id }} -R $R -p "${{ needs.plan.outputs.w }}" -D p0; mkdir p; mv p0/*/* p/; ls p
       - name: Narzędzia
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh dev-1035ee9
-      - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} 12
+      - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "liczby-${{ matrix.s }}", path: j/, retention-days: 30 }
