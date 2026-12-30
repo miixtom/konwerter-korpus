@@ -99,4 +99,6 @@ Jeżeli pierwszy nowy nie ma nadmiaru wobec obecnego, granicą w 1 i 2 jest wyni
 
 **Wynik w granicach szumu.** Rozstrzyga wartość zmierzona, w obie strony. Szum niczego nie ratuje: próg przekroczony o jeden błąd jest niespełniony, choćby przedział 95% (losowanie dzieł) obejmował granicę. Taki próg opisujemy jako „niespełniony, w granicach szumu”, a wniosek jako „nierozstrzygnięte”, nie „przepis zły”. Próg spełniony, którego przedział obejmuje granicę, liczy się jako spełniony, z dopiskiem „niepewny”; ostateczna jest i tak ocena K8 pełnego modelu.
 
+**Miara.** Wszystkie modele, także obecny i pierwszy nowy, liczy jedna wersja `liczby_dok.py` z paczki `dev-1035ee9`, w tym samym przebiegu. Granice wynikają z obecnego i pierwszego nowego z tego przebiegu, nie z dawnych 57, 32 i 1105; z poprzedniej próby zostają tylko krotności 1,44 i 1,5. Ograniczenie ⚠: ta wersja źle paruje powtórzone liczby i pomija minus (poprawka powstaje w repo aplikacji, KonwerterPDF #380). Błąd dotyczy wszystkich modeli, ale nie musi być dla nich równy. Miary nie zmieniamy w trakcie próby.
+
 Zasadę wykonuje `skrypty/progi_proba2.py` (test: `test_progi_proba2.py`).
