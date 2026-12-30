@@ -102,3 +102,37 @@ Jeżeli pierwszy nowy nie ma nadmiaru wobec obecnego, granicą w 1 i 2 jest wyni
 **Miara.** Wszystkie modele, także obecny i pierwszy nowy, liczy jedna wersja `liczby_dok.py`, w tym samym przebiegu: poprawiona `ef974b9` (KonwerterPDF #380), która dobrze paruje powtórzone liczby i widzi zgubiony minus. Reszta oceny pochodzi z paczki `dev-1035ee9`. Granice wynikają z obecnego i pierwszego nowego z tego przebiegu, nie z dawnych 57, 32 i 1105; z poprzedniej próby zostają tylko krotności 1,44 i 1,5. ⚠ Nowych liczb nie wolno porównywać wprost z tabelami z `WYNIK-ENG.md` sprzed poprawki. Miary nie zmieniamy w trakcie próby.
 
 Zasadę wykonuje `skrypty/progi_proba2.py` (test: `test_progi_proba2.py`).
+
+---
+
+# Trzecie doświadczenie: krok uczenia, śmieci i słaby tekst (zapisane 30.12.2026, przed startem)
+
+**To nie jest próba progowa.** Nie zużywa podejścia i nie może uruchomić pełnego treningu. Ma rozdzielić przyczyny i wskazać przepis do następnej, rozstrzygającej próby, która dostanie własne progi i dokumenty nieoglądane wcześniej.
+
+**Odkrycie (uwaga Codexa, sprawdzona).** We wszystkich dotychczasowych treningach brakowało `--reset_learning_rate`, więc krok podany w ustawieniach nie działał: został krok z oficjalnego modelu, 0,001 (część warstw 0,0005), około 10 razy większy niż opisany 0,0001. Próba: 60 przykładów z krokiem 0,0001 i 0,01 dało modele identyczne co do bajta. Opisy „krok 0,0001” w `WYNIK-ENG.md` oznaczają więc w rzeczywistości 0,001 / 0,0005. Drugi fakt: w 75 minut model widział ok. 21 tys. z 65 776 pozycji listy.
+
+**Hipotezy** ❓. (1) Mniejszy krok zmniejszy wahania między punktami i zapominanie. (2) Kopie ze słabym tekstem i pełnym wzorcem usuną cenę śmieci: model przestanie gubić blade i drobne znaki. (3) Średnia wag czterech ostatnich punktów jest stabilniejsza niż pojedynczy punkt.
+
+**Warianty**, 40 000 przykładów każdy, od oficjalnego `tessdata_best`. Bez ograniczania cyfr: wszystkie prawdziwe linie z liczbami zostają. „a” i „b” to dwa losowania składu i kolejności.
+
+| Wariant | Śmieci obok (15% starych) | Słaby tekst (12%, linie z cyfrą 2 × częściej) | Krok |
+|---|---|---|---|
+| K1a, K1b | – | – | 0,0001 |
+| S1a, S1b | tak | – | 0,0001 |
+| F1a, F1b | – | tak | 0,0001 |
+| SF1a, SF1b | tak | tak | 0,0001 |
+| K3a | – | – | 0,00003 |
+| SF3a | tak | tak | 0,00003 |
+| K10a | – | – | 0,001 (jak dawniej, równy we wszystkich warstwach) |
+
+W SF część linii ma jednocześnie słaby tekst i śmieci obok.
+
+**Pomiar.** Dokumenty „dobor” z drugiej próby w całej aplikacji, cztery grupy, tryb aplikacji, nowa miara liczb (KonwerterPDF #390), wszystkie modele od nowa: obecny, pierwszy nowy i dawny PB jako odniesienie. Dodatkowo linie „dobor” zwykłe, osłabione i zaśmiecone (tylko diagnostyka: ten sam generator co w treningu).
+
+**Jak czytamy wynik, ustalone teraz:**
+- W każdym wariancie liczy się jeden, z góry wskazany punkt: średnia czterech ostatnich (`sr4`). Bez wybierania punktu po wyniku. Ostatni punkt mierzymy tylko w K1a i SF1a, żeby ocenić samą średnią.
+- Wpływ śmieci i słabego tekstu: średnia z par wariantów (S1 i SF1 wobec K1 i F1; F1 i SF1 wobec K1 i S1). Różnica między „a” i „b” pokazuje szum; efekt mniejszy od niej nazywamy nierozstrzygniętym.
+- Przepis do próby rozstrzygającej: najniższa średnia stosunków błędów w liczbach do obecnego (cztery grupy po równo) wśród wariantów, które w żadnej grupie nie tracą więcej niż 0,30 pkt wyrazów. Dla wariantów z dwoma losowaniami liczy się ich średnia. Gdy żaden nie spełnia warunku wyrazów, bierzemy najmniejszą stratę i nazywamy to brakiem dobrego przepisu.
+- Jeżeli najlepszy wariant ma średnią stosunków powyżej 1,05, próby rozstrzygającej nie zaczynamy, tylko przedstawiamy właścicielowi wniosek.
+
+**Ograniczenia.** Dokumenty „dobor” były już oglądane i służyły do wyboru, więc dobry wynik tutaj nie jest dowodem jakości. Dziesięć prawdziwych porównań naraz zwiększa szansę przypadkowego zwycięzcy; dlatego rozstrzyga dopiero osobny zestaw.
