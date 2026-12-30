@@ -47,7 +47,7 @@ jobs:
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
           pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz; bash skrypty/oficjalne.sh ofic; export OFIC=$PWD/ofic/int8
-          if [ ${{ matrix.k }} = stare ]; then export CZESC=${{ matrix.c }}/3; else export LISTA=lista_dobor2.jsonl PAR=3; fi
+          if [ ${{ matrix.k }} = stare ]; then export CZESC=${{ matrix.c }}/3; else export LISTA=lista_dobor2.jsonl PAR=2; fi
           python3 -W ignore skrypty/dobor_dok.py ${{ matrix.k }} ${{ matrix.l }} w
           python3 skrypty/kontrola_dok.py w/zrodla.jsonl w/docs
           python3 - <<'P'

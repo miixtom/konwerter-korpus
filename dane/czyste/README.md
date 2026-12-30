@@ -11,3 +11,4 @@ CC BY wymaga podania autora: lista autorów powstaje z tych plików.
 29.12.2026: kontrola W6 pomijała wpisy „Indeks:”/„Index:” z zestawu oceny; po poprawce usunięto 102 skany z Wikiźródeł i 1 książkę z Gutenberga. Po zmianie zestawu oceny: `python3 skrypty/czyste_zrodla.py filtruj dane/czyste`.
 - `linie/`: rejestr 1217 dokumentów, z których powstały archiwa `czyste_linie_*`, ich sumy, liczby i czcionki. `HIPOTEZA-ENG.md`: progi przed treningiem. `WYNIK-ENG.md`: wynik. `trening/`: liczby z prób i testu.
 - Uruchamianie: `czyste.conf` (dane), `trening_czysty.conf` (trening), `k8_wynik.conf` (podsumowanie oceny); działają po wypchnięciu na gałąź wpisaną w przepływie.
+- `lista_dobor2.jsonl`: współczesne angielskie spoza Biblioteki Nauki, tylko do oceny „dobor”, nigdy do treningu. Kandydatów daje `skrypty/zrodla_dobor2.py`, sprawdza `czyste_zrodla.py sprawdz`. OAPEN i Europe PMC nie oddają plików programom (30.12.2026).
