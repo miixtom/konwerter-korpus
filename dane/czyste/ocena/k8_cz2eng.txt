@@ -1,0 +1,15 @@
+wierszy według wersji: {'obecny': 506, 'oficjalny': 506, 'nowy': 506}
+## nowe en: 150 dokumentów, 10936 liczb we wzorcu
+obecny       zgodność wyrazów 91.19, CER 75.15, różnica +0.00 (95%: +0.00 do +0.00), lepiej 0, gorzej 0
+             liczby: zgubione 684, zmienione 147, dodane 1805, razem 2636; różnica +0 (95%: +0 do +0), dokumentów lepiej 0, gorzej 0
+oficjalny    zgodność wyrazów 89.99, CER 83.06, różnica -1.21 (95%: -1.53 do -0.92), lepiej 15, gorzej 116
+             liczby: zgubione 1013, zmienione 222, dodane 1942, razem 3177; różnica +541 (95%: +222 do +944), dokumentów lepiej 28, gorzej 80
+nowy         zgodność wyrazów 90.95, CER 76.83, różnica -0.24 (95%: -0.45 do -0.03), lepiej 45, gorzej 72
+             liczby: zgubione 739, zmienione 187, dodane 1995, razem 2921; różnica +285 (95%: +149 do +434), dokumentów lepiej 30, gorzej 71
+## stare en: 348 dokumentów, 4171 liczb we wzorcu
+obecny       zgodność wyrazów 95.57, CER 8.29, różnica +0.00 (95%: +0.00 do +0.00), lepiej 0, gorzej 0
+             liczby: zgubione 230, zmienione 118, dodane 884, razem 1232; różnica +0 (95%: +0 do +0), dokumentów lepiej 0, gorzej 0
+oficjalny    zgodność wyrazów 94.28, CER 9.19, różnica -1.29 (95%: -1.67 do -0.94), lepiej 77, gorzej 219
+             liczby: zgubione 231, zmienione 141, dodane 1448, razem 1820; różnica +588 (95%: +457 do +742), dokumentów lepiej 37, gorzej 183
+nowy         zgodność wyrazów 95.37, CER 8.34, różnica -0.20 (95%: -0.35 do -0.07), lepiej 136, gorzej 136
+             liczby: zgubione 197, zmienione 122, dodane 1236, razem 1555; różnica +323 (95%: +230 do +429), dokumentów lepiej 39, gorzej 117

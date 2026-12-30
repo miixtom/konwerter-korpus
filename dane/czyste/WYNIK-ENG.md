@@ -1,4 +1,103 @@
-# Model eng na czystych danych: wynik (29.12.2026)
+# Model eng na czystych danych: wynik
+
+## Diagnoza i krótka próba (30.12.2026)
+
+**Wniosek: pełnego treningu na żadnym z czterech sprawdzonych przepisów nie warto uruchamiać.** Przyczyna dodawanych liczb jest znana i da się ją usunąć, ale oba sposoby psują liczby we współczesnych książkach. Punkt wskazany zapisaną zasadą spełnia 3 z 5 progów. Drugie podejście nie zostało zużyte (próba to 75 minut na wariant): zostają 2 z 3.
+
+### Skąd biorą się dodane liczby
+
+Diagnoza na całych dokumentach „dobor” (117 angielskich i 87 polskich, źródła z rejestru czystych), nie na dokumentach oceny. Obejrzane na obrazach: liczby, które dodał nowy, a nie obecny.
+
+| Miejsce | Wsp. ang. (44) | Stare ang. (43) | Stare pol. (29) |
+|---|---:|---:|---:|
+| śmieci skanu: plamy, przebitka, papier, brzeg, przerwa między wierszami; ryciny i wzory | 11 | 17 | 23 |
+| litera wzięta za cyfrę (I → 1, T → 7) | 8 | 7 | 2 |
+| liczba z druku źle odczytana (też dawne cyfry, indeks górny) | 4 | 7 | 4 |
+| liczba rozcięta spacją („201 5”) | 5 | 0 | 0 |
+| jest w druku, a we wzorcu brak jej albo ma inny zapis | 13 | 12 | 0 |
+| ten sam błąd w obecnym | 3 | 0 | 0 |
+
+- **Stare druki:** największa grupa to śmieci. Nowy model pisze na nich cyfry, obecny częściej litery („a”, „o”) albo nic. Polskie stare: 26 z 41 dodanych liczb leży w wierszach bez żadnego wyrazu.
+- **Współczesne polskie:** 63 ze 123 liczb jest w tabelach, a 66 ze 123 w dwóch dokumentach. „&” w obejrzanych próbkach nie wystąpiło.
+- Podział przypadków jest oceną jednej osoby z obrazu 150 dpi, więc ≈.
+
+### Sprawdzone hipotezy
+
+| Hipoteza | Wynik | Liczby |
+|---|---|---|
+| inne wycinanie wiersza | odrzucona | te same 170 miejsc: margines 0 daje 61 dodanych, 0,12 (jak w treningu) 82 |
+| zmniejszenie do int8 | odrzucona | float 81, int8 82 |
+| zbyt duża pewność śmieci | odrzucona | mediana pewności liczb spoza wzorca 92 w obu modelach |
+| lata rozcięte w danych | odrzucona | najwyżej 0,06% linii w grupie |
+| brak śmieci obok tekstu w treningu | **potwierdzona** | wariant S: dodane na starych ang. 57–77 wobec 95–105 w K |
+| za dużo linii z cyframi (38% wsp. ang., 50% sztucznych, 8% starych) | **potwierdzona** | wariant L: 69–79 wobec 95–105 w K |
+| wcześniejszy punkt jest lepszy | częściowo | patrz niżej |
+
+Migawek pierwszego treningu nie było (zapisany był tylko wybrany punkt). Ten sam przepis po 75 minutach dodaje na starych polskich 39 liczb, po 240 minutach 65; na starych angielskich 95 i 107. ⚠ To dwa pojedyncze treningi, więc wskazówka, nie dowód. W obrębie 75 minut liczba dodanych cyfr na liniach waha się bez kierunku (25–45).
+
+### Tryb oceny był inny niż w aplikacji
+
+Ocena K8 czyta wszystko `pol+eng`. Aplikacja (`LangPick`) po pierwszych stronach czyta polską książkę samym `pol`, angielską samym `eng`; `pol+eng` zostaje w książkach mieszanych i przy opcji „Mieszany”. Skok 743 → 1330 na polskich starych drukach dotyczy więc głównie pierwszych stron i książek mieszanych.
+Angielskie dokumenty oceny zmierzono jeszcze raz samym `eng` (przebieg 52666785640, `ocena/k8_cz2eng.txt`; tylko gotowy model z pierwszego podejścia, wynik nie służył do wyboru). **Odrzucenie się utrzymuje:**
+
+| Sam `eng` | Obecny | Oficjalny | Pierwszy nowy |
+|---|---:|---:|---:|
+| współczesne, 150 dok.: błędy w liczbach | 2636 | 3177 (+21%) | 2921 (+11%) |
+| stare, 348 dok.: błędy w liczbach | 1232 | 1820 (+48%) | 1555 (+26%) |
+| współczesne: zgodność wyrazów | 91,19% | −1,21 pkt | −0,24 pkt |
+| stare: zgodność wyrazów | 95,57% | −1,29 pkt | −0,20 pkt |
+
+**Czy przebiegi się nie zmieszały: nie.** `ocena_eng.yml` zapisywał wyniki pod stałą nazwą, bez numeru przebiegu, więc kolejny przebieg mógłby domieszać stare części. Tu do tego nie doszło: 52666785640 jest jedynym przebiegiem tego przepływu, ma jedno podejście, a wszystkie 14 plików `wynik_cz2eng_*` powstało w jego trakcie (30.12, 4:01–4:24), przed startem podsumowania. Żaden przebieg `ocena8.yml` nie zaczął się w tym czasie ani później. Liczby zostają bez zmian. Numer przebiegu jest już w nazwie, tak jak w `ocena8.yml`.
+
+### Krótka próba
+
+Hipoteza, warianty i progi zapisane przed startem (`HIPOTEZA-ENG.md`). Trening: przebieg 52664099941, od oficjalnego `tessdata_best`, 75 minut, krok 0,0001. Ocena w całej aplikacji: 52679130771 i 52683067064, wszystkie liczby w `ocena/dobor_proba.txt`. K = dawny przepis, S = kopie 35% linii ze śmieciami przed i za tekstem, L = linie z cyframi najwyżej 12% w grupach współczesnych i sztucznych, SL = oba.
+
+| Model, punkt | Wynik wyboru (w) | Stare ang.: dodane | Stare pol.: dodane | Wsp. ang.: błędy w liczbach | Stare ang.: wyrazy |
+|---|---:|---:|---:|---:|---:|
+| **próg** | najniższy | ≤ 82 | ≤ 48 | ≤ 1105 | ≥ −0,30 |
+| obecny | 1,000 | 57 | 32 | 1105 | 0 |
+| **L, ostatni (wybrany)** | **0,959** | **69 ✓** | **37 ✓** | **1211 ✗** | **−0,45 ✗** |
+| L, 3 | 0,997 | 71 | 37 | 1275 | −0,60 |
+| S, 3 | 1,005 | 57 | 36 | 1418 | −0,33 |
+| L, 6 | 1,055 | 79 | 34 | 1130 | −0,23 |
+| K, 6 (ostatni) | 1,069 | 95 | 39 | 1020 | −0,33 |
+| SL, 6 (ostatni) | 1,095 | 47 | 33 | 1595 | −0,22 |
+| S, 6 | 1,105 | 71 | 32 | 1223 | −0,65 |
+| SL, 3 | 1,152 | 66 | 35 | 1438 | −0,40 |
+| S, ostatni | 1,192 | 77 | 36 | 1228 | −0,76 |
+| K, 3 | 1,254 | 105 | 39 | 1220 | −0,71 |
+| oficjalny | 1,508 | 125 | 34 | 1308 | −1,18 |
+| pierwszy nowy | 1,933 | 107 | 65 | 1097 | −0,40 |
+
+- Próg 5 (połowa „s”) spełniony: L ostatni 54 i 29 dodanych, pierwszy nowy 82 i 34.
+- Żaden z dziesięciu punktów próby nie spełnia progów 1–4 naraz. Najbliżej jest L, 6: przekracza tylko próg współczesnych, o 25 błędów (przedział −30 do +80). Nie wskazała go jednak zasada, więc nie jest wybrany po fakcie.
+- Koszt S i L to liczby **zgubione i zmienione** na współczesnych: L ostatni 670, SL 1083, obecny 558. Dodanych jest tam tyle samo albo mniej.
+- Zapisana zasada nie mówiła, co robić przy spełnionych progach 1 i 2, a niespełnionych 3 i 4. „Nie warto” wynika z warunku „wszystkie spełnione”.
+
+**Różnica wobec „sąsiedniego wiersza” z 02.12:** tam doklejano pas nad i pod linię, żeby ratować dywiz. Tu śmieci stoją przed i za tekstem i uczą, że taki obraz nie daje znaku.
+
+### Co dalej
+
+1. **Bez drugiego podejścia:** z dwóch czystych modeli do sklepu lepszy jest pierwszy nowy, nie oficjalny. Strata wobec obecnego: 0,20–0,24 pkt wyrazów oraz 11% (współczesne) i 26% (stare) więcej błędów w liczbach. Oficjalny traci 1,2–1,3 pkt oraz 21% i 48%.
+2. **Jeśli drugie podejście, to najpierw jeszcze jedna krótka próba** ❓: śmieci tylko przy starych liniach i w mniejszym udziale (10–15%), cyfry ograniczone tylko w liniach sztucznych i na brzegach wiersza, współczesne linie bez zmian. Wybór punktu w całej aplikacji. Ta sama próba progów, dopiero potem pełny trening.
+3. Współczesna część „dobor” pochodzi z jednego serwisu, tego samego co trening. Tam pierwszy nowy remisuje w liczbach (1097 wobec 1105), a na dokumentach oceny z innych serwisów przegrywa o 11%. Do następnej próby potrzebne są czyste współczesne źródła spoza Biblioteki Nauki.
+4. Modelu polskiego nadal nie zaczynać.
+
+### Ograniczenia
+
+- Starych dokumentów „dobor” jest mało: 16 angielskich (397 liczb) i 13 polskich (90 liczb). Na połowie „w” to 6 i 5 dokumentów z 15 i 10 dodanymi liczbami w obecnym modelu, więc kolejność punktów na czele tabeli jest niepewna.
+- 4 fragmenty współczesne angielskie mają rozbity wzorzec i są pominięte tak samo u wszystkich modeli.
+- Obecny model mógł widzieć część dokumentów „dobor” w swoim treningu, a punkt pierwszego nowego wybrano na liniach z tych samych dzieł.
+- Dane próby to artefakt „razem” z przebiegu 52554799386, po zielonej bramce W5, W6 i licencji. Śmieci powstają wyłącznie z tych samych linii.
+
+### Powtórzenie
+
+`diag.conf` → `diag_liczby.yml` (ocena w aplikacji), `proba.conf` → `proba_eng.yml` (próba z migawkami), `ocena_eng.conf` → `ocena_eng.yml` (dokumenty oceny samym `eng`), `skrypty/wybor_punktu.py` (zasada wyboru). Migawki: wydanie „modele”, `model_eng_diag1-{K,S,L,SL}.tar.enc`, zaszyfrowane.
+
+---
+
+# Pierwsze podejście (29.12.2026)
 
 **Stan: odrzucony (30.12.2026).** Na liniach nowy model wygrywa, ale w całej aplikacji robi istotnie więcej błędów w liczbach niż obecny: współczesne angielskie 2886 wobec 2613, stare 1442 wobec 1231, oba przedziały w całości powyżej zera. Zgodność wyrazów współczesnych spada o 0,32 pkt przy progu 0,3. W aplikacji zostaje obecny model. Użyto 1 z 3 podejść.
 
@@ -24,6 +123,8 @@ Model: wydanie „modele”, `model_eng_czyste1-duzy-0.0001.tar.enc` (zaszyfrowa
 ## Cała aplikacja: przebieg rozstrzygający `cz2duzy`
 
 Kod `dev` 1035ee9 (po 1.66.0), 14 z 14 części, 1126 dokumentów, żaden bez wyniku; przebieg 52630125987, liczby w `ocena/k8_cz2duzy.txt`. Zmieniany jest tylko model eng. Zasada przyjęcia zapisana przed wynikiem (`HIPOTEZA-ENG.md`). Różnice do obecnego, w nawiasie przedział 95%.
+
+**Porównanie obejmuje 1113 z 1126 dokumentów.** Stare: 790 z 790. Współczesne: 323 z 336; 13 pominięto tak samo we wszystkich trzech modelach. Przyczyna ≈ rozbity wzorzec (miara znaków albo wyrazów bez wartości); nie wykluczono powtórzonego identyfikatora ❓. Powtórka samym `eng` pomija tak samo 8 z 158 współczesnych angielskich, więc z tych 13 ≈ 8 jest angielskich i 5 polskich.
 
 | Zgodność wyrazów | Obecny | Oficjalny | Nowy |
 |---|---:|---|---|
@@ -64,7 +165,7 @@ Wzory błędów nowego: rozmazany początek linii czytany jako „1” (6 linii)
 
 ## Co zmienić w drugim podejściu
 
-Przyczyny dodawania liczb nie ustalono do końca; punkty 1–3 to hipotezy ❓ do sprawdzenia tanio, przed treningiem.
+**Sprawdzone 30.12, wynik na górze pliku.** Lista zostaje jako zapis tego, co planowano.
 1. Najpierw wypisać, jakie liczby nowy model dodaje w aplikacji i gdzie (margines, rycina, tabela, brzeg wiersza), na części „dobor”, nie na dokumentach oceny.
 2. Dodać trudne wycinki: rozmazane brzegi, resztki sąsiedniego wiersza, „&”, dawne cyfry, drobny druk. Ciąć linie tak, jak robi to aplikacja (Tesseract ze strony), a nie z równym marginesem.
 3. Punkt modelu wybierać także według liczb dodanych i w trybie `pol+eng`, a nie tylko według błędu znaków na liniach.

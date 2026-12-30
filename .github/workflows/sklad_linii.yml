@@ -1,0 +1,16 @@
+name: Skład linii treningowych (same liczby)
+on:
+  push:
+    branches: [claude/ocr-liczby-diagnoza]
+    paths: [skrypty/sklad_linii.py]
+permissions: { contents: read, actions: read }
+jobs:
+  sklad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download 52554799386 -R ${{ github.repository }} -n razem -D d
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in d/razem.tar.enc | tar xf -; python3 skrypty/sklad_linii.py x

@@ -1,0 +1,32 @@
+name: Krótka próba eng z migawkami
+# Modele tylko zaszyfrowane w wydaniu „modele”; jawne są liczby. Podgląd linii ze śmieciami zaszyfrowany certyfikatem.
+on:
+  push:
+    branches: [claude/ocr-liczby-diagnoza]
+    paths: [proba.conf]
+permissions: { contents: write, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { w: "${{ steps.p.outputs.w }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./proba.conf; echo "w=$WARIANTY" >> $GITHUB_OUTPUT
+  proba:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    env: { ZN: "diag1-${{ matrix.w.n }}", SMIECI: "${{ matrix.w.smieci }}", CYFRY: "${{ matrix.w.cyfry }}", MIGAWKI: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./proba.conf; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q pillow rapidfuzz numpy; bash skrypty/oficjalne.sh ofic
+          odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
+          gh run download $RAZEM_RUN -R $R -n razem -D d; odsz d/razem.tar.enc | tar xf -; rm -rf d
+          gh release download modele -R $R -p model_k8-obecny.tar.enc; mkdir -p t obecny; odsz model_k8-obecny.tar.enc | tar xf - -C t; cp t/out/int8/eng.traineddata obecny/; rm model_k8-obecny.tar.enc
+          bash skrypty/trenuj_czyste.sh eng $MINUTY $KROK duzy proba $ZN
+          gh release upload modele model_eng_$ZN.tar.enc -R $R
+          [ ! -s wyniki/podglad.png ] || { openssl cms -encrypt -binary -aes256 -outform DER -in wyniki/podglad.png -out podglad_$ZN.cms dane/czyste/diagnoza/podglad.pem; gh release upload k8-wyniki podglad_$ZN.cms -R $R --clobber; }
