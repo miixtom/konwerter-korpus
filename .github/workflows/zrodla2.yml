@@ -9,10 +9,10 @@ jobs:
   lista:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { z: [plos, zenart] } }
+    strategy: { fail-fast: false, matrix: { z: [crart, crksiazki, hal, nasa, arxiv] } }
     steps:
       - uses: actions/checkout@v4
-      - env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", CZAS: "12", Z: "${{ matrix.z }}" }
+      - env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", CZAS: "22", Z: "${{ matrix.z }}" }
         run: |
           . ./zrodla2.conf; pip install -q requests pymupdf; mkdir w; n=ILE_$Z
           python3 skrypty/zrodla_dobor2.py $Z w/$Z.kand.jsonl
