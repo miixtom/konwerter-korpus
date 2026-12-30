@@ -7,7 +7,7 @@ Zmienne: OFIC (katalog z OFICJALNYM modelem eng/pol; nasze modele nie biorą udz
 Wynik: <katalog>/linie/{trening,dobor,test}/*.jpg + .gt.txt, zrodla.jsonl (rejestr), odrzucone.json (liczby według powodu).
 Podział według dokumentu (tomy tego samego dzieła razem), nigdy według linii.
 """
-import collections, difflib, glob, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
+import collections, difflib, functools, glob, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
 import licencje, rozlacznosc
@@ -26,7 +26,14 @@ def grupa(d):
     return " ".join(t.split()) or d["id"]
 
 
+@functools.lru_cache(None)
+def dobor2():
+    """Stare książki użyte do oceny drugiej krótkiej próby: odtąd nigdy w treningu, także inne tomy tego dzieła."""
+    return {grupa(json.loads(l)) for l in open(f"{CZ}/dobor_stare2.jsonl", encoding="utf-8")}
+
+
 def podzial(d):
+    if grupa(d) in dobor2(): return "dobor"
     m = md("podzial1:" + grupa(d)) % 100
     return "test" if m < 11 else "dobor" if m < 16 else "trening"
 

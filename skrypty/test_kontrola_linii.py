@@ -2,7 +2,7 @@
 """Bramka danych OCR: dokument z listy przechodzi; obcy plik, inna suma, inny adres i zła część podziału zatrzymują przebieg."""
 import json, os, subprocess, sys, tempfile, unittest
 SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
-from czyste_linie import podzial
+from czyste_linie import dobor2, grupa, podzial
 D = json.loads(open(f"{SK}/../dane/czyste/lista.jsonl", encoding="utf-8").readline())
 
 
@@ -24,6 +24,10 @@ class Bramka(unittest.TestCase):
     def test_adres(self): self.assertEqual(self.uruchom(dict(adres="file:///sdcard/ksiazka.pdf"))[0], 1)
     def test_spoza_listy(self): k, o = self.uruchom(dict(id="BN-1", adres="https://bibliotekanauki.pl/articles/1.pdf")); self.assertEqual(k, 1); self.assertIn("spoza listy dozwolonej", o)
     def test_podzial(self): self.assertEqual(self.uruchom(czesc="test" if podzial(D) != "test" else "trening")[0], 1)
+    def test_dobor2(self):
+        L = [json.loads(l) for l in open(f"{SK}/../dane/czyste/dobor_stare2.jsonl", encoding="utf-8")]; self.assertEqual({podzial(d) for d in L}, {"dobor"})
+        U = [json.loads(l) for l in open(f"{SK}/../dane/czyste/linie/zrodla.jsonl", encoding="utf-8")]; self.assertFalse({grupa(d) for d in U} & dobor2())
+        self.assertEqual({d["podzial"] for d in U if podzial(d) != d["podzial"]}, set())
     def test_prywatna(self):
         self.env = {"PRYWATNE_SHA256": D["sha256"]}; k, o = self.uruchom(); self.assertEqual(k, 1); self.assertNotIn(D["sha256"], o)
 

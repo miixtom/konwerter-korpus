@@ -1,5 +1,67 @@
 # Model eng na czystych danych: wynik
 
+## Druga krótka próba (30.12.2026)
+
+**Wniosek: pełnego treningu nie uruchamiać. Hipoteza potwierdziła się w połowie.** Śmieci przy starych liniach razem z ograniczeniem cyfr usuwają prawie cały nadmiar dodanych liczb, ale model gubi więcej prawdziwych liczb we współczesnych drukach i część tekstu w starych angielskich. Wybrany punkt spełnia 3 z 5 progów, a żaden z 12 punktów nie spełnia progów 1–4. Oba niespełnione progi mieszczą się w granicach szumu, więc według zapisanej zasady wynik jest **nierozstrzygnięty**, a nie „przepis zły”. Zostają 2 z 3 podejść.
+
+Zasady zapisane przed startem: `HIPOTEZA-ENG.md`. Trening i ocena w całej aplikacji: przebieg 52707256244. Wszystkie liczby: `ocena/proba2.txt`.
+
+Wybrany: **PB, ostatni punkt** (śmieci 15% starych linii, cyfry w sztucznych ≤ 12%, liczba na brzegu ≤ 5%).
+
+| Próg | Granica | Wynik | Ocena |
+|---|---:|---:|---|
+| 1. stare ang.: dodane | ≤ 269 | 195 | ✓ |
+| 2. stare pol.: dodane | ≤ 234 | 159 | ✓ |
+| 3a. wsp. ang. BN: błędy w liczbach | ≤ 1105 | 1069 | ✓ niepewny |
+| 3b. wsp. ang. spoza BN: błędy | ≤ 2197 | 2348 | **✗ w granicach szumu** (−23 do +406) |
+| 4. wyrazy, najgorsza grupa (stare ang.) | ≥ −0,30 | −1,14 | **✗ w granicach szumu** (−2,96 do −0,08) |
+| 5. połowa „s”: dodane, stare ang. / pol. | < 238 / < 117 | 133 / 66 | ✓ |
+
+Obecny model dodaje na starych 187 i 156 liczb, pierwszy nowy 372 i 391. Pozostałe grupy w progu 4: stare pol. +0,20, BN +0,12, spoza BN −0,21.
+
+### Co mówią warianty
+
+| Ostatni punkt | Stare ang.: dodane | Stare pol.: dodane | Wsp. spoza BN: błędy |
+|---|---:|---:|---:|
+| obecny | 187 | 156 | 2197 |
+| K (dawny przepis, 75 min) | 325 | 199 | 2184 |
+| P (same śmieci) | 337 | 195 | 2189 |
+| B (same cyfry) | 330 | 200 | 2242 |
+| PZ (śmieci + sztuczne) | 287 | 190 | 2305 |
+| **PB (śmieci + sztuczne + brzegi)** | **195** | **159** | **2348** |
+
+- Osobno śmieci i cyfry na końcu treningu nie dają nic, razem działają. ⚠ To pojedyncze treningi. Punkty tego samego wariantu różnią się nawet o 89 dodanych liczb (P: 297, 248, 337), a P i PZ, prawie ten sam przepis, o 50. Kolejność wariantów jest więc wskazówką.
+- Koszt jest w liczbach zgubionych i zmienionych, nie dodanych: PB we współczesnych spoza BN dodaje mniej (951 wobec 983), a gubi i zmienia więcej (1397 wobec 1214).
+- Pierwszy nowy przegrywa średnią błędów w liczbach z każdym punktem próby, w obu połowach. Żaden punkt nie jest w tej średniej lepszy od obecnego modelu.
+
+### Kilka dokumentów decyduje o wyniku
+
+Rozkład różnic (`skrypty/rozklad_proba2.py`, przebieg 52768261712), policzony po ocenie, więc tylko opis:
+
+- Stare angielskie: jedna książka traci 35,5 pkt wyrazów. Bez niej średnia to −0,33 zamiast −1,14, nadal poniżej progu.
+- Współczesne spoza BN: jeden dokument daje 95 ze 151 dodatkowych błędów. Bez niego zostaje +56, nadal ponad progiem.
+- Stare polskie: jedna książka daje 41 dodatkowych błędów, reszta razem −2.
+- Tak duża strata w jednym dokumencie wygląda na zgubiony obszar strony albo tabelę, a nie na mylone litery ❓. Nie obejrzano.
+
+### Co dalej
+
+1. **Trzeciej krótkiej próby na tej drodze nie zalecam.** Dwie próby i 8 przepisów dały ten sam kompromis: mniej dodanych liczb za więcej zgubionych.
+2. Najpierw tanio, bez treningu: obejrzeć te trzy dokumenty (obraz, odczyt obecnego i PB). Jeżeli model gubi całe wiersze, szukać poprawki w aplikacji, na przykład w progu pewności albo podziale na wiersze ❓.
+3. Drugi pomysł bez treningu: odrzucać w aplikacji liczby z wierszy bez żadnego wyrazu na starych skanach. W diagnozie leżało tam 26 z 41 liczb dodanych w polskich starych drukach. ⚠ Trzeba chronić numery stron, tabele i daty.
+4. Pełny trening PB rozważyć dopiero, gdy przyczyna z punktu 2 okaże się usuwalna, z nowymi progami zapisanymi przed startem.
+5. Modelu polskiego nadal nie zaczynać.
+
+### Ograniczenia
+
+- Dokumenty z wynikiem: 44 stare angielskie (783 liczby), 44 stare polskie (1132), 101 fragmentów z BN i 106 spoza niej. 12 współczesnych fragmentów (4 i 8) nie ma wyniku tak samo u wszystkich modeli; przyczyny dla ośmiu nowych nie sprawdzono.
+- W `HIPOTEZA-ENG.md` jest nieścisłość: „117 fragmentów z BN” to 101 współczesnych i 16 starych książek z poprzedniej próby. Wyniku to nie zmienia.
+- W wariancie B szósty punkt był ostatni, więc różnych punktów jest 11, nie 12.
+- Połowa „w” starych ma 17 i 20 książek.
+- Liczb nie porównywać z tabelami niżej: miara jest nowsza (`ef974b9`).
+- Obecny model mógł widzieć część starszych dokumentów „dobor” w swoim treningu.
+- Część nowych plików współczesnych nie ma licencji w samym tekście; podstawą są metadane wydawcy albo serwisu.
+- Nowe stare książki (56) są zapisane w `dobor_stare2.jsonl` i zablokowane dla treningu.
+
 ## Diagnoza i krótka próba (30.12.2026)
 
 **Wniosek: pełnego treningu na żadnym z czterech sprawdzonych przepisów nie warto uruchamiać.** Przyczyna dodawanych liczb jest znana i da się ją usunąć, ale oba sposoby psują liczby we współczesnych książkach. Punkt wskazany zapisaną zasadą spełnia 3 z 5 progów. Drugie podejście nie zostało zużyte (próba to 75 minut na wariant): zostają 2 z 3.

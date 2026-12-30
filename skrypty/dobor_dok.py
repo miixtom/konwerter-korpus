@@ -11,7 +11,7 @@ rodz, lang, W = sys.argv[1:4]; os.makedirs(W, exist_ok=True); L0 = C.lista
 LISTA = os.environ.get("LISTA", "lista.jsonl"); CZESC = [int(x) for x in os.environ.get("CZESC", "0/0").split("/")]
 if CZESC[1]:
     UZYTE = [json.loads(l) for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")]; GR = {C.grupa(d) for d in UZYTE}
-    C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "trening" and C.grupa(d) not in GR][:int(os.environ.get("KANDYDATOW", "240"))][CZESC[0]::CZESC[1]]
+    C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if (C.podzial(d) == "trening" or C.grupa(d) in C.dobor2()) and C.grupa(d) not in GR][:int(os.environ.get("KANDYDATOW", "240"))][CZESC[0]::CZESC[1]]
 elif LISTA != "lista.jsonl": C.lista = lambda plik, l, sh, n: L0(plik, l, 0, 1)
 else: C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "dobor"]
 def polowa(d): return "ws"[C.md("polowa1:" + C.grupa(d)) % 2]
