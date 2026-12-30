@@ -8,6 +8,8 @@ odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1
 [ "${TRYBY:-}" != app ] || rm -f p/*/dok_nowe-pl.tar.enc
 for f in $(ls p/*/dok_*.tar.enc); do case $f in *stare*) D=k8s;; *) D=k8n;; esac; mkdir -p x/$D; odsz $f | tar xf - -C x
   for d in x/docs/*/; do i=$(basename $d); [ -e x/$D/$i ] || mv $d x/$D/$i; done; rm -rf x/docs; done
+# TYLKO: lista dzieł do podglądu (reszta dokumentów pominięta)
+[ -z "${TYLKO:-}" ] || for d in x/k8?/*/; do i=$(basename $d); case " $TYLKO " in *" $(sed -E 's/p[0-9]+$//' <<<"$i") "*) ;; *) rm -rf $d;; esac; done
 for D in k8s k8n; do [ -d x/$D ] || continue; ls x/$D | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/$D/$d $Q/$D/docs/; done; done; rm -rf x
 # miary K5 wymagają pola „rodzaj”; połowa bez dokumentów danego rodzaju jest poprawna (nullglob)
 python3 -c "
@@ -43,5 +45,5 @@ cd $H
 mkdir -p /tmp/o/str /tmp/o/run; cp -r /tmp/zrzut /tmp/o/teksty; (cd $Q; for K in k8s k8n; do find $K/run -path '*/work/scan/*' \( -name '*.lines' -o -name '*.log' -o -name '*.figs' \) -o -path "$K/run/*" -name wynik.txt; done | tar cf - -T - | tar xf - -C /tmp/o/run)
 (cd /tmp/ocrc; find . -name '*.tsv' | tar cf - -T - | tar xf - -C /tmp/o/run)
 for K in k8s k8n; do for d in $Q/$K/docs/*/; do i=$(basename $d); pdftoppm -cropbox -r 150 -gray -jpeg -jpegopt quality=60 $d/$i.pdf /tmp/o/str/$i; done; done
-cp j/wynik_$S.json /tmp/o/; tar cJf /tmp/o.tar.xz -C /tmp/o .; openssl cms -encrypt -binary -stream -aes256 -outform DER -in /tmp/o.tar.xz -out z/zrzut_${GITHUB_RUN_ID}_$S.cms dane/czyste/diagnoza/podglad.pem; ls -la z
+cp j/wynik_$S.json /tmp/o/; tar cJf /tmp/o.tar.xz -C /tmp/o .; openssl cms -encrypt -binary -stream -aes256 -outform DER -in /tmp/o.tar.xz -out z/zrzut_${GITHUB_RUN_ID}_$S.cms ${CERT:-dane/czyste/diagnoza/podglad.pem}; ls -la z
 gh release upload k8-wyniki z/*.cms -R $R --clobber
