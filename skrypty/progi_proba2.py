@@ -5,21 +5,22 @@ import collections, glob, json, random, re, sys
 KONTROLNE = {"obecny", "nowy", "K"}; D = collections.defaultdict(dict)
 G = {"stare ang.": ("stare", "en", None), "stare pol.": ("stare", "pl", None), "wsp. ang. BN": ("nowe", "en", False), "wsp. ang. spoza BN": ("nowe", "en", True)}
 def grupa(r): return next((g for g, (t, j, i) in G.items() if r["typ"] == t and r["jezyk"][:2] == j and (i is None or i != r["id"].startswith("BN-"))), None)
-MA = collections.defaultdict(set)
+MA = collections.defaultdict(set); M = set()
 for f in glob.glob(sys.argv[1] + "/**/wynik_*.json", recursive=True):
     for r in json.load(open(f)):
         g = grupa(r); m = r["wersja"].replace("@eng", "")
         if not g or (r["jezyk"][:2] == "en") != r["wersja"].endswith("@eng"): continue
-        MA[g].add(r["id"])
+        MA[g].add(r["id"]); M.add(m)
         if r.get("lb") is not None and r.get("bow") is not None: D[m, g][r["id"]] = r
-M = sorted({m for m, _ in D}); niep = False; dz = lambda i: re.sub(r"p\d+$", "", i); rr = random.Random(1)
+M = sorted(M); niep = False; dz = lambda i: re.sub(r"p\d+$", "", i); rr = random.Random(1)
 for g in G:
     A = D["obecny", g]; w = {A[i]["polowa"] for i in A}
     print(f"{g}: {len(A)} dok., {len({dz(i) for i in A})} dzieł, {sum(r['li'] for r in A.values())} liczb; połowa w: {sum(r['polowa'] == 'w' for r in A.values())} dok.; bez wyniku w obecnym {len(MA[g] - set(A))}")
-    if w != {"w", "s"}: sys.exit(f"pusta połowa: {g}")
+    U = {i for m in M for i in D[m, g]}                               # dokument wypada tylko wtedy, gdy nie ma wyniku u żadnego modelu
     for m in M:
-        b = set(A) - set(D[m, g])
+        b = U - set(D[m, g])
         if b: niep = True; print("NIEPEŁNY:", m, g, len(b))
+    if not niep and w != {"w", "s"}: sys.exit(f"pusta połowa: {g}")
 if niep or not {"obecny", "nowy"} <= set(M): sys.exit(1)
 def s(m, g, k, q="ws"): return sum(D[m, g][i][k] for i, a in D["obecny", g].items() if a["polowa"] in q)
 def bow(m, g, q="ws"): I = [i for i, a in D["obecny", g].items() if a["polowa"] in q]; return sum(D[m, g][i]["bow"] - D["obecny", g][i]["bow"] for i in I) / len(I)
