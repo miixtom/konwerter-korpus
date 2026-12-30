@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Linie OCR z czystych źródeł: dokumenty z dane/czyste → wycinki linii + prawdziwy tekst (warstwa PDF albo korekta Wikiźródeł).
+
+  python3 czyste_linie.py nowe <pl|en> <shard> <shardów> <katalog>    Biblioteka Nauki, lista.jsonl (CC BY, sumy sprawdzane)
+  python3 czyste_linie.py stare <pl|en> <shard> <shardów> <katalog>   Wikiźródła, wikizrodla.kand.jsonl (licencja czytana ponownie)
+Zmienne: OFIC (katalog z OFICJALNYM modelem eng/pol; nasze modele nie biorą udziału), KSIAZEK, MAXLINII (na stronę), CZAS (min), ILE (próba).
+Wynik: <katalog>/linie/{trening,dobor,test}/*.jpg + .gt.txt, zrodla.jsonl (rejestr), odrzucone.json (liczby według powodu).
+Podział według dokumentu (tomy tego samego dzieła razem), nigdy według linii.
+"""
+import collections, difflib, glob, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
+from concurrent.futures import ThreadPoolExecutor
+SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
+import licencje, rozlacznosc
+CZ = os.path.join(SK, "..", "dane", "czyste")
+ODRZ = collections.Counter()
+T_END = time.time() + 60 * float(os.environ.get("CZAS", "240"))
+
+
+def md(t): return int(hashlib.md5(t.encode()).hexdigest(), 16)
+
+
+def grupa(d):
+    """Klucz podziału. Wikiźródła: autor + tytuł bez numeru tomu, więc tomy jednego dzieła trafiają do tej samej części."""
+    if d["zrodlo"] != "Wikiźródła": return d["id"]
+    t = re.sub(r"\b(?:t|tom|vol|volume|part|cz|część|v)\b|\b[ivxl]+\b|\d+", " ", rozlacznosc.tyt(d["tytul"]))
+    return " ".join(t.split()) or d["id"]
+
+
+def podzial(d):
+    m = md("podzial1:" + grupa(d)) % 100
+    return "test" if m < 11 else "dobor" if m < 16 else "trening"
+
+
+def lekkie(dok):
+    """Które dokumenty (część a/b/c publikacji) dostają lekkie psucie skanu: 65%. Z nazwy, więc pomiar odtworzy podział bez metadanych."""
+    return md("psucie1:" + dok) % 100 < 65
+
+
+def psuj_lekko(img, rr):
+    """Lekki skan: mały szum, rozmycie i przekos, JPEG 70–92, bez cieni i przebitki (te są w k5_pobierz.degrade, pozostałe 35%)."""
+    import io, numpy as np; from PIL import Image, ImageFilter
+    a = np.asarray(img.convert("L")).astype(np.float32); lo = rr.uniform(0, 30); a = lo + a * (rr.uniform(240, 255) - lo) / 255
+    a = np.clip(a + np.random.default_rng(rr.randrange(1 << 30)).normal(0, rr.uniform(0.5, 3), a.shape), 0, 255); im = Image.fromarray(a.astype(np.uint8))
+    if rr.random() < 0.4: im = im.filter(ImageFilter.GaussianBlur(rr.uniform(0.2, 0.5)))
+    kat = rr.uniform(-0.6, 0.6); im = im.rotate(kat, resample=Image.BICUBIC, expand=False, fillcolor=255); b = io.BytesIO(); im.save(b, "JPEG", quality=rr.randint(70, 92))
+    return Image.open(io.BytesIO(b.getvalue())), dict(kat=round(kat, 2), lekkie=1)
+
+
+ZEPSUTE = re.compile(r"[\ue000-\uf8ff\ufffd\x00-\x08\x0b-\x1f]|\(cid:|[³¹¿](?=[^\W\d_])|[^\W\d_][¿¹£¥](?=\s|$)")   # zły zapis znaków w PDF („¹” = „ą”)
+
+
+def norm(t):
+    t = unicodedata.normalize("NFC", re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", t).replace("\u00a0", " ").replace("\u2011", "-").replace("\u2010", "-"))
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def odczyt(f, lang):
+    r = subprocess.run(["tesseract", f, "-", "--psm", "7", "--tessdata-dir", os.environ["OFIC"], "-l", lang], capture_output=True, text=True,
+                       env=dict(os.environ, OMP_THREAD_LIMIT="1"))
+    if r.returncode: raise SystemExit("tesseract: " + r.stderr[-300:])      # brak modelu odrzuciłby po cichu wszystkie linie
+    return " ".join(r.stdout.split())
+
+
+_SKLEJ = str.maketrans({"–": "-", "—": "-", "−": "-", "’": "'", "‘": "'", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"'})
+def plaski(t):
+    t = t.translate(_SKLEJ).replace("ł", "l").replace("Ł", "L").replace("…", "...")
+    return "".join(c for c in unicodedata.normalize("NFD", t) if not unicodedata.combining(c)).replace(" ", "").lower()
+
+
+def sprawdz_linie(kat, lang):
+    """Zgodność tekstu z obrazem. Odczyt oficjalnym modelem służy TYLKO do odrzucenia linii, nigdy nie zmienia wzorca. Próg jest luźny
+    (podobieństwo bez ogonków 0,6), żeby nie wyrzucać linii trudnych; cały dokument odpada, gdy zła jest co trzecia linia."""
+    fs = sorted(glob.glob(f"{kat}/*/*.jpg")); dok = collections.defaultdict(list)
+    def jeden(f):
+        t = norm(open(f[:-4] + ".gt.txt", encoding="utf-8").read())
+        if len(t) < 3: return f, t, "krótka"
+        if ZEPSUTE.search(t): return f, t, "zepsuty zapis znaków"
+        p = difflib.SequenceMatcher(None, plaski(t), plaski(odczyt(f, lang)), autojunk=False).ratio()
+        return f, t, None if p >= 0.6 else "tekst niezgodny z obrazem"
+    with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
+        for f, t, p in ex.map(jeden, fs): dok[os.path.basename(f).rsplit("_", 2)[0].rstrip("abc")].append((f, t, p))
+    for w in dok.values():
+        zly = sum(1 for x in w if x[2] and x[2] != "krótka") > len(w) / 3
+        for f, t, p in w:
+            if zly and not p: p = "dokument z wieloma złymi liniami"
+            if p:
+                ODRZ["linia: " + p] += 1; os.remove(f); os.remove(f[:-4] + ".gt.txt")
+            else: open(f[:-4] + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
+
+
+def lista(plik, lang, sh, nsh):
+    L = [json.loads(l) for l in open(f"{CZ}/{plik}", encoding="utf-8")]
+    L = sorted((d for d in L if d["jezyk"] == lang), key=lambda d: md("kolejnosc1:" + d["id"]))
+    return L[sh::nsh]
+
+
+def nowe(lang, sh, nsh, W, O, rej):
+    import fitz, k5_pobierz as K, linie
+    K.OUT = W; pelne = K.degrade; mx = int(os.environ.get("MAXLINII", "30")); L = lista("lista.jsonl", lang, sh, nsh)[:int(os.environ.get("ILE", "9999"))]
+    dane = {}
+    def pobierz(d): time.sleep(1); r = K.get(d["adres"]); return d, r.content if r is not None else None
+    def zrob(d, b):
+        s = licencje.sumy(b)
+        if s["sha256"] != d["sha256"] or s["sha1"] != d["sha1"]: return "suma inna niż na liście"
+        if rozlacznosc.kolizja(dict(d, **s), O): return "zestaw oceny (W6/W5)"
+        doc = fitz.open(stream=b, filetype="pdf"); rr = random.Random(md(d["id"])); ID0 = f"{d['id']}_{lang}"
+        zn = [len(doc[i].get_text("text").strip()) for i in range(doc.page_count)]
+        strony = []; n = 0
+        for suf, pn in K.pick(doc.page_count, rr, lambda i: zn[i] >= 400):
+            K.degrade = psuj_lekko if lekkie(ID0 + suf) else pelne
+            m = K.make_doc(doc, pn, ID0 + suf, dict(jezyk=lang), rr)
+            if not m: continue
+            m["podzial"] = "x"; n += linie.extract(f"{W}/docs/{ID0 + suf}", m, rr, out=f"{W}/l/{podzial(d)}", maxl=mx); strony += [p + 1 for p in pn]
+            shutil.rmtree(f"{W}/docs/{ID0 + suf}")
+        if not n: return "bez linii"
+        with LOCK: ok = rej.dodaj(d["adres"], d["licencja"], d["autor"], d["tytul"], b, id=d["id"], dok=ID0, jezyk=lang, zrodlo=d["zrodlo"], podzial=podzial(d), strony=strony)
+        return None if ok else "rejestr licencji"
+    with ThreadPoolExecutor(2) as ex:                       # pobieranie wolne; skład (CPU) w głównym wątku
+        for d, b in ex.map(pobierz, L):
+            if time.time() > T_END: ODRZ["dok.: brak czasu"] += 1; continue
+            try: p = "nie pobrano" if b is None else zrob(d, b)
+            except Exception as e: p = "wyjątek " + type(e).__name__
+            ODRZ["dok.: " + (p or "przyjęty")] += 1
+    for cz in ("trening", "dobor", "test"):
+        os.makedirs(f"{W}/linie/{cz}", exist_ok=True)
+        for f in glob.glob(f"{W}/l/{cz}/trening/*"): shutil.move(f, f"{W}/linie/{cz}/")
+
+
+def stare(lang, sh, nsh, W, O, rej):
+    os.environ.update(OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
+    chce = int(os.environ.get("KSIAZEK", "30")); chce = min(chce, int(os.environ.get("ILE", "9999"))); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
+    SUMY = threading.local(); POBIERANIE = threading.Lock()
+    def get(url):
+        """Jeden plik naraz; przy 429 czekamy tyle, ile każe serwer (Retry-After), a bez wskazówki 90 s."""
+        b = None
+        with POBIERANIE:
+            for _ in range(10):
+                r = P.S.get(url, timeout=600); time.sleep(2)
+                if r.status_code == 200: b = r.content; break
+                P.DIAG.append(f"HTTP {r.status_code}, Retry-After {r.headers.get('Retry-After', 'brak')}")
+                if r.status_code not in (429, 503) or time.time() > T_END: break
+                w = r.headers.get("Retry-After", ""); time.sleep(min(900, int(w) + 5 if w.isdigit() else 90))
+        if b is not None and hashlib.sha1(b).hexdigest() != SUMY.sha1: raise ValueError("suma skanu inna niż na liście")
+        return b
+    P.get = get
+    def ksiazka(d):
+        SUMY.sha1 = d["sha1"]
+        lic, a, tyt = P.prawa(lang, "File:" + d["indeks"].split(":", 1)[1])
+        if licencje.ocen(lic)[0] is None: return "licencja: " + licencje.ocen(lic)[1]
+        if rozlacznosc.kolizja(d, O): return "zestaw oceny (W6)"
+        s = P.book(lang, d["indeks"], "probka", 4, None)
+        if not s: return "za mało stron po korekcie"
+        r = P.render_pages(lang, s[0]["file"], [p["n"] for p in s])
+        if not r or len(r) != len(s): return "bez obrazu"
+        ID = f"{d['id']}_{lang}"; D = f"{W}/raw/docs/{ID}"; b = b"".join(x[0] for x in r)
+        if rozlacznosc.kolizja(dict(d, **licencje.sumy(b)), O): return "zestaw oceny (W6/W5)"
+        with LOCK:
+            if len(META) >= chce: return "ponad cel"
+            if not rej.dodaj(d["adres"], lic, a or d["autor"], d["tytul"], b, id=d["id"], indeks=d["indeks"], sha1_pliku=d["sha1"], dok=ID, jezyk=lang, zrodlo=d["zrodlo"], podzial=podzial(d),
+                             suma_z="obrazy użytych stron", strony=[p["n"] for p in s]): return "rejestr licencji"
+            META[ID] = d
+        os.makedirs(D)
+        for i, (p, x) in enumerate(zip(s, r), 1): p["szer"] = x[1]; open(f"{D}/p{i:03d}.jpg", "wb").write(x[0])
+        json.dump(s, open(f"{D}/strony.json", "w", encoding="utf-8"), ensure_ascii=False)
+        # rodzaj „ksiazka”: jeden dokument, bez dzielenia na dwie pary stron
+        json.dump(dict(id=ID, jezyk=lang, rodzaj="ksiazka", indeks=d["indeks"]), open(f"{D}/meta.json", "w", encoding="utf-8"), ensure_ascii=False)
+    def watek():
+        while time.time() < T_END and len(META) < chce:
+            with LOCK:
+                d = next(L, None)
+                if d is None: return
+                a = rozlacznosc.tyt(d["autor"])[:40]
+                if aut[a] >= 4: ODRZ["dok.: limit autora"] += 1; continue
+                aut[a] += 1
+            try: p = ksiazka(d)
+            except Exception as e: p = str(e) if "suma skanu" in str(e) else "wyjątek " + type(e).__name__
+            with LOCK: ODRZ["dok.: " + (p or "przyjęty")] += 1; aut[a] -= bool(p)
+    W_ = [threading.Thread(target=watek) for _ in range(2)]; [t.start() for t in W_]; [t.join() for t in W_]
+    print("powody:", dict(ODRZ)); print("diagnostyka:", collections.Counter(re.sub(r"https?://\S+|\d{4,}", "…", x)[:90] for x in P.DIAG).most_common(8), flush=True)
+    if not META: raise SystemExit("żadnej książki")
+    env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "30"))
+    subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True); shutil.rmtree(f"{W}/raw/docs")
+    n = os.cpu_count() or 2
+    pr = [subprocess.Popen([sys.executable, f"{SK}/k4_linie.py"], env=dict(env, OUT=f"{W}/l", SHARD=str(i), NSHARD=str(n)), stdout=subprocess.DEVNULL) for i in range(n)]
+    if any(p.wait() for p in pr): raise SystemExit("k4_linie.py: błąd")
+    for cz in ("trening", "dobor", "test"): os.makedirs(f"{W}/linie/{cz}", exist_ok=True)
+    for f in glob.glob(f"{W}/l/test/*"): shutil.move(f, f"{W}/linie/{podzial(META[os.path.basename(f).rsplit('_', 2)[0]])}/")
+
+
+LOCK = threading.Lock()
+if __name__ == "__main__":
+    rodz, lang, sh, nsh, W = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]; os.makedirs(W, exist_ok=True)
+    O = rozlacznosc.ocena(); pr = rozlacznosc.prywatne()
+    if not pr: print("::notice title=W5: lista dozwolona::właściciel nie wysyła listy prywatnej; obowiązuje lista dozwolona (kontrola_linii.py)")
+    O = (O[0], O[1] | pr, O[2]); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); t0 = time.time()
+    dict(nowe=nowe, stare=stare)[rodz](lang, sh, nsh, W, O, rej); t1 = time.time()
+    ODRZ["linia: przed kontrolą"] = len(glob.glob(f"{W}/linie/*/*.jpg")); sprawdz_linie(f"{W}/linie", {"pl": "pol", "en": "eng"}[lang])
+    for cz in ("trening", "dobor", "test"): ODRZ["linii " + cz] = len(glob.glob(f"{W}/linie/{cz}/*.jpg"))
+    # rejestr: tylko dokumenty, z których zostały linie, z ich liczbą
+    ile = collections.Counter(os.path.basename(f).rsplit("_", 2)[0].rstrip("abc") for f in glob.glob(f"{W}/linie/*/*.jpg"))
+    R = [json.loads(l) for l in open(f"{W}/zrodla.jsonl", encoding="utf-8")]
+    with open(f"{W}/zrodla.jsonl", "w", encoding="utf-8") as h:
+        for d in R:
+            if ile[d["dok"]]: h.write(json.dumps(dict(d, linii=ile[d["dok"]]), ensure_ascii=False) + "\n")
+    print(f"czas: dokumenty {t1 - t0:.0f} s, kontrola {time.time() - t1:.0f} s"); json.dump(ODRZ, open(f"{W}/odrzucone.json", "w"), ensure_ascii=False, indent=0)
+    for k, v in sorted(ODRZ.items()): print(f"{v:6d}  {k}")

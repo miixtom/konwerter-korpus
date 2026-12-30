@@ -1,0 +1,19 @@
+name: Paczka oceny do wydania (zaszyfrowana)
+# KonwerterPDF tests/korpus/pakuj_ocena.sh → paczka/ocena_<wersja>.{tar.xz.aes,klucz} → wydanie „modele” (tylko nowe nazwy). Potem paczka/ znika z gałęzi.
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: ['paczka/**']
+permissions:
+  contents: write
+jobs:
+  wydanie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          [ -d paczka ] || exit 0
+          for f in paczka/*; do case $(basename $f) in ocena_*.tar.xz.aes) [ "$(head -c 8 $f)" = Salted__ ] ;; ocena_*.klucz) [ "$(base64 -d < $f | wc -c)" -ge 256 ] ;; *) false ;; esac || { echo "::error::niezaszyfrowany albo obcy plik"; exit 1; }; done
+          gh release upload modele paczka/* -R $R

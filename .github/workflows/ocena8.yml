@@ -6,6 +6,7 @@ on:
       modele: { description: "nazwa=archiwum_pol,archiwum_eng z wydania modele; obecne=- to modele aplikacji", default: "obecne=-" }
       stare: { description: "maks. dokumentów stare druki na przebieg (14 przebiegów)", default: "30" }
       nowe: { description: "maks. dokumentów współczesnych na przebieg (artykuł bez pamięci odczytu ~20 min)", default: "2" }
+      paczka: { description: "kod aplikacji i miary: ocena_<nazwa>.tar.xz.aes w wydaniu modele", required: true }
       minuty: { description: "limit minut na model i zbiór w przebiegu", default: "45" }
 permissions:
   contents: write
@@ -19,14 +20,15 @@ jobs:
         shard: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 ]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
       - name: Narzędzia
-        env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
-          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null
-          pip install -q pdfplumber pypdf numpy pillow onnxruntime
-          git fetch -q origin narzedzia && git show origin/narzedzia:narzedzia.tar.xz.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ > /tmp/n.tar.xz
-          sudo tar xJf /tmp/n.tar.xz -C / && sudo chown -R runner /home/claude && rm /tmp/n.tar.xz
-          java -version 2>&1 | head -1; nproc; df -h / | tail -1
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
+          pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz
+          bash skrypty/ocena_paczka.sh "${{ inputs.paczka }}"
+          java -version 2>&1 | head -1; nproc; grep -m1 'model name' /proc/cpuinfo; df -h / | tail -1
       - name: Dane (dokumenty kontrolne) i modele
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,23 +63,46 @@ jobs:
             ls -la /home/claude/td/$nm; done
       - name: Przebiegi
         run: |
-          MODELE="${{ inputs.modele }}"; ZNACZNIK="${{ inputs.znacznik }}"; HOUT=h140a
+          MODELE="${{ inputs.modele }}"; ZNACZNIK="${{ inputs.znacznik }}"; N=/home/claude/ocena; A=$N/assets
           cd /home/claude/korpus
-          export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache LAYMODEL=/home/claude/lay/models/layout_cdla.onnx HOUT=$HOUT TABMODEL=/home/claude/tab/tabstrukt.onnx TABMODE=k
+          export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 HOUT=hout PTOOLS=$N/nowa KSTD=$N/stdlib.jar DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx \
+            ROLEMODEL=$A/roles TABMODE=k TABKEEP=90 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache
           for mm in $MODELE; do nm=${mm%%=*}; v=${mm#*=}
-            TDD=$([ "$v" = "-" ] && echo /home/claude/korpus/trening/td_ei || echo /home/claude/td/$nm)
+            TDD=$([ "$v" = "-" ] && echo $A/tessdata || echo /home/claude/td/$nm)
+            [ -s $TDD/eng.traineddata ] && [ -s $TDD/pol.traineddata ] || { echo "::error::$nm: brak modelu"; exit 1; }
             for K in k8s k8n; do [ "$(ls $K/docs | head -1)" ] || continue
-              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout ${{ inputs.minuty }}m python3 run_k.py $nm $(ls $K/docs) | tail -40 || true
+              TD=$TDD KDOCS=/home/claude/korpus/$K/docs KRUN=/home/claude/korpus/$K/run OCRC=/tmp/ocrc_${nm}_$K timeout ${{ inputs.minuty }}m python3 run_k.py $nm $(ls $K/docs) | grep -vc 'rc=0' || true
             done; done
-          python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json
-          python3 -c "import json;r=json.load(open('/tmp/wynik_${ZNACZNIK}_${{ matrix.shard }}.json'));print(len(r),'wierszy')"
+          [ "$(ls /tmp/laycache 2>/dev/null | wc -l)" -gt 0 ] || { echo "::error::model układu strony nie działał"; exit 1; }
+          echo "układ: $(ls /tmp/laycache | wc -l) stron, tabele: $(ls /tmp/tabcache 2>/dev/null | wc -l)"
+          # plik powstaje dopiero z pełnego wyniku: awaria miar to czerwona część, nie pusty plik
+          python3 ocena8.py /home/claude/korpus/k8s /home/claude/korpus/k8n $(for mm in $MODELE; do echo ${mm%%=*}; done) > /tmp/w.json
+          python3 -c "import json;r=json.load(open('/tmp/w.json'));print(len(r),'wierszy, bez wyniku:',sum('brak' in x for x in r))"
+          # numer przebiegu w nazwie: podsumowanie nie miesza przebiegów, a ponowienie nieudanych części zachowuje numer
+          mv /tmp/w.json "/tmp/wynik_${ZNACZNIK}_${{ github.run_id }}_${{ matrix.shard }}.json"
       - name: Wyniki
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           KLUCZ: ${{ secrets.KLUCZ }}
         run: |
-          ls /tmp/wynik_*.json || exit 0
+          ls /tmp/wynik_*.json || { echo '::error::część bez wyniku'; exit 1; }
           for f in /tmp/wynik_*.json; do openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -in $f -out $f.enc; done
           gh release view k8-wyniki -R ${{ github.repository }} >/dev/null 2>&1 || gh release create k8-wyniki --title "Ocena K8" --notes "Wyniki oceny (zaszyfrowane)" -R ${{ github.repository }}
           gh release upload k8-wyniki /tmp/wynik_*.json.enc --clobber -R ${{ github.repository }}
+  podsumowanie:
+    needs: ocena
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Same liczby; brak części albo dokumentu to czerwony wynik
+        env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", M: "${{ inputs.modele }}", Z: "${{ inputs.znacznik }}_${{ github.run_id }}" }
+        run: |
+          mkdir j w; cd w; gh release download k8-wyniki -p "wynik_${Z}_*.enc" -R ${{ github.repository }} || true
+          for f in *.enc; do [ -f "$f" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f -out ${f%.enc}; done
+          set -o pipefail; CZESCI=14 python3 ../skrypty/podsumuj_k8.py ../j/k8_$Z.json $(for m in $M; do echo ${m%%=*}; done) | tee ../j/k8_$Z.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: k8, path: j/, retention-days: 30 }

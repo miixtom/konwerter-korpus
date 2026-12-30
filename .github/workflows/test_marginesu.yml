@@ -1,0 +1,20 @@
+name: Dodana cyfra a wycięcie wiersza (same liczby)
+on:
+  push:
+    branches: [claude/ocr-liczby-diagnoza]
+    paths: [dane/czyste/diagnoza/przypadki.json]
+permissions: { contents: read, actions: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr >/dev/null; pip install -q pillow
+          odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
+          for r in 52650194448 52638320001; do gh run download $r -R $R -p "dok-*" -D p || true; mkdir -p x; for f in p/*/dok_*.tar.enc; do odsz $f | tar xf - --skip-old-files; done; rm -rf p; done
+          for a in obecny:model_k8-obecny oficjalny:model_k8-oficjalny nowy:model_eng_czyste1-duzy-0.0001; do gh release download modele -R $R -p "${a#*:}.tar.enc"; mkdir -p m/${a%%:*} td/${a%%:*}; odsz ${a#*:}.tar.enc | tar xf - -C m/${a%%:*}; cp m/${a%%:*}/out/int8/eng.traineddata td/${a%%:*}/; done
+          mkdir td/nowy-float; cp m/nowy/out/eng.traineddata td/nowy-float/
+          python3 skrypty/test_marginesu.py dane/czyste/diagnoza/przypadki.json docs oficjalny=td/oficjalny obecny=td/obecny nowy=td/nowy nowy-float=td/nowy-float

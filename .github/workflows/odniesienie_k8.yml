@@ -1,0 +1,15 @@
+name: Punkt odniesienia K8 (oficjalny i obecny eng, zaszyfrowane)
+on:
+  push:
+    branches: [claude/trening-ocr-czysty]
+    paths: [skrypty/odniesienie_k8.sh]
+permissions:
+  contents: write
+jobs:
+  archiwa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
+        run: sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; bash skrypty/odniesienie_k8.sh ${{ github.repository }}

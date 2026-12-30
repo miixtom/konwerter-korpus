@@ -107,8 +107,8 @@ def main():
     opcje = parser.parse_args()
     wzorce = set(os.environ.pop("PRYWATNE_SHA256", "").lower().split())
     if not wzorce:
-        # ::warning:: — widoczne w podsumowaniu przebiegu; zielony przebieg bez sekretu nie może wyglądać na sprawdzony
-        print("::warning title=W5 nie sprawdzono::brak sekretu PRYWATNE_SHA256 — kontrola pominięta")
+        # Widoczne w podsumowaniu przebiegu: zielony przebieg bez listy prywatnej nie może wyglądać na porównany z nią. Listy nie będzie (decyzja właściciela, 29.12).
+        print("::notice title=W5: tu niczego nie porównano::Właściciel nie wysyła listy prywatnej. Danych treningowych pilnuje lista dozwolona: adres i suma każdego dokumentu (kontrola_linii.py)")
         return 0
     if any(not re.fullmatch(r"[0-9a-f]{64}", skrot) for skrot in wzorce):
         print("BŁĄD W5: PRYWATNE_SHA256 musi zawierać skróty SHA-256, po jednym w wierszu.", file=sys.stderr)

@@ -1,0 +1,100 @@
+[
+{
+"czcionka": "CrimsonText-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/crimsontext/CrimsonText-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/crimsontext/OFL.txt",
+"sha256": "48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06"
+},
+{
+"czcionka": "CrimsonText-Italic",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/crimsontext/CrimsonText-Italic.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/crimsontext/OFL.txt",
+"sha256": "4ed1699ac7c64e8b3d33f6bb8323c3d7206b0d7bacb9ee2d65c697e6014d29de"
+},
+{
+"czcionka": "Lato-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lato/Lato-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lato/OFL.txt",
+"sha256": "d636e4683231f931eda222d588e944d082bfd3bdba02f928bee461c0f185b251"
+},
+{
+"czcionka": "PT_Serif-Web-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptserif/PT_Serif-Web-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptserif/OFL.txt",
+"sha256": "a4951fade06ff8f09b7673aa81ffb65a8cd409e24d3289a6dc670bc4dda2557a"
+},
+{
+"czcionka": "PT_Serif-Web-Italic",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptserif/PT_Serif-Web-Italic.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptserif/OFL.txt",
+"sha256": "f57e95ff9dc85691a3b2e193f2028db36f6663939a46c0fc4f286d618b80b7ce"
+},
+{
+"czcionka": "PT_Sans-Web-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptsans/PT_Sans-Web-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptsans/OFL.txt",
+"sha256": "9cc831490532009bae2b3ce0d39c62adfc889060beb421593bfd9d2396d0f10a"
+},
+{
+"czcionka": "GentiumBookPlus-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gentiumbookplus/GentiumBookPlus-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gentiumbookplus/OFL.txt",
+"sha256": "fe7b64eeacc430fcf46836a6f0dfe00d2c5a15483ed36692a2a185cb23ec2a5c"
+},
+{
+"czcionka": "GentiumBookPlus-Italic",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gentiumbookplus/GentiumBookPlus-Italic.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gentiumbookplus/OFL.txt",
+"sha256": "7a0ab4bd78701fa46d325e362654c41a47e2a0a5cb4a3eebc94dce89c2ee7df1"
+},
+{
+"czcionka": "IBMPlexSerif-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/IBMPlexSerif-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/OFL.txt",
+"sha256": "e882efa9c41949a528ac2369079ec5ef050c1c996bbd0bacce3c3326d44cf80d"
+},
+{
+"czcionka": "FiraSans-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firasans/FiraSans-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firasans/OFL.txt",
+"sha256": "c29556a2719bf613ef3d5e070e40d903a8965d9c081beca1375dc1e6e0f93c23"
+},
+{
+"czcionka": "FiraSans-Italic",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firasans/FiraSans-Italic.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firasans/OFL.txt",
+"sha256": "a4204f9a8029c1c55daa5385ac95936f74abea3e232770f1fb2862a19d1dfa13"
+},
+{
+"czcionka": "OldStandard-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/oldstandardtt/OldStandard-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/oldstandardtt/OFL.txt",
+"sha256": "42717a1280b523a506ca2b0285cca380e77fe214b1f6e3d75a8b925005f19eac"
+},
+{
+"czcionka": "Spectral-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/spectral/Spectral-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/spectral/OFL.txt",
+"sha256": "c89021dc20720c8d0dcf40b0b2f6e00c13665fa8041717f581396f51b8c78f5d"
+},
+{
+"czcionka": "Cardo-Regular",
+"adres": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cardo/Cardo-Regular.ttf",
+"licencja": "SIL Open Font License 1.1",
+"tekst_licencji": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cardo/OFL.txt",
+"sha256": "bcb81f376f1c3892c7026dabf2beafbd1a7ee8ae95d132ee7d4ff7d7c3988261"
+}
+]
