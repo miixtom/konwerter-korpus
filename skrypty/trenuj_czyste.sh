@@ -2,6 +2,8 @@
 # Trening OCR od OFICJALNEGO modelu na czystych liniach: trenuj_czyste.sh <eng|pol> <minuty treningu> <krok uczenia> <maly|duzy> <proba|pelny> <znacznik>
 # maly: najwyżej 12 500 linii starych i tyle samo współczesnych; duzy: wszystkie. proba: wynik tylko z części „dobor”, bez testu i bez modelu.
 # Wejście: x/ (rozpakowane linie po bramce), ofic/ (oficjalne.sh), obecny/ (model aplikacji, tylko porównanie).
+# Zmienne próby (drugie podejście): SMIECI=udział linii z kopią ze śmieciami skanu (smieci_linii.py), CYFRY=największy udział linii z cyframi w grupach współczesnych i sztucznych,
+# MIGAWKI=1 zapisuje wszystkie punkty int8 (zaszyfrowane) i wyłącza wczesne zatrzymanie. Bez nich przepis jest taki jak w pierwszym podejściu.
 # Punkt modelu wybiera część „dobor”; część „test” służy wyłącznie do końcowego pomiaru.
 set -euo pipefail
 LG=$1; MIN=$2; LR=$3; ZES=$4; TRYB=$5; ZN=$6; W=$PWD/tr; O=$PWD/wyniki; P=$(nproc); mkdir -p $W/tr $W/do $W/te $O $W/out/int8; T0=$(date +%s); min() { echo $(( ($(date +%s) - T0) / 60 )); }
@@ -26,12 +28,17 @@ def kopiuj(L, d, box):
         b = f"{W}/{d}/{os.path.basename(f)[:-4]}"; shutil.copy(f, b + ".jpg"); t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); open(b + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
         if box: w, h = Image.open(f).size; open(b + ".box", "w", encoding="utf-8").write(f"WordStr 0 0 {w} {h} 0 #{t}\n\t {w} 0 {w + 1} {h} 0\n")
 G = bierz("trening"); wszystkie = {k: len(v) for k, v in G.items()}
+cy = float(os.environ.get("CYFRY") or 1)
+if cy < 1:                                                          # mniej linii z cyframi: tylko współczesne i sztuczne, w starych jest ich mało
+    for k in [k for k in G if k == "sz" or k.startswith("n-")]:
+        C = [f for f in G[k] if any(c.isdigit() for c in open(f[:-4] + ".gt.txt", encoding="utf-8").read())]; B = sorted(set(G[k]) - set(C)); rr.shuffle(B); n = int(cy / (1 - cy) * len(B)); print(k, "z cyfrą", len(C), "→", min(n, len(C)), "bez", len(B)); G[k] = C[:n] + B; rr.shuffle(G[k])
 if zes == "maly": G = {k: v[:12500] if k in ("s-" + sw, "n-" + sw) else v for k, v in G.items()}; G = collections.defaultdict(list, G)
 wl = len(G["s-" + sw]) + len(G["n-" + sw]); k = int(0.06 * wl); wyb = G["s-" + sw] + G["n-" + sw] + G["s-" + ob][:k] + G["n-" + ob][:k] + G["sz"]
 kopiuj(wyb, "tr", True); D = bierz("dobor"); kopiuj(D["s-" + sw][:1600] + D["n-" + sw][:1600], "do", True)
 T = bierz("test"); tryb == "pelny" and kopiuj([f for v in T.values() for f in v], "te", False)
 print("trening:", wszystkie, "wybrane", len(wyb), "| dobór", {k: len(v) for k, v in D.items()}, "| test", {k: len(v) for k, v in T.items()}, "| poza alfabetem", dict(poza), "znaki (linii):", " ".join(f"{c}×{n}" for c, n in zp.most_common(30)))
 PY
+[ -z "${SMIECI:-}" ] || python3 skrypty/smieci_linii.py $W/tr $SMIECI $O/podglad.png
 mk() { OMP_THREAD_LIMIT=1 tesseract $1 ${1%.jpg} --psm 13 --tessdata-dir $PWD/ofic/float -l $LG /usr/share/tesseract-ocr/5/tessdata/configs/lstm.train >/dev/null 2>&1 || true; }; export -f mk; export LG
 find $W/tr $W/do -name '*.jpg' | xargs -P $P -I{} bash -c 'mk {}'
 python3 - $W <<'PY'
@@ -53,12 +60,14 @@ punkt() { # punkt modelu → int8 → błąd na części „dobor” (średnia g
   k=$((k + 1)); local d=$W/k/$k; mkdir -p $d; cp $W/m_checkpoint $d/c.ckpt
   lstmtraining --stop_training --continue_from $d/c.ckpt --traineddata $ST --model_output $d/$LG.float >/dev/null 2>&1; cp $d/$LG.float $d/$LG.traineddata; combine_tessdata -c $d/$LG.traineddata >/dev/null 2>&1
   python3 skrypty/pomiar_linii.py $W/do $LG 1600 $d/dobor.json m=$d > /dev/null; local s=$(python3 -c "import json; d=json.load(open('$d/dobor.json')); w=[g['modele']['m']['cer'] for g in d.values()]; print(round(sum(w)/len(w),3), *w)")
-  echo "punkt $k ($(min) min, iteracja $(grep -oE 'At iteration [0-9]+' $W/trening.log | tail -1 | grep -oE '[0-9]+$')): dobór $s"
+  echo "punkt $k ($(min) min, iteracja $(grep -oE 'At iteration [0-9]+' $W/trening.log | tail -1 | grep -oE '[0-9]+$')): dobór $s; liczby złe/dodane $(python3 -c "import json; print(*[f\"{g} {v['modele']['m']['liczby_zle']}/{v['modele']['m']['liczby_dodane']}\" for g,v in json.load(open('$d/dobor.json')).items()])")"
   if python3 -c "exit(not ${s%% *} < $naj)"; then naj=${s%% *}; NK=$k; bez=0; else bez=$((bez + 1)); fi; }
 while kill -0 $TP 2>/dev/null; do for _ in $(seq $((KR / 10))); do sleep 10; kill -0 $TP 2>/dev/null || break; done
-  [ -s $W/m_checkpoint ] && punkt; [ $bez -lt 4 ] || { echo "zatrzymanie: 4 punkty bez poprawy"; kill $TP; break; }; done; wait $TP || true
+  [ -s $W/m_checkpoint ] && punkt; [ -n "${MIGAWKI:-}" ] || [ $bez -lt 4 ] || { echo "zatrzymanie: 4 punkty bez poprawy"; kill $TP; break; }; done; wait $TP || true
 grep -oE "At iteration.*skip ratio=[0-9.]+%" $W/trening.log | awk 'NR % 40 == 0' | cut -c1-150 | tail -25; grep -c "Can't encode" $W/trening.log || true
 [ $k -gt 0 ] || { tail -20 $W/trening.log; exit 1; }
+if [ -n "${MIGAWKI:-}" ]; then for i in $(seq $k); do mkdir -p $W/mig/$i; cp $W/k/$i/$LG.traineddata $W/mig/$i/; done; echo "$k $NK" > $W/mig/punkty.txt
+  tar cf - -C $W mig | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out model_${LG}_$ZN.tar.enc; fi
 N=$W/k/$NK; echo "wybrany punkt $NK, dobór $naj"; cp $N/$LG.float $W/out/$LG.traineddata; cp $N/$LG.traineddata $W/out/int8/; cp $W/trening.log $W/out/
 mkdir -p $W/fl; cp $N/$LG.float $W/fl/$LG.traineddata; C=$([ $TRYB = pelny ] && echo te || echo do)
 python3 skrypty/pomiar_linii.py $W/$C $LG 2400 $O/${C}_${LG}_$ZN.json oficjalny=ofic/int8 nowy-float=$W/fl obecny=obecny nowy=$W/out/int8 | tee $O/${C}_${LG}_$ZN.txt

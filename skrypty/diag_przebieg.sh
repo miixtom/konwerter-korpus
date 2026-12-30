@@ -13,7 +13,8 @@ import glob, json
 for f in glob.glob('$Q/k8?/docs/*/meta.json'): m = json.load(open(f)); m.setdefault('rodzaj', 'artykuł'); json.dump(m, open(f, 'w'), ensure_ascii=False)"; shopt -s nullglob
 model() { [ -s /tmp/$1 ] || gh release download modele -R $R -p $1 -D /tmp; rm -rf /tmp/m; mkdir /tmp/m; odsz /tmp/$1 | tar xf - -C /tmp/m; }
 model model_k8-obecny.tar.enc; mkdir -p /tmp/baza; cp /tmp/m/out/int8/*.traineddata /tmp/baza/; [ -s /tmp/baza/pol.traineddata ] && [ -s /tmp/baza/eng.traineddata ]
-W=""; for mm in $MODELE; do n=${mm%%=*}; a=${mm#*=}; mkdir -p /home/claude/td/$n; cp /tmp/baza/* /home/claude/td/$n/; if [ "$a" != "-" ]; then model $a; cp /tmp/m/out/int8/eng.traineddata /home/claude/td/$n/; fi; md5sum /home/claude/td/$n/*; done
+W=""; for mm in $MODELE; do n=${mm%%=*}; a=${mm#*=}; mkdir -p /home/claude/td/$n; cp /tmp/baza/* /home/claude/td/$n/; if [ "$a" != "-" ]; then pk=${a#*#}; [ "$pk" != "$a" ] || pk=; model ${a%%#*}; [ "$pk" != ost ] || pk=$(cut -d' ' -f1 /tmp/m/mig/punkty.txt)
+  cp /tmp/m/$([ -n "$pk" ] && echo mig/$pk || echo out/int8)/eng.traineddata /home/claude/td/$n/; fi; md5sum /home/claude/td/$n/*; done
 mv $Q/liczby_dok.py $Q/liczby_dok_org.py; cp skrypty/liczby_zrzut.py $Q/liczby_dok.py; cd $Q
 export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 HOUT=hout PTOOLS=$N/nowa KSTD=$N/stdlib.jar DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx \
   ROLEMODEL=$A/roles TABMODE=k TABKEEP=90 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache KEEPWORK=1 LINEDUMP=1 ZRZUT=/tmp/zrzut
@@ -22,7 +23,7 @@ przeb() { # wersja model języki [filtr dokumentów]
     LANGS=$3 TD=/home/claude/td/$2 KDOCS=$Q/$K/docs KRUN=$Q/$K/run OCRC=/tmp/ocrc/$1/$K timeout 100m python3 run_k.py $1 $L | grep -vc 'rc=0' || true; done; W="$W $1"; }
 mkdir -p /tmp/ocrc
 for mm in $MODELE; do n=${mm%%=*}; przeb $n $n pol+eng; przeb $n@eng $n eng '_en(p[0-9]+)?$'; done
-przeb pol@pol obecny pol '_pl(p[0-9]+)?$'
+[ "${POLSAM:-1}" = 0 ] || przeb pol@pol obecny pol '_pl(p[0-9]+)?$'
 [ "$(ls /tmp/laycache | wc -l)" -gt 0 ] || { echo "::error::model układu nie działał"; exit 1; }
 python3 ocena8.py $Q/k8s $Q/k8n $W > /tmp/w.json
 python3 - $Q <<'P' > $H/j/wynik_$S.json
