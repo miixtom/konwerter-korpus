@@ -4,7 +4,7 @@ Kod 0: wszystkie progi spełnione, 3: nie wszystkie, 1: dane niepełne (nie ma w
 import collections, glob, json, random, re, sys
 KONTROLNE = {"obecny", "nowy", "K"}; D = collections.defaultdict(dict)
 G = {"stare ang.": ("stare", "en", None), "stare pol.": ("stare", "pl", None), "wsp. ang. BN": ("nowe", "en", False), "wsp. ang. spoza BN": ("nowe", "en", True)}
-def grupa(r): return next((g for g, (t, j, i) in G.items() if r["typ"] == t and r["jezyk"][:2] == j and (i is None or i == r["id"].startswith("OAPEN"))), None)
+def grupa(r): return next((g for g, (t, j, i) in G.items() if r["typ"] == t and r["jezyk"][:2] == j and (i is None or i != r["id"].startswith("BN-"))), None)
 MA = collections.defaultdict(set)
 for f in glob.glob(sys.argv[1] + "/**/wynik_*.json", recursive=True):
     for r in json.load(open(f)):

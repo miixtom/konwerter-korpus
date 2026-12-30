@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zasada wyboru i progi na danych sztucznych: python3 skrypty/test_progi_proba2.py"""
 import json, os, subprocess, sys, tempfile
-SK = os.path.dirname(os.path.abspath(__file__)); GR = [("stare", "en", "WS"), ("stare", "pl", "WS"), ("nowe", "en", "BN"), ("nowe", "en", "OAPEN")]
+SK = os.path.dirname(os.path.abspath(__file__)); GR = [("stare", "en", "WS"), ("stare", "pl", "WS"), ("nowe", "en", "BN"), ("nowe", "en", "EPMC")]
 def uruchom(modele, brak=()):
     """modele: nazwa → {(typ, język, źródło): (dodane, zgubione, wyrazy)}; 4 dokumenty na grupę, po dwa na połowę"""
     R = []
