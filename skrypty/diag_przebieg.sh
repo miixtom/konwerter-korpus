@@ -6,6 +6,10 @@ S=$1; NS=$2; . ./diag.conf; H=$PWD; N=/home/claude/ocena; A=$N/assets; Q=/home/c
 odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }
 for f in p/dok_*.tar.enc; do odsz $f | tar xf - -C x; case $f in *stare*) D=k8s;; *) D=k8n;; esac
   ls x/docs | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/docs/$d $Q/$D/docs/; done; rm -rf x/docs; done
+# miary K5 wymagają pola „rodzaj”; połowa bez dokumentów danego rodzaju jest poprawna (nullglob)
+python3 -c "
+import glob, json
+for f in glob.glob('$Q/k8?/docs/*/meta.json'): m = json.load(open(f)); m.setdefault('rodzaj', 'artykuł'); json.dump(m, open(f, 'w'), ensure_ascii=False)"; shopt -s nullglob
 model() { [ -s /tmp/$1 ] || gh release download modele -R $R -p $1 -D /tmp; rm -rf /tmp/m; mkdir /tmp/m; odsz /tmp/$1 | tar xf - -C /tmp/m; }
 model model_k8-obecny.tar.enc; mkdir -p /tmp/baza; cp /tmp/m/out/int8/*.traineddata /tmp/baza/; [ -s /tmp/baza/pol.traineddata ] && [ -s /tmp/baza/eng.traineddata ]
 W=""; for mm in $MODELE; do n=${mm%%=*}; a=${mm#*=}; mkdir -p /home/claude/td/$n; cp /tmp/baza/* /home/claude/td/$n/; if [ "$a" != "-" ]; then model $a; cp /tmp/m/out/int8/eng.traineddata /home/claude/td/$n/; fi; md5sum /home/claude/td/$n/*; done
@@ -24,12 +28,15 @@ python3 - $Q <<'P' > $H/j/wynik_$S.json
 import json, sys
 R = json.load(open("/tmp/w.json"))
 for r in R: r["polowa"] = json.load(open(f"{sys.argv[1]}/{'k8s' if r['typ'] == 'stare' else 'k8n'}/docs/{r['id']}/meta.json"))["polowa"]
-json.dump(R, sys.stdout, ensure_ascii=False)
+b = [r for r in R if "brak" in r and not (r["wersja"].endswith("@eng") and r["jezyk"] == "pl" or r["wersja"] == "pol@pol" and r["jezyk"] == "en")]
+print("bez wyniku:", len(b), "z", len(R), sorted({r["brak"] for r in b}), file=sys.stderr); json.dump(R, sys.stdout, ensure_ascii=False)
+if len(b) > len(R) / 10: sys.exit("::error::za dużo dokumentów bez wyniku")
 P
-cd $H; echo "wierszy: $(grep -o '"wersja"' j/wynik_$S.json | wc -l), bez wyniku: $(grep -o '"brak"' j/wynik_$S.json | wc -l)"
+cd $H
 [ "${ZRZUTY:-1}" = 1 ] || exit 0
 # zrzut: teksty, wiersze z położeniem, dziennik obszarów, pewność słów, strona 150 dpi
 mkdir -p /tmp/o/str /tmp/o/run; cp -r /tmp/zrzut /tmp/o/teksty; (cd $Q; for K in k8s k8n; do find $K/run -path '*/work/scan/*' \( -name '*.lines' -o -name '*.log' -o -name '*.figs' \) -o -path "$K/run/*" -name wynik.txt; done | tar cf - -T - | tar xf - -C /tmp/o/run)
 (cd /tmp/ocrc; find . -name '*.tsv' | tar cf - -T - | tar xf - -C /tmp/o/run)
 for K in k8s k8n; do for d in $Q/$K/docs/*/; do i=$(basename $d); pdftoppm -cropbox -r 150 -gray -jpeg -jpegopt quality=60 $d/$i.pdf /tmp/o/str/$i; done; done
-tar cJf /tmp/o.tar.xz -C /tmp/o .; openssl cms -encrypt -binary -stream -aes256 -outform DER -in /tmp/o.tar.xz -out z/zrzut_$S.cms dane/czyste/diagnoza/podglad.pem; ls -la z
+cp j/wynik_$S.json /tmp/o/; tar cJf /tmp/o.tar.xz -C /tmp/o .; openssl cms -encrypt -binary -stream -aes256 -outform DER -in /tmp/o.tar.xz -out z/zrzut_${GITHUB_RUN_ID}_$S.cms dane/czyste/diagnoza/podglad.pem; ls -la z
+gh release upload k8-wyniki z/*.cms -R $R --clobber

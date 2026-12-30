@@ -5,31 +5,23 @@ on:
     branches: [claude/ocr-liczby-diagnoza]
     paths: [diag.conf]
 permissions:
-  contents: read
+  contents: write
   actions: read
 env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { d: "${{ steps.p.outputs.d }}", w: "${{ steps.p.outputs.w }}", s: "${{ steps.p.outputs.s }}", n: "${{ steps.p.outputs.n }}" }
+    outputs: { d: "${{ steps.p.outputs.d }}", w: "${{ steps.p.outputs.w }}", k: "${{ steps.p.outputs.k }}", s: "${{ steps.p.outputs.s }}", n: "${{ steps.p.outputs.n }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./diag.conf; { echo "d=$DOK_RUN"; echo "w=$DOK_WZOR"; echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
-  sklad:
-    needs: plan
-    if: needs.plan.outputs.d == ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: gh run download 52554799386 -R $R -n razem -D d; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in d/razem.tar.enc | tar xf -; python3 skrypty/sklad_linii.py x
+        run: . ./diag.conf; { echo "d=$DOK_RUN"; echo "w=$DOK_WZOR"; echo "n=$CZESCI"; echo "k=$DOK_KTORE"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
   dokumenty:
     needs: plan
     if: needs.plan.outputs.d == ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { k: [nowe, stare], l: [en, pl] } }
+    strategy: { fail-fast: false, matrix: { k: "${{ fromJson(needs.plan.outputs.k) }}", l: [en, pl] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -58,6 +50,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "liczby-${{ matrix.s }}", path: j/, retention-days: 30 }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "zrzut-${{ matrix.s }}", path: z/, retention-days: 30 }
+  razem:
+    needs: przebieg
+    if: always() && needs.przebieg.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; for q in "" w s; do echo "=== połowa: ${q:-obie}"; python3 skrypty/podsumuj_diag.py j $q; done

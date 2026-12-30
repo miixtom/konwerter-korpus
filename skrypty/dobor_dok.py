@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Całe dokumenty części „dobor” do oceny w aplikacji (diagnoza i wybór punktu; nigdy dokumenty oceny K8 ani część „test”).
   python3 dobor_dok.py nowe|stare <pl|en> <katalog>      → <katalog>/docs/<ID>/{<ID>.pdf, gt.txt, meta.json, digital.pdf}, <katalog>/zrodla.jsonl
-nowe: publikacje z lista.jsonl, do PAR par stron z tekstem, to samo pogorszenie skanu co w treningu. stare: wszystkie książki „dobor” z wikizrodla.kand.jsonl, po 4 strony.
+nowe: publikacje z lista.jsonl, do PAR par stron z tekstem, to samo pogorszenie skanu co w treningu. stare: wszystkie książki „dobor” z wikizrodla.kand.jsonl, po 12, 8 albo 4 strony.
 meta.polowa: „w” = wybór wariantu i punktu, „s” = sprawdzian po wyborze; tomy jednego dzieła zawsze razem."""
 import json, os, random, shutil, sys
 import czyste_linie as C, licencje, rozlacznosc
@@ -9,7 +9,12 @@ rodz, lang, W = sys.argv[1:4]; os.makedirs(W, exist_ok=True); L0 = C.lista
 C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if C.podzial(d) == "dobor"]
 def polowa(d): return "ws"[C.md("polowa1:" + C.grupa(d)) % 2]
 O = rozlacznosc.ocena(); rej = licencje.Rejestr(f"{W}/zrodla.jsonl"); POL = {f"{d['id']}_{lang}": polowa(d) for d in C.lista("lista.jsonl" if rodz == "nowe" else "wikizrodla.kand.jsonl", lang, 0, 1)}
-if rodz == "stare": os.environ.update(KSIAZEK="999", MAXLINII="1"); C.stare(lang, 0, 1, W, O, rej)
+if rodz == "stare":
+    # tylko książki, które przeszły już całą drogę do linii (rejestr linie/zrodla.jsonl); ciąg 12 stron po korekcie, a gdy go nie ma, 8 albo dwie pary
+    os.environ.update(KSIAZEK="999", MAXLINII="1", OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
+    zn = {json.loads(l)["dok"] for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")}; L1 = C.lista; C.lista = lambda *a: [d for d in L1(*a) if f"{d['id']}_{lang}" in zn]
+    B0 = P.book; P.book = lambda l, i, k, n, x: B0(l, i, "ciąg", 12, x) or B0(l, i, "ciąg", 8, x) or B0(l, i, k, n, x)
+    C.stare(lang, 0, 1, W, O, rej)
 else:
     import fitz, time, k5_pobierz as K
     K.OUT = W; pelne = K.degrade; PAR = int(os.environ.get("PAR", "6"))
@@ -22,7 +27,7 @@ else:
         for p in pary:
             if n >= PAR: break
             ID = f"{d['id']}_{lang}p{n}"; K.degrade = C.psuj_lekko if C.lekkie(ID) else pelne
-            try: m = K.make_doc(doc, p, ID, dict(jezyk=lang), rr)
+            try: m = K.make_doc(doc, p, ID, dict(jezyk=lang, rodzaj="artykuł"), rr)
             except Exception as e: print("wyjątek", type(e).__name__); m = None
             if m: n += 1; st += [x + 1 for x in p]
             else: shutil.rmtree(f"{W}/docs/{ID}", ignore_errors=True)
