@@ -18,7 +18,7 @@ model model_k8-obecny.tar.enc; mkdir -p /tmp/baza; cp /tmp/m/out/int8/*.trainedd
 W=""; for mm in $MODELE; do n=${mm%%=*}; a=${mm#*=}; mkdir -p /home/claude/td/$n; cp /tmp/baza/* /home/claude/td/$n/; if [ "$a" != "-" ]; then pk=${a#*#}; [ "$pk" != "$a" ] || pk=; model ${a%%#*}; [ "$pk" != ost ] || pk=$(cut -d' ' -f1 /tmp/m/mig/punkty.txt)
   [ -z "$pk" ] || [ -d /tmp/m/mig/$pk ] || pk=$(cut -d' ' -f1 /tmp/m/mig/punkty.txt)
   cp /tmp/m/$([ -n "$pk" ] && echo mig/$pk || echo out/int8)/eng.traineddata /home/claude/td/$n/; fi; md5sum /home/claude/td/$n/*; done
-mv $Q/liczby_dok.py $Q/liczby_dok_org.py; cp skrypty/liczby_zrzut.py $Q/liczby_dok.py; cd $Q
+mv $Q/liczby_dok.py $Q/liczby_dok_org.py; [ -z "${MIARA:-}" ] || bash skrypty/miara_liczb.sh "$MIARA" $Q/liczby_dok_org.py; cp skrypty/liczby_zrzut.py $Q/liczby_dok.py; cd $Q
 export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 HOUT=hout PTOOLS=$N/nowa KSTD=$N/stdlib.jar DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx \
   ROLEMODEL=$A/roles TABMODE=k TABKEEP=90 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache KEEPWORK=1 LINEDUMP=1 ZRZUT=/tmp/zrzut
 przeb() { # wersja model języki [filtr dokumentów]
