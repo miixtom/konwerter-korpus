@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir j; grep -v '^#' k8_wynik.conf | while read Z W; do (mkdir w_$Z; cd w_$Z; gh release download k8-wyniki -p "wynik_${Z}_*.enc" -R ${{ github.repository }} </dev/null
+          # Z = <znacznik>_<numer przebiegu> (starsze wyniki: sam znacznik); po nim tylko numer części, więc przebiegi się nie mieszają
+          mkdir j; grep -v '^#' k8_wynik.conf | while read Z W; do (mkdir w_$Z; cd w_$Z; gh release download k8-wyniki -p "wynik_${Z}_[0-9].json.enc" -p "wynik_${Z}_[0-9][0-9].json.enc" -R ${{ github.repository }} </dev/null
           for f in *.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f -out ${f%.enc}; done
           echo "=== $Z"; python3 ../skrypty/podsumuj_k8.py ../j/k8_$Z.json $W | tee ../j/k8_$Z.txt); done
       - uses: actions/upload-artifact@v4

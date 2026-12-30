@@ -25,6 +25,8 @@ Model: wydanie „modele”, `model_eng_czyste1-duzy-0.0001.tar.enc` (zaszyfrowa
 
 Kod `dev` 1035ee9 (po 1.66.0), 14 z 14 części, 1126 dokumentów, żaden bez wyniku; przebieg 52630125987, liczby w `ocena/k8_cz2duzy.txt`. Zmieniany jest tylko model eng. Zasada przyjęcia zapisana przed wynikiem (`HIPOTEZA-ENG.md`). Różnice do obecnego, w nawiasie przedział 95%.
 
+**Porównanie obejmuje 1113 z 1126 dokumentów:** 13 brakujących to druki współczesne (oceniono 336, porównano 323; stare w komplecie, 790 z 790), a jedyną przyczyną, przy której kod oceny nie zapisuje miar i nie zgłasza braku, jest rozbity wzorzec: co najmniej 35% wierszy ma do 3 znaków, np. wykres albo strona wzorów. ≈ Wniosek z dzienników przebiegu i kodu; zaszyfrowanych wierszy nie odczytano, więc powtórzenia identyfikatora nie wykluczono wprost ❓. Od 30.12 podsumowanie wypisuje takie dokumenty z liczbą i przyczyną.
+
 | Zgodność wyrazów | Obecny | Oficjalny | Nowy |
 |---|---:|---|---|
 | angielskie współczesne, 150 dok. | 91,37% | −0,36 (−0,77 do +0,23) | **−0,32 (−0,49 do −0,19)** |
