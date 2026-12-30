@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { include: [ {k: stare, l: en, c: 0}, {k: stare, l: en, c: 1}, {k: stare, l: en, c: 2}, {k: stare, l: pl, c: 0}, {k: stare, l: pl, c: 1}, {k: stare, l: pl, c: 2}, {k: nowe, l: en, c: 0} ] }
-    env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", KANDYDATOW: "240", KSIAZEK: "14", CZAS: "150", N: "${{ matrix.k }}2-${{ matrix.l }}-${{ matrix.c }}" }
+    env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", KANDYDATOW: "240", KSIAZEK: "14", CZAS: "150", NAZWA: "${{ matrix.k }}2-${{ matrix.l }}-${{ matrix.c }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -56,9 +56,9 @@ jobs:
           for l in open("w/zrodla.jsonl", encoding="utf-8"):
               if json.loads(l)["dok"] in D: print("@@" + l.strip())
           P
-          mkdir a; tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$N.tar.enc; cp w/zrodla.jsonl a/$N.zrodla.jsonl
+          mkdir a; tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$NAZWA.tar.enc; cp w/zrodla.jsonl a/$NAZWA.zrodla.jsonl
       - uses: actions/upload-artifact@v4
-        with: { name: "dok-${{ env.N }}", path: a/, retention-days: 30 }
+        with: { name: "dok-${{ env.NAZWA }}", path: a/, retention-days: 30 }
   ocena:
     needs: [plan, miara, proba, dokumenty]
     runs-on: ubuntu-latest

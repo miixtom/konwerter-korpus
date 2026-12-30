@@ -1,0 +1,14 @@
+name: Klucz publiczny paczek oceny (sama część publiczna)
+on:
+  push:
+    branches: [claude/ocr-proba-2]
+    paths: [.github/workflows/klucz_publiczny.yml]
+permissions: { contents: read }
+jobs:
+  klucz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          umask 077; gh release download dane -p ci_rsa.pem.enc -R "$R"; openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in ci_rsa.pem.enc | openssl pkey -pubout | sed 's/^/@@/'; rm ci_rsa.pem.enc
