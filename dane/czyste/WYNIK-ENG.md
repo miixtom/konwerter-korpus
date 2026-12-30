@@ -1,5 +1,68 @@
 # Model eng na czystych danych: wynik
 
+## Trzy dokumenty z największą stratą (30.12.2026)
+
+**Wniosek: (c) tej drogi treningu nie warto kontynuować.** Hipoteza „znikają całe obszary albo tabele” się nie potwierdziła: podział strony jest prawie ten sam, wiersze są znalezione, a gubi albo myli znaki sam model przy odczycie wiersza. Nawet po usunięciu wszystkich trzech strat progi 3b i 4 byłyby nadal niespełnione (≈). Z tej pracy zostaje jedna tania poprawka aplikacji, dobra także dla obecnego modelu.
+
+Opis po ocenie. Progów, wyboru punktu i aplikacji nie zmieniono, treningu nie było. Podgląd: przebieg 52774001896 (4 modele; błędy w liczbach w pobranych dokumentach identyczne z oceną 52707256244), warianty i obraz: 52781591229.
+
+| Dokument | Obecny → PB | Co się stało |
+|---|---|---|
+| 1. `WS-en-4195bb8ba0`, **maszynopis** sztuki, 4 strony | wyrazy 67,2 → 31,7% | wyrazy znikają wewnątrz znalezionych wierszy |
+| 2. `PLOS-journal.pgen.1000919`, część p1: bibliografia, drobny rozmyty druk, 2 strony | błędy w liczbach 53 → 147 | to samo, głównie liczby i krótkie znaki |
+| 3. `WS-pl-ecb16de2d0`, katalog dzieł z wymiarami, dawne cyfry, 8 stron | błędy w liczbach 132 → 173 | „0” czytane jako litera „o” |
+
+### Gdzie ginie tekst
+
+- **1. Maszynopis: odczyt wiersza ✅.** Ten sam wycinek strony daje w obecnym 417 wyrazów, w PB 231, i to już w surowym wyniku Tesseracta, przed filtrami aplikacji. Ze 157 wierszy obecnego 144 ma odpowiednik w PB, ale znaków jest w nich o 45% mniej; 50 dłuższych wierszy straciło ponad 40% znaków. Filtr nieczytelnej strony nie zadziałał: wszystkie 4 strony są w wyniku jako tekst.
+- **2. Bibliografia: odczyt wiersza ✅.** Ten sam wycinek: 201 i 144 cyfry. Obecny trafia, a PB nie, 112 liczb: 97 na rozmytej pierwszej stronie, 15 na drugiej. 80 z nich jest w wierszach, które zachowały co najmniej 85% znaków. Znikają też nawiasy, kreski i numery pozycji. To nie jest tabela.
+- **3. Katalog: pomylone znaki ✅.** Wierszy i znaków jest tyle samo. Zapisów typu `o,630` zamiast `0,630` albo z literą zamiast jedynki jest wśród dopasowanych wyrazów 64 zamiast 44. Zamiana samotnego „o” przed przecinkiem i 2–3 cyframi na „0” zmniejsza błędy PB ze 173 do 115, a obecnego ze 132 do 95; strata spada z +41 do +20. Reszta to pojedyncze cyfry.
+- Błędu wzorca ani miary jako przyczyny nie znaleziono. Zła kolejność też nią nie jest, bo miara liczb jej nie liczy.
+
+### Czy to się powtarza
+
+Porównano 47 dokumentów z 23 dzieł: najgorsze w każdej grupie, więc to nie jest próba losowa.
+
+- **Urwane wiersze** (dłuższe, zostało poniżej 60% znaków) ma PB w 8 z 47 dokumentów, dawny przepis K w żadnym. Poza maszynopisem to 1–4 wiersze na dokument.
+- Słabiej to samo widać w `ARXIV-1304.4073` (−5,9% znaków, cyfr 107 zamiast 159), `WS-en-66c751aa7c` (−2,7%), części `BN-27323743` (−2,6%) i `WS-en-db086e1723` (−1,7%). W czystych współczesnych drukach strata znaków jest bliska zera.
+- „0” jako „o” w tej postaci wystąpiło tylko w katalogu.
+
+### Skąd się to bierze
+
+≈ Najbardziej prawdopodobna przyczyna to śmieci dodawane do linii treningowych: uczą, że blady albo brudny obraz nie daje znaku.
+
+| Punkty próby | Maszynopis: wyrazy | Bibliografia: błędy |
+|---|---:|---:|
+| obecny | 67,2 | 53 |
+| bez śmieci: K, B (3 punkty) | 63,5–68,6 | 70–78 |
+| ze śmieciami: P, PZ, PB (9 punktów) | 31,7–65,1 | 74–147 |
+
+⚠ To dwa dokumenty i pojedyncze treningi, więc wskazówka, nie dowód. Zapaść w maszynopisie dotyczy ostatniego punktu PB: punkt wcześniejszy (PB6) ma jeszcze 63,6%. Mniej cyfr i liczb na brzegach w PB może dokładać się do strat w bibliografii ❓.
+
+### Co zmieniłoby usunięcie przyczyn (szacunek ≈)
+
+| Próg | Granica | Teraz | Po usunięciu |
+|---|---:|---:|---:|
+| 4. wyrazy, stare ang. | ≥ −0,30 | −1,14 | od −0,42 (jak K) do −0,33 (jak obecny): **✗** |
+| 3b. wsp. spoza BN: błędy | ≤ 2197 | 2348 | od 2272 (jak K) do 2253 (jak obecny): **✗** |
+| stare pol.: błędy w liczbach (bez progu) | – | +39 | ≈ +18 po regule „o,” → „0,” |
+
+Progi 1, 2, 3a i 5 są spełnione i tak. Punkty bez śmieci (K, B) nie mają tej zapaści, ale też nie spełniają progu 4 (od −0,32 do −0,43), a ostatnie z nich dodają na starych drukach 325 i 330 liczb przy granicy 269.
+
+### Co z tym zrobić
+
+1. **Nie zaczynać trzeciej próby ani pełnego treningu.** Śmieci usuwają dodawane liczby i zarazem gaszą słabo widoczny tekst; to dwie strony tego samego.
+2. **Osobno, w aplikacji:** reguła „o,630” → „0,630”. W obejrzanych dokumentach zmieniła tylko katalog. ⚠ Przed wdrożeniem sprawdzić na całym korpusie.
+3. **Trop ❓, nie zalecenie:** wyrównanie tła i kontrastu przed odczytem dało obecnemu modelowi na maszynopisie 72,1 zamiast 66,4% (sam Tesseract, bez aplikacji), a w czterech innych starych dokumentach od −1,0 do +0,8 pkt. Obraz czarno-biały podnosi PB z 35,3 do 60,7%, ale obecny obniża do 52,6%, więc nie nadaje się na stałe.
+4. Gdyby jednak kiedyś wracać do treningu: śmieci tylko poza tekstem i bez osłabiania samego tekstu, dodać blade i rozmyte linie z pełnym wzorcem (maszynopis, drobna bibliografia, dawne cyfry) i nie ograniczać w nich cyfr.
+
+### Ograniczenia
+
+- Maszynopis jest w tej próbie jeden, więc o maszynopisach w ogóle nie da się wnioskować.
+- Nie sprawdzono, czy w liniach treningowych są maszynopisy ❓ ani czy przyczyną jest osłabianie obrazu, czy same śmieci ❓. To wymagałoby treningu.
+- W próbie przygotowania obrazu jeden z czterech dodatkowych dokumentów (`WS-en-1eeea7f0ab`) miał inną wersję pliku i wzorca niż w ocenie; porównanie modeli między sobą to nie zmienia.
+- Szacunki progów podmieniają wynik jednego dokumentu; nowy trening zmieniłby też pozostałe.
+
 ## Druga krótka próba (30.12.2026)
 
 **Wniosek: pełnego treningu nie uruchamiać. Hipoteza potwierdziła się w połowie.** Śmieci przy starych liniach razem z ograniczeniem cyfr usuwają prawie cały nadmiar dodanych liczb, ale model gubi więcej prawdziwych liczb we współczesnych drukach i część tekstu w starych angielskich. Wybrany punkt spełnia 3 z 5 progów, a żaden z 12 punktów nie spełnia progów 1–4. Oba niespełnione progi mieszczą się w granicach szumu, więc według zapisanej zasady wynik jest **nierozstrzygnięty**, a nie „przepis zły”. Zostają 2 z 3 podejść.
@@ -41,7 +104,7 @@ Rozkład różnic (`skrypty/rozklad_proba2.py`, przebieg 52768261712), policzony
 - Stare angielskie: jedna książka traci 35,5 pkt wyrazów. Bez niej średnia to −0,33 zamiast −1,14, nadal poniżej progu.
 - Współczesne spoza BN: jeden dokument daje 95 ze 151 dodatkowych błędów. Bez niego zostaje +56, nadal ponad progiem.
 - Stare polskie: jedna książka daje 41 dodatkowych błędów, reszta razem −2.
-- Tak duża strata w jednym dokumencie wygląda na zgubiony obszar strony albo tabelę, a nie na mylone litery ❓. Nie obejrzano.
+- Tak duża strata w jednym dokumencie wygląda na zgubiony obszar strony albo tabelę, a nie na mylone litery ❓. Obejrzano później: hipoteza się nie potwierdziła, patrz „Trzy dokumenty z największą stratą”.
 
 ### Co dalej
 
