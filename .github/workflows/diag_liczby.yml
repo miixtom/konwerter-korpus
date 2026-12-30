@@ -60,5 +60,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j
-          for q in "" w s; do echo "=== połowa: ${q:-obie}"; python3 skrypty/podsumuj_diag.py j $q; done
+          . ./diag.conf; for r in $BAZA ${{ github.run_id }}; do gh run download $r -R $R -p "liczby-*" -D j/$r; done
+          for q in "" w s; do echo "=== połowa: ${q:-obie}"; python3 skrypty/podsumuj_diag.py j $q; done; echo "=== wybór punktu"; python3 skrypty/wybor_punktu.py j
