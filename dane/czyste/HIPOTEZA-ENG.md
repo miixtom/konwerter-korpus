@@ -143,3 +143,40 @@ W SF część linii ma jednocześnie słaby tekst i śmieci obok.
 - dodatkowy pomiar linii ze śmieciami przerywała awaria czytnika. Teraz taka linia liczy się jako pusty odczyt, jest wypisana, a powyżej 0,5% pomiar jest nieważny.
 
 Warianty, ziarna, liczba przykładów i zasady odczytu bez zmian. Trening jest powtarzalny (dwa przebiegi na małych danych: identyczne wyniki w każdym punkcie), więc powtórka odtwarza te same treningi z punktami co 5000, a nie losuje od nowa. Przed decyzją o powtórce widziano tylko wyniki na liniach „dobor”, nie w dokumentach.
+
+---
+
+# Czwarte doświadczenie: śmieci i słaby tekst przy kroku 0,001 (SF10; zapisane 31.12.2026, przed startem)
+
+**To nie jest próba progowa.** Nie zużywa podejścia do pełnego treningu i nie może go uruchomić. Zakres według opinii Codexa z 31.12 (KonwerterPDF #387), zgoda właściciela 31.12.
+
+**Pytanie.** Czy dodatki z SF1 przy kroku 0,001 nie szkodzą w żadnej grupie? Tej kombinacji brakowało: K10a (krok 0,001 bez dodatków) wypada na współczesnych blisko obecnego modelu, a śmieci pomagają głównie na starych.
+
+**Warianty.** SF10a i SF10b: 40 000 przykładów od oficjalnego `tessdata_best`, ziarna 1 i 2, dodatki jak w SF1. Jedyna zmiana wobec SF1a i SF1b to krok 0,001 zamiast 0,0001. Listy linii mają być identyczne, pilnuje tego suma (`SUMA_LISTY`), inna suma przerywa trening. Liczy się tylko `sr4` (średnia punktów 25, 30, 35 i 40 tys.), bez wybierania punktu.
+
+**Pomiar.** Ta sama paczka aplikacji (`dev-ef8a901`), dokumenty „dobor”, 16 części i miara co w trzecim doświadczeniu. Obecny model mierzony od nowa; jeśli choć jeden dokument da inny wynik niż dawniej, porównania nie ma. Odczyt: `podsumuj_sf10.py`.
+
+**Progi** (odniesienie: obecny model):
+1. Stosunek błędów w liczbach (średnia czterech grup) najwyżej 1,05, **w każdym** z dwóch losowań.
+2. Wyrazy w najgorszej grupie co najmniej −0,30 pkt, **w każdym** losowaniu.
+3. Średnia obu losowań: w każdej grupie najwyżej 5% więcej błędów w liczbach.
+4. Średnia obu losowań: w każdej grupie najwyżej 5% więcej liczb zgubionych i zmienionych, a gdy 5% to mniej niż 10 błędów, najwyżej 10 więcej.
+
+**Czym progi 3 i 4 różnią się od propozycji Codexa.** Codex chciał 5% w każdym losowaniu z osobna. W starych angielskich 5% z 62 zgubionych i zmienionych to 3 błędy, tyle co różnica między dwoma losowaniami tego samego przepisu. Symulacja (20 tys. prób, szum z par K1, S1, F1 i SF1, rozkład normalny, grupy niezależne; ≈) daje szansę zaliczenia:
+
+| Model wobec obecnego | Propozycja Codexa | Progi zapisane tutaj |
+|---|---|---|
+| 5% mniej błędów | 73% | 97% |
+| tak samo dobry | 18% | 69% |
+| 3% więcej błędów | 1% | 20% |
+| 5% więcej błędów | 0% | 2% |
+
+Zapisane progi nadal odrzucają model wyraźnie gorszy, a rzadziej odrzucają równie dobry.
+
+**Prognoza.** Porażka: jeśli efekty dodatków i kroku się sumują, stosunek wyniesie około 1,12–1,13, a stare angielskie około 1,31. Po co więc próba: zamyka pytanie o krok i mówi, od jakiego kroku zacząć przy nowych danych.
+
+**Decyzja, ustalona teraz.**
+- Wszystkie progi spełnione: osobna próba rozstrzygająca, z własnymi progami i na dokumentach, których nikt nie oglądał. Nie pełny trening.
+- Choć jeden niespełniony: koniec strojenia kroku na tych danych. Następny krok to dane: linie odrzucone przez kontrolę zgodności, maszynopisy, drobna bibliografia i dawne cyfry z czystą licencją.
+
+**Ograniczenia.** „Dobor” służył już do wielu wyborów, więc zaliczenie nie jest dowodem jakości. Zniekształcenia tych samych linii są w obu losowaniach jednakowe (generatory losują według nazwy pliku), więc „a” i „b” różnią się składem i kolejnością. Zostaje tak celowo, żeby porównanie z SF1 było parami. Pytanie, czy dłuższy trening przy kroku 0,0001 dałby więcej (H1), pozostaje otwarte.

@@ -8,6 +8,7 @@ odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1
 [ "${TRYBY:-}" != app ] || rm -f p/*/dok_nowe-pl.tar.enc
 for f in $(ls p/*/dok_*.tar.enc); do case $f in *stare*) D=k8s;; *) D=k8n;; esac; mkdir -p x/$D; odsz $f | tar xf - -C x
   for d in x/docs/*/; do i=$(basename $d); [ -e x/$D/$i ] || mv $d x/$D/$i; done; rm -rf x/docs; done
+# WSPOLNA=1: jedna pamięć odczytów dla wszystkich wariantów, tylko gdy mają ten sam model OCR (klucz to obraz i języki)
 # TYLKO: lista dzieł do podglądu (reszta dokumentów pominięta)
 [ -z "${TYLKO:-}" ] || for d in x/k8?/*/; do i=$(basename $d); case " $TYLKO " in *" $(sed -E 's/p[0-9]+$//' <<<"$i") "*) ;; *) rm -rf $d;; esac; done
 for D in k8s k8n; do [ -d x/$D ] || continue; ls x/$D | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/$D/$d $Q/$D/docs/; done; done; rm -rf x
@@ -24,8 +25,9 @@ mv $Q/liczby_dok.py $Q/liczby_dok_org.py; [ -z "${MIARA:-}" ] || bash skrypty/mi
 export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 WORKERS=4 HOUT=hout PTOOLS=$N/nowa KSTD=$N/stdlib.jar DICT=$A/dict LAYMODEL=$A/layout/layout_cdla.onnx TABMODEL=$A/tables/tabstrukt.onnx \
   ROLEMODEL=$A/roles TABMODE=k TABKEEP=90 INVGATE=on LAYCACHE=/tmp/laycache TABCACHE=/tmp/tabcache KEEPWORK=1 LINEDUMP=1 ZRZUT=/tmp/zrzut
 przeb() { # wersja model języki [filtr dokumentów]
+  local Z="ZM_${1%@eng}"; Z=${!Z:-}      # ZM_<wariant>: dodatkowe zmienne programu testowego (próba bez treningu)
   for K in k8s k8n; do L=$(ls $K/docs | grep -E "${4:-.}" || true); [ -n "$L" ] || { mkdir -p $K/run/$1; continue; }
-    LANGS=$3 TD=/home/claude/td/$2 KDOCS=$Q/$K/docs KRUN=$Q/$K/run OCRC=/tmp/ocrc/$1/$K timeout 100m python3 run_k.py $1 $L | grep -vc 'rc=0' || true; done; W="$W $1"; }
+    LANGS=$3 TD=/home/claude/td/$2 KDOCS=$Q/$K/docs KRUN=$Q/$K/run OCRC=/tmp/ocrc/$([ -n "${WSPOLNA:-}" ] && echo wspolna || echo $1)/$K timeout 100m env $Z python3 run_k.py $1 $L | grep -vc 'rc=0' || true; done; W="$W $1"; }
 mkdir -p /tmp/ocrc
 for mm in $MODELE; do n=${mm%%=*}; przeb $n $n pol+eng $([ "${TRYBY:-}" = app ] && echo '_pl(p[0-9]+)?$'); przeb $n@eng $n eng '_en(p[0-9]+)?$'; done
 [ "${POLSAM:-1}" = 0 ] || przeb pol@pol obecny pol '_pl(p[0-9]+)?$'

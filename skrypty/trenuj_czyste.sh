@@ -64,6 +64,8 @@ while H and sum(map(hy, out)) < 0.12 * len(out): out += rr.sample(H, min(len(H),
 rr.shuffle(out); open(W + "/tr.lst", "w").write("\n".join(out) + "\n"); open(W + "/do.lst", "w").write("\n".join(sorted(f for f in glob.glob(W + "/do/*.lstmf") if os.path.getsize(f))) + "\n")
 import hashlib, collections
 rodz = lambda f: "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
+suma = hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16]; cel = os.environ.get("SUMA_LISTY") or suma
+if suma != cel: sys.exit(f"lista {suma} inna niż w porównywanym treningu {cel}")
 print("suma listy:", hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16], f"| pierwsze {min(ile, len(out))}:", dict(collections.Counter(b(f)[:2] + " " + rodz(f) for f in out[:ile]).most_common()))
 print(f"lista: {len(out)}, unikatowych {len(L)} (stare {len(S)}, nowe {len(N)}, sztuczne {len(Z)}); przeniesienia {100 * n0:.1f}% → {100 * sum(map(hy, out)) / len(out):.1f}%")
 if min(len(S), len(N)) < int(os.environ.get("MIN_LINII", "2000")): sys.exit("za mało linii")

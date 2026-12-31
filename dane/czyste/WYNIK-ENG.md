@@ -1,5 +1,37 @@
 # Model eng na czystych danych: wynik
 
+## Czwarte doświadczenie: SF10, dodatki z SF1 przy kroku 0,001 (31.12.2026)
+
+**Wniosek: progi niespełnione, kończymy strojenie kroku na tych danych.** W aplikacji zostaje obecny model. Próba nie zużyła podejścia do pełnego treningu, zostają 2 z 3.
+
+Zasady i progi: `HIPOTEZA-ENG.md`. Trening: przebieg 52986794687. Ocena w całej aplikacji i odczyt `podsumuj_sf10.py`: 53022364373. Obecny model powtórzył dawny wynik w każdym dokumencie.
+
+| Próg | Granica | Wynik | |
+|---|---:|---:|---|
+| stosunek błędów w liczbach, SF10a | ≤ 1,05 | 1,060 | ✗ |
+| stosunek błędów w liczbach, SF10b | ≤ 1,05 | 1,108 | ✗ |
+| wyrazy w najgorszej grupie, SF10a | ≥ −0,30 | −0,11 | ✓ |
+| wyrazy w najgorszej grupie, SF10b | ≥ −0,30 | −0,13 | ✓ |
+| stare ang.: błędy w liczbach | ≤ 261,4 | 302,5 | ✗ |
+| stare ang.: zgubione i zmienione | ≤ 72 | 51,5 | ✓ |
+| stare pol.: błędy w liczbach | ≤ 368,6 | 402 | ✗ |
+| stare pol.: zgubione i zmienione | ≤ 205 | 205,5 | ✗ |
+| wsp. ang. BN: błędy w liczbach | ≤ 1161,3 | 1081 | ✓ |
+| wsp. ang. BN: zgubione i zmienione | ≤ 588 | 541 | ✓ |
+| wsp. ang. spoza BN: błędy w liczbach | ≤ 2307,9 | 2194 | ✓ |
+| wsp. ang. spoza BN: zgubione i zmienione | ≤ 1275,8 | 1211,5 | ✓ |
+
+Progi grupowe dotyczą średniej obu losowań.
+
+- **Prognoza była zbyt ostrożna.** Średni stosunek to 1,084 zamiast 1,12–1,13, a SF1 miał 1,121. Efekty kroku i dodatków nie sumują się więc po prostu.
+- **Na współczesnych drukach strata zniknęła:** średnio 1081 błędów przy 1106 obecnego (BN) i 2194 przy 2198 (spoza BN). Wobec SF1 jest ich mniej w obu losowaniach. Różnica wobec obecnego modelu mieści się w szumie.
+- **Zostaje strata na starych drukach, głównie liczby dopisane:** angielskie 302,5 przy 249, polskie 402 przy 351. W SF10b przedział 95% leży powyżej zera w obu grupach, w SF10a obejmuje zero.
+- **Losowania różnią się o 0,048**, prawie tyle, ile wynosi cały dozwolony margines. Jedno losowanie nie wystarcza do oceny przepisu.
+
+⚠ To najlepszy dotąd przepis na tych dokumentach, ale te same dokumenty służyły do wielu wyborów, więc nie jest to dowód jakości.
+
+**Dalej, zgodnie z decyzją zapisaną przed startem:** nowe dane z czystą licencją, czyli linie odrzucone przez kontrolę zgodności, maszynopisy, drobna bibliografia i dawne cyfry. Punkt wyjścia: dodatki z SF1 i krok 0,001.
+
 ## Trzecie doświadczenie: krok uczenia, śmieci, słaby tekst (31.12.2026)
 
 **Wniosek: próby rozstrzygającej nie zaczynamy.** Najlepszy przepis (SF1: śmieci obok tekstu i słaby tekst, krok 0,0001) ma średnią stosunków błędów w liczbach **1,121**, granica zapisana przed startem to 1,05. Żadne podejście do pełnego treningu nie zostało zużyte, zostają 2 z 3.
@@ -21,13 +53,14 @@ Zasady: `HIPOTEZA-ENG.md`. Trening: przebieg 52867396282. Ocena w całej aplikac
 
 - **Śmieci obok tekstu działają, ale kosztem gubienia.** Na starych drukach model dopisuje mniej liczb (angielskie −81, polskie −34; oba losowania zgodne, więcej niż szum). Na współczesnych gubi albo myli ich więcej (+80 i +158).
 - **Słaby tekst oddaje tylko część tej straty** (−28 i −49 na współczesnych). Na starych drukach wpływ na liczby nierozstrzygnięty.
-- **Hipoteza 1 się nie potwierdziła:** mniejszy krok nie dał lepszego modelu. 0,00003 jest wyraźnie najgorszy, 0,0001 i 0,001 są blisko siebie.
+- **Hipoteza 1 nierozstrzygnięta** (poprawione 31.12, uwaga Codexa): po 40 tys. przykładów mniejszy krok nie dał lepszego modelu, 0,00003 jest wyraźnie najgorszy, a 0,0001 i 0,001 są blisko siebie. Przy 0,0001 błąd na liniach wciąż jednak malał w ostatnim punkcie, po ok. połowie listy, więc nie wiadomo, co dałby dłuższy trening.
 - **Hipoteza 3 bez potwierdzenia:** średnia czterech punktów nie jest lepsza od ostatniego (K1a 1,171 i 1,158, SF1a 1,117 i 1,106).
 - **Lepsze wyniki na liniach nie przekładają się na dokumenty.** Na zwykłych liniach „dobor” K1a ma błąd 0,62% wobec 0,82% obecnego, w całej aplikacji jest gorszy.
-- **Postęp wobec pierwszego nowego modelu:** 1,356 → 1,121 po 40 tys. przykładów. ⚠ To te same dokumenty, na których wybierano przepis, więc nie jest to dowód jakości.
+- **Postęp wobec pierwszego nowego modelu:** 1,356 → 1,121 po 40 tys. przykładów. To głównie przeniesienie błędów ze starych druków na współczesne: łącznie jest ich 4281 i średnio 4275,5 (poprawione 31.12, uwaga Codexa). ⚠ To te same dokumenty, na których wybierano przepis, więc nie jest to dowód jakości.
 
 ### Ograniczenia
 
+- Pomocniczy pomiar zaśmieconych linii (`linie_diag.sh`) w przebiegu 52867396282 objął tylko stare druki, bo skrypt dostał ustawienie treningu. Poprawione po fakcie, bez powtarzania. Wniosku to nie zmienia: rozstrzygały dokumenty w całej aplikacji.
 - Dawny PB ma tu 1,047, ale traci 1,14 pkt wyrazów na starych angielskich, więc warunku wyrazów nie spełnia.
 - ❓ Nie porównano osobno, czy „obecny” dał w obu przebiegach identyczne liczby (pliki wyników są niedostępne z tej sesji). Dotyczy to tylko S1b, a SF1 i S1a pochodzą z jednego przebiegu, więc wniosku to nie zmienia.
 - Obecny model mógł widzieć część tych dokumentów w treningu, co daje mu przewagę w tym porównaniu.

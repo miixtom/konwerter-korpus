@@ -2,7 +2,7 @@ name: Doświadczenie eng - krok uczenia, śmieci, słaby tekst
 # Zasady: dane/czyste/HIPOTEZA-ENG.md, „Trzecie doświadczenie”. Modele i podglądy tylko zaszyfrowane; jawne są liczby.
 on:
   push:
-    branches: [claude/ocr-krok]
+    branches: [claude/ocr-krok, claude/krok-sf10]
     paths: [krok.conf]
 permissions: { contents: write, actions: read }
 env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
-    env: { ZN: "krok1-${{ matrix.w.n }}", SMIECI: "${{ matrix.w.smieci }}", SMIECI_GRUPY: stare, SLABE: "${{ matrix.w.slabe }}", SLABE_LICZBY: "2", ZIARNO: "${{ matrix.w.z }}", MIGAWKI: "1" }
+    env: { ZN: "krok1-${{ matrix.w.n }}", SMIECI: "${{ matrix.w.smieci }}", SMIECI_GRUPY: stare, SLABE: "${{ matrix.w.slabe }}", SLABE_LICZBY: "2", ZIARNO: "${{ matrix.w.z }}", SUMA_LISTY: "${{ matrix.w.suma }}", MIGAWKI: "1" }
     steps:
       - uses: actions/checkout@v4
       - run: |
