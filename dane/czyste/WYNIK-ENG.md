@@ -28,6 +28,7 @@ Zasady: `HIPOTEZA-ENG.md`. Trening: przebieg 52867396282. Ocena w całej aplikac
 
 ### Ograniczenia
 
+- Pomocniczy pomiar zaśmieconych linii (`linie_diag.sh`) w przebiegu 52867396282 objął tylko stare druki, bo skrypt dostał ustawienie treningu. Poprawione po fakcie, bez powtarzania. Wniosku to nie zmienia: rozstrzygały dokumenty w całej aplikacji.
 - Dawny PB ma tu 1,047, ale traci 1,14 pkt wyrazów na starych angielskich, więc warunku wyrazów nie spełnia.
 - ❓ Nie porównano osobno, czy „obecny” dał w obu przebiegach identyczne liczby (pliki wyników są niedostępne z tej sesji). Dotyczy to tylko S1b, a SF1 i S1a pochodzą z jednego przebiegu, więc wniosku to nie zmienia.
 - Obecny model mógł widzieć część tych dokumentów w treningu, co daje mu przewagę w tym porównaniu.
