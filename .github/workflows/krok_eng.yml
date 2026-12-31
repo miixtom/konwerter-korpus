@@ -28,7 +28,7 @@ jobs:
           gh run download $RAZEM_RUN -R $R -n razem -D d; odsz d/razem.tar.enc | tar xf -; rm -rf d
           gh release download modele -R $R -p model_k8-obecny.tar.enc; mkdir -p t obecny; odsz model_k8-obecny.tar.enc | tar xf - -C t; cp t/out/int8/eng.traineddata obecny/; rm model_k8-obecny.tar.enc
           bash skrypty/trenuj_czyste.sh eng $GRANICA_MIN ${{ matrix.w.krok }} duzy proba $ZN
-          gh release upload modele model_eng_$ZN.tar.enc -R $R --clobber
+          for i in 1 2 3 4 5; do gh release upload modele model_eng_$ZN.tar.enc -R $R --clobber && break; [ $i -lt 5 ] || exit 1; sleep $((i * 30)); done      # pojedynczy błąd GitHuba nie może kosztować całego treningu
           for p in podglad podglad_slabe; do [ ! -s wyniki/$p.png ] || { openssl cms -encrypt -binary -aes256 -outform DER -in wyniki/$p.png -out ${p}_$ZN.cms dane/czyste/diagnoza/podglad.pem; gh release upload k8-wyniki ${p}_$ZN.cms -R $R --clobber; }; done
           bash skrypty/linie_diag.sh tr/do wyniki/diag_$ZN.txt oficjalny=ofic/int8 obecny=obecny ostatni=$(ls -d tr/k/* | sort -V | tail -1) sr2=tr/s2 sr4=tr/s4
       - uses: actions/upload-artifact@v4
