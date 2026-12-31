@@ -75,8 +75,13 @@ OMP_THREAD_LIMIT=${WATKI:-$P} timeout $((MIN * 60)) lstmtraining --model_output 
 # postęp „z błędem/przykładów/pobranych”; wiersz oceny („At iteration 11457, stage 1”) nie ma ukośników i nie jest postępem
 postep() { grep -aoE 'At iteration [0-9]+/[0-9]+/[0-9]+' $W/trening.log | tail -1 | cut -d' ' -f3; }
 k=0; naj=999; NK=""; bez=0; KR=$((MIN * 6)); [ $KR -ge 20 ] || KR=20
+# trener uczy się dalej w czasie pomiaru: przy wolnym pomiarze następny punkt wypadłby za późno i „sr4” znaczyłoby co innego
+rowno() { # numer punktu, przykłady tuż po skopiowaniu
+  [ ${PUNKT_CO:-0} -gt 0 ] || return 0; local plan=$(($1 * PUNKT_CO)); [ -z "${PRZYKLADY:-}" ] || [ $plan -le $PRZYKLADY ] || plan=$PRZYKLADY
+  [ $2 -le $((plan + PUNKT_CO / 5)) ] || { echo "::error::punkt $1 po $2 przykładach zamiast $plan"; kill $TP 2>/dev/null || true; exit 1; }; }
 punkt() { # punkt modelu → int8 → błąd na części „dobor” (średnia grup); zatrzymanie po 4 punktach z rzędu bez poprawy
   k=$((k + 1)); local d=$W/k/$k; mkdir -p $d; cp $W/m_checkpoint $d/c.ckpt
+  rowno $k $(przykl)
   lstmtraining --stop_training --continue_from $d/c.ckpt --traineddata $ST --model_output $d/$LG.float >/dev/null 2>&1; cp $d/$LG.float $d/$LG.traineddata; combine_tessdata -c $d/$LG.traineddata >/dev/null 2>&1
   [ -z "${MIGAWKI:-}" ] || combine_tessdata -e $d/$LG.float $d/$LG.lstm >/dev/null 2>&1
   python3 skrypty/pomiar_linii.py $W/do $LG 1600 $d/dobor.json m=$d > /dev/null; local s=$(python3 -c "import json; d=json.load(open('$d/dobor.json')); w=[g['modele']['m']['cer'] for g in d.values()]; print(round(sum(w)/len(w),3), *w)")

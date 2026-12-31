@@ -32,4 +32,13 @@ class Srednia(unittest.TestCase):
     def test_inna_siec(self):
         for zly in (self.plik(2, (20, 31)), b"x" * len(self.plik(1))):
             with self.assertRaises(SystemExit): W.srednia([self.plik(1), zly])
+
+
+class Punkty(unittest.TestCase):
+    def rowno(self, k, n, przyklady="40000", co="5000"):
+        kod = open(f"{SK}/trenuj_czyste.sh", encoding="utf-8").read(); f = kod[kod.index("rowno() {"):kod.index("\npunkt() {")]
+        return subprocess.run(["bash", "-euc", f"TP=999999999; PRZYKLADY={przyklady}; PUNKT_CO={co}\n{f}\nrowno {k} {n}"], capture_output=True).returncode
+    def test_spozniony_punkt_przerywa(self):
+        for k, n, kod in ((1, 5000, 0), (2, 10400, 0), (8, 40000, 0), (3, 16100, 1), (3, 20000, 1)): self.assertEqual(self.rowno(k, n), kod, (k, n))
+        self.assertEqual(self.rowno(3, 99999, co="0"), 0); self.assertEqual(self.rowno(3, 15300, przyklady="''"), 0)
 if __name__ == "__main__": unittest.main()
