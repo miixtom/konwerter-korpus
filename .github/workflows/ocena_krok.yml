@@ -39,4 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; . ./ocena_krok.conf; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
+          # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
+          [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
+          for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
           python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; python3 skrypty/podsumuj_krok.py j
