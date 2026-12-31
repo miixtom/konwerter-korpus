@@ -21,8 +21,11 @@ def wczytaj(kat, dawne):
         ID = set().union(*(D[m, g] for m in M))
         zle += [f"{m}, {g}: brak {len(ID - set(D[m, g]))}" for m in M if ID - set(D[m, g]) or not ID]
     if zle: sys.exit("NIEPEŁNE: " + "; ".join(zle))
-    pola = ("lg", "lm", "ld", "lb", "bow"); inne = [i for (g, i), R in stary.items() for r in R if any(abs((r.get(k) or 0) - (D["obecny", g].get(i, {}).get(k) or 0)) > 1e-6 for k in pola)]
-    if not stary or inne: sys.exit(f"INNY POMIAR: obecny model daje inny wynik niż dawniej w {len(set(inne))} dokumentach (porównanych {len(stary)})")
+    # dawny i nowy pomiar obecnego modelu: te same dokumenty z wynikiem i te same liczby w każdym
+    pola = ("lg", "lm", "ld", "lb", "bow"); ma = lambda r: all(r.get(k) is not None for k in pola)
+    A = {k for k, R in stary.items() if any(map(ma, R))}; N = {(g, i) for g in G for i in D["obecny", g]}
+    inne = (A ^ N) | {(g, i) for g, i in A & N if not all(ma(r) and all(abs(r[k] - D["obecny", g][i][k]) <= 1e-6 for k in pola) for r in stary[g, i])}
+    if inne: sys.exit(f"INNY POMIAR: obecny model nie powtarza dawnego wyniku w {len(inne)} z {len(A | N)} dokumentów (bez pary: {len(A ^ N)})")
     return D
 
 
