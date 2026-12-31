@@ -1,5 +1,42 @@
 # Model eng na czystych danych: wynik
 
+## Trzecie doświadczenie: krok uczenia, śmieci, słaby tekst (31.12.2026)
+
+**Wniosek: próby rozstrzygającej nie zaczynamy.** Najlepszy przepis (SF1: śmieci obok tekstu i słaby tekst, krok 0,0001) ma średnią stosunków błędów w liczbach **1,121**, granica zapisana przed startem to 1,05. Żadne podejście do pełnego treningu nie zostało zużyte, zostają 2 z 3.
+
+Zasady: `HIPOTEZA-ENG.md`. Trening: przebieg 52867396282. Ocena w całej aplikacji: 52896476568 (10 wariantów) i 52926315634 (S1b i wspólny odczyt `podsumuj_krok.py`).
+
+| Przepis | Stosunek błędów w liczbach | Najgorsza grupa, wyrazy |
+|---|---|---|
+| obecny | 1,000 | 0 |
+| **SF1** śmieci + słaby tekst | **1,121** | −0,26 |
+| S1 śmieci | 1,149 | −0,57 |
+| K1 bez dodatków | 1,179 | −0,39 |
+| K10a dawny krok 0,001 (jedno losowanie) | 1,181 | −0,01 |
+| F1 słaby tekst | 1,199 | −0,45 |
+| SF3a, K3a mniejszy krok 0,00003 (jedno losowanie) | 1,239, 1,288 | −1,30, −1,26 |
+| pierwszy nowy (pełny trening) | 1,356 | −0,29 |
+
+### Co wiadomo
+
+- **Śmieci obok tekstu działają, ale kosztem gubienia.** Na starych drukach model dopisuje mniej liczb (angielskie −81, polskie −34; oba losowania zgodne, więcej niż szum). Na współczesnych gubi albo myli ich więcej (+80 i +158).
+- **Słaby tekst oddaje tylko część tej straty** (−28 i −49 na współczesnych). Na starych drukach wpływ na liczby nierozstrzygnięty.
+- **Hipoteza 1 się nie potwierdziła:** mniejszy krok nie dał lepszego modelu. 0,00003 jest wyraźnie najgorszy, 0,0001 i 0,001 są blisko siebie.
+- **Hipoteza 3 bez potwierdzenia:** średnia czterech punktów nie jest lepsza od ostatniego (K1a 1,171 i 1,158, SF1a 1,117 i 1,106).
+- **Lepsze wyniki na liniach nie przekładają się na dokumenty.** Na zwykłych liniach „dobor” K1a ma błąd 0,62% wobec 0,82% obecnego, w całej aplikacji jest gorszy.
+- **Postęp wobec pierwszego nowego modelu:** 1,356 → 1,121 po 40 tys. przykładów. ⚠ To te same dokumenty, na których wybierano przepis, więc nie jest to dowód jakości.
+
+### Ograniczenia
+
+- Dawny PB ma tu 1,047, ale traci 1,14 pkt wyrazów na starych angielskich, więc warunku wyrazów nie spełnia.
+- ❓ Nie porównano osobno, czy „obecny” dał w obu przebiegach identyczne liczby (pliki wyników są niedostępne z tej sesji). Dotyczy to tylko S1b, a SF1 i S1a pochodzą z jednego przebiegu, więc wniosku to nie zmienia.
+- Obecny model mógł widzieć część tych dokumentów w treningu, co stawia mu niższą poprzeczkę.
+- ❓ Rzadka awaria czytnika (kod −8) na liniach ze sztucznymi śmieciami: do sprawdzenia na arm64, zanim nowy model trafi do aplikacji.
+
+### Co dalej
+
+Trening eng wstrzymany, w aplikacji zostaje obecny model. Najpierw drogi bez treningu, zapisane w KonwerterPDF #387: wyrównanie tła i kontrastu, liczby z wierszy bez żadnego wyrazu, #385. SF1 zostaje jako przepis na model do sklepu, gdyby trzeba było przyjąć małą stratę w zamian za czyste dane.
+
 ## Trzy dokumenty z największą stratą (30.12.2026)
 
 **Wniosek: (c) tej drogi treningu nie warto kontynuować.** Hipoteza „znikają całe obszary albo tabele” się nie potwierdziła: podział strony jest prawie ten sam, wiersze są znalezione, a gubi albo myli znaki sam model przy odczycie wiersza. Nawet po usunięciu wszystkich trzech strat progi 3b i 4 byłyby nadal niespełnione (≈). Z tej pracy zostaje jedna tania poprawka aplikacji, dobra także dla obecnego modelu.
