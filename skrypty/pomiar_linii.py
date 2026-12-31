@@ -36,9 +36,13 @@ def porownaj(gt, o):
     return dict(e=Lv.distance(gt, o), n=len(gt), zl=zl, zn=n, li=sum(A.values()), lz=sum((A - B).values()), ld=sum((B - A).values()))
 
 
+AWARIE = []
 def czytaj(f, td, lg):
-    r = subprocess.run(["tesseract", f, "-", "--psm", "7", "--tessdata-dir", td, "-l", lg], capture_output=True, text=True, env=dict(os.environ, OMP_THREAD_LIMIT="1"))
-    if r.returncode: raise SystemExit("tesseract: " + r.stderr[-300:])
+    """Awaria czytnika na pojedynczej linii (dwa razy z rzędu) = pusty odczyt, policzony i wypisany; powyżej 0,5% linii pomiar jest nieważny."""
+    for _ in range(2):
+        r = subprocess.run(["tesseract", f, "-", "--psm", "7", "--tessdata-dir", td, "-l", lg], capture_output=True, text=True, errors="replace", env=dict(os.environ, OMP_THREAD_LIMIT="1"))
+        if not r.returncode: break
+    else: AWARIE.append((os.path.basename(f), td, r.returncode, r.stderr[-200:].strip())); return ""
     return unicodedata.normalize("NFC", " ".join(r.stdout.split()))
 
 
@@ -69,6 +73,9 @@ def main():
             X.sort(); wyn[g]["roznica"] = [round(cer(R[b]) - cer(R[a]), 3), round(X[25], 3), round(X[974], 3)]; print(f"różnica CER {b} − {a}: {wyn[g]['roznica'][0]:+.2f} pkt (95%: {X[25]:+.2f} do {X[974]:+.2f})")
             za, zb = wyn[g]["modele"][a]["znaki"], wyn[g]["modele"][b]["znaki"]; gorzej = [k for k in za if zb[k][0] > za[k][0]]
             print(f"rodzaje znaków, w których {b} przegrywa z {a}: " + ("; ".join(f"{k} {za[k][0]}→{zb[k][0]} z {za[k][1]}" for k in gorzej) or "brak"))
+    n = sum(g["linii"] for g in wyn.values()) * len(M)
+    if AWARIE: print(f"⚠ CER: awarie czytnika {len(AWARIE)} z {n} odczytów, liczone jako pusty odczyt: " + "; ".join(f"{f} ({t}, kod {k}{', ' + e if e else ''})" for f, t, k, e in AWARIE[:10]))
+    if len(AWARIE) > 0.005 * n: raise SystemExit("za dużo awarii czytnika, pomiar nieważny")
     json.dump(wyn, open(wyj, "w"), ensure_ascii=False, indent=0)
 
 

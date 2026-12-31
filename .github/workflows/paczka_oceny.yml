@@ -2,7 +2,7 @@ name: Paczka oceny do wydania (zaszyfrowana)
 # KonwerterPDF tests/korpus/pakuj_ocena.sh → paczka/ocena_<wersja>.{tar.xz.aes,klucz} → wydanie „modele” (tylko nowe nazwy). Potem paczka/ znika z gałęzi.
 on:
   push:
-    branches: [claude/trening-ocr-czysty]
+    branches: ['claude/paczka-**']      # osobna gałąź: duży plik nie trafia do historii gałęzi z PR
     paths: ['paczka/**']
 permissions:
   contents: write
