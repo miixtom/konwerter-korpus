@@ -2,7 +2,7 @@ name: Ocena doświadczenia eng w całej aplikacji
 # Zasady odczytu: dane/czyste/HIPOTEZA-ENG.md, „Trzecie doświadczenie”. Jawne są tylko liczby i identyfikatory publicznych dokumentów.
 on:
   push:
-    branches: [claude/ocr-krok]
+    branches: [claude/ocr-krok, claude/krok-sf10]
     paths: [ocena_krok.conf]
 permissions: { contents: write, actions: read }
 env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: ocena_krok.conf }
@@ -42,4 +42,4 @@ jobs:
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
-          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; python3 skrypty/podsumuj_krok.py j
+          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; python3 skrypty/podsumuj_krok.py j; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
