@@ -136,3 +136,10 @@ W SF część linii ma jednocześnie słaby tekst i śmieci obok.
 - Jeżeli najlepszy wariant ma średnią stosunków powyżej 1,05, próby rozstrzygającej nie zaczynamy, tylko przedstawiamy właścicielowi wniosek.
 
 **Ograniczenia.** Dokumenty „dobor” były już oglądane i służyły do wyboru, więc dobry wynik tutaj nie jest dowodem jakości. Dziesięć prawdziwych porównań naraz zwiększa szansę przypadkowego zwycięzcy; dlatego rozstrzyga dopiero osobny zestaw.
+
+**Powtórka przebiegu (31.12.2026, przed oceną w dokumentach).** Pierwszy przebieg (52834281324) nie nadaje się do odczytu, bo zawiodło narzędzie, a nie przepisy:
+- punkty wypadały nierówno (np. S1a: 35 400, 36 800, 39 700 i 40 000 zamiast 25, 30, 35 i 40 tys.), więc `sr4` nie znaczyło tego samego w każdym wariancie. Przyczyna: wiersz oceny trenera bez ukośników czytany jako postęp;
+- F1b i K3a nie zapisały modelu: `lstmtraining` padł przy zamykaniu, już po 40 000 przykładów;
+- dodatkowy pomiar linii ze śmieciami przerywała awaria czytnika. Teraz taka linia liczy się jako pusty odczyt, jest wypisana, a powyżej 0,5% pomiar jest nieważny.
+
+Warianty, ziarna, liczba przykładów i zasady odczytu bez zmian. Trening jest powtarzalny (dwa przebiegi na małych danych: identyczne wyniki w każdym punkcie), więc powtórka odtwarza te same treningi z punktami co 5000, a nie losuje od nowa. Przed decyzją o powtórce widziano tylko wyniki na liniach „dobor”, nie w dokumentach.

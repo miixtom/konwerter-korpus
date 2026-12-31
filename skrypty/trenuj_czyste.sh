@@ -72,26 +72,32 @@ combine_tessdata -e ofic/float/$LG.traineddata $W/$LG.lstm >/dev/null 2>&1; echo
 RL="--reset_learning_rate"; [ -z "${STARY_KROK:-}" ] || RL=
 OMP_THREAD_LIMIT=${WATKI:-$P} timeout $((MIN * 60)) lstmtraining --model_output $W/m --continue_from $W/$LG.lstm --old_traineddata ofic/float/$LG.traineddata --traineddata $ST --learning_rate $LR $RL \
   --train_listfile $W/tr.lst --eval_listfile $W/do.lst --max_iterations ${PRZYKLADY:-10000000} --target_error_rate 0.0001 > $W/trening.log 2>&1 & TP=$!
+# postęp „z błędem/przykładów/pobranych”; wiersz oceny („At iteration 11457, stage 1”) nie ma ukośników i nie jest postępem
+postep() { grep -aoE 'At iteration [0-9]+/[0-9]+/[0-9]+' $W/trening.log | tail -1 | cut -d' ' -f3; }
 k=0; naj=999; NK=""; bez=0; KR=$((MIN * 6)); [ $KR -ge 20 ] || KR=20
 punkt() { # punkt modelu → int8 → błąd na części „dobor” (średnia grup); zatrzymanie po 4 punktach z rzędu bez poprawy
   k=$((k + 1)); local d=$W/k/$k; mkdir -p $d; cp $W/m_checkpoint $d/c.ckpt
   lstmtraining --stop_training --continue_from $d/c.ckpt --traineddata $ST --model_output $d/$LG.float >/dev/null 2>&1; cp $d/$LG.float $d/$LG.traineddata; combine_tessdata -c $d/$LG.traineddata >/dev/null 2>&1
   [ -z "${MIGAWKI:-}" ] || combine_tessdata -e $d/$LG.float $d/$LG.lstm >/dev/null 2>&1
   python3 skrypty/pomiar_linii.py $W/do $LG 1600 $d/dobor.json m=$d > /dev/null; local s=$(python3 -c "import json; d=json.load(open('$d/dobor.json')); w=[g['modele']['m']['cer'] for g in d.values()]; print(round(sum(w)/len(w),3), *w)")
-  echo "punkt $k ($(min) min, z błędem/przykładów/pobranych $(grep -oE 'At iteration [0-9/]+' $W/trening.log | tail -1 | cut -d' ' -f3)): dobór $s; liczby złe/dodane $(python3 -c "import json; print(*[f\"{g} {v['modele']['m']['liczby_zle']}/{v['modele']['m']['liczby_dodane']}\" for g,v in json.load(open('$d/dobor.json')).items()])")"
+  echo "punkt $k ($(min) min, z błędem/przykładów/pobranych $(postep)): dobór $s; liczby złe/dodane $(python3 -c "import json; print(*[f\"{g} {v['modele']['m']['liczby_zle']}/{v['modele']['m']['liczby_dodane']}\" for g,v in json.load(open('$d/dobor.json')).items()])")"
   if python3 -c "exit(not ${s%% *} < $naj)"; then naj=${s%% *}; NK=$k; bez=0; else bez=$((bez + 1)); fi; }
-przykl() { grep -oE 'At iteration [0-9/]+' $W/trening.log | tail -1 | cut -d/ -f2 | grep . || echo 0; }
+przykl() { local p; p=$(postep) || true; p=${p#*/}; echo ${p%%/*} | grep . || echo 0; }
 NAST=${PUNKT_CO:-0}; ZATRZ=
 while kill -0 $TP 2>/dev/null; do
+  if [ $NAST -gt 0 ] && [ -n "${PRZYKLADY:-}" ] && [ $NAST -ge $PRZYKLADY ]; then break; fi      # ostatni punkt dopiero po zakończeniu trenera, nie dwa razy
   if [ $NAST -gt 0 ]; then while kill -0 $TP 2>/dev/null && [ $(przykl) -lt $NAST ]; do sleep 5; done; kill -0 $TP 2>/dev/null || break; NAST=$((NAST + PUNKT_CO))
   else for _ in $(seq $((KR / 10))); do sleep 10; kill -0 $TP 2>/dev/null || break; done; fi
   [ -s $W/m_checkpoint ] && punkt; [ -n "${MIGAWKI:-}" ] || [ $bez -lt 4 ] || { echo "zatrzymanie: 4 punkty bez poprawy"; ZATRZ=1; kill $TP; break; }; done; KT=0; wait $TP || KT=$?
+# lstmtraining potrafi paść przy samym zamykaniu, już po ostatnim punkcie („Finished!”, wątek czytający linie); nauka jest wtedy pełna
+if [ $KT != 0 ] && [ -n "${PRZYKLADY:-}" ] && grep -aq "^Finished!" $W/trening.log && [ $(przykl) -ge $PRZYKLADY ]; then echo "trener: awaria przy zamykaniu (kod $KT), wszystkie $PRZYKLADY przykładów zapisane"; KT=0; fi
 # 0 = zadana liczba przykładów, 124 = koniec czasu; każdy inny kod to awaria trenera
 [ $KT = 0 ] || [ $KT = 124 ] || [ -n "$ZATRZ" ] || { echo "::error::trener przerwany, kod $KT"; tail -20 $W/trening.log; exit 1; }
 [ -z "${PRZYKLADY:-}" ] || [ $KT = 0 ] || { echo "::error::za mało czasu: $(przykl) z $PRZYKLADY przykładów"; exit 1; }
-[ -n "${STARY_KROK:-}" ] || grep -q "Set learning rate to" $W/trening.log || { echo "::error::krok uczenia nie został ustawiony"; exit 1; }
+[ -n "${STARY_KROK:-}" ] || grep -aq "Set learning rate to" $W/trening.log || { echo "::error::krok uczenia nie został ustawiony"; exit 1; }
 [ $NAST = 0 ] || punkt                                               # ostatni punkt z końca treningu
-grep -oE "At iteration.*skip ratio=[0-9.]+%" $W/trening.log | awk 'NR % 40 == 0' | cut -c1-150 | tail -25; grep -c "Can't encode" $W/trening.log || true
+[ $NAST = 0 ] || [ -z "${PRZYKLADY:-}" ] || [ $k = $(((PRZYKLADY + PUNKT_CO - 1) / PUNKT_CO)) ] || { echo "::error::punktów $k zamiast $(((PRZYKLADY + PUNKT_CO - 1) / PUNKT_CO))"; exit 1; }
+grep -aoE "At iteration.*skip ratio=[0-9.]+%" $W/trening.log | awk 'NR % 40 == 0' | cut -c1-150 | tail -25; grep -ac "Can't encode" $W/trening.log || true
 [ $k -gt 0 ] || { tail -20 $W/trening.log; exit 1; }
 if [ -n "${MIGAWKI:-}" ]; then for i in $(seq $k); do mkdir -p $W/mig/$i; cp $W/k/$i/$LG.traineddata $W/mig/$i/; done; echo "$k $NK" > $W/mig/punkty.txt
   # średnia wag ostatnich 2 i 4 punktów (srednia_wag.py): osobne migawki „sr2” i „sr4”, zawsze te same, bez wybierania po wyniku
