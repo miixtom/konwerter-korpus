@@ -15,6 +15,13 @@
 
 **K i N przegrywają przez kilka stron, na których znika cały fragment.** `PLOS-journal.pcbi.1011753_enp1`: −95 pkt wyrazów i +126 zgubionych liczb w Kb, Nb i Nz, a w Ka i Na nic. `DOI-10-58830-ozgur-pub709_enp1`: dokładnie −15 pkt i +60 w ośmiu różnych modelach. Skok „wszystko albo nic” wygląda na decyzję o całym fragmencie strony, a nie na gorsze czytanie liter ❓. M, bez znaku, nie ma ani jednej takiej strony.
 Po fakcie, bez 16 dokumentów ze skokiem wyrazów ponad 6 pkt w którymkolwiek modelu (policzone tylko do diagnozy, nie zmienia wyniku): Nz ma stosunki 0,94, 0,83, 0,87 i 0,97, wyrazy w każdej grupie od +0,21 pkt.
+**Przyczyna znaleziona (podgląd 53183879716, modele obecny, Mz, Nz, tryb `eng`): fragment ginie w decyzji aplikacji, nie w czytaniu liter.** Nz na wycinku czytanym bokiem albo na grafice daje same „¤”. Po usunięciu znaku zostaje kilka pewnych słów i średnia pewność rośnie, więc aplikacja uznaje odczyt za dobry:
+- `PLOS-journal.pcbi.1011753_enp1`: „obrót 90° (pewność 69 → 86)”, wyrazy 95,4 → 0. Obecny i Mz obrót odrzuciły.
+- `NASA-20110008429_enp1`, strona 2: „obrót 90° (pewność 0 → 60)”.
+- `DOI-10-58830-ozgur-pub709_enp1`: obszar uznany za ilustrację („pewność 91”), usunięte 45 wierszy; u obecnego w tym miejscu jest odrzucona tabela i tekst zostaje.
+
+Poprawka ogólna: usunięty znak liczyć jako słowo o pewności 0 w średniej (`OcrRes.conf`), a obrót i ilustrację przyjmować tylko, gdy po znaku zostaje dość słów. ❓ Pozostałych 13 stron nie sprawdzono. Po poprawce nowa ocena gotowych modeli K i N z progami zapisanymi przed startem; to nowa próba, nie zaliczenie tej.
+
 **Więcej starych książek bez znaku „¤” nie usuwa dopisanych liczb:** M ma ich na starych angielskich 234 przy 187 obecnego.
 
 ## Piąte doświadczenie: malejący krok, znak śmieci, linie sztuczne (1.01.2027)
