@@ -1,0 +1,30 @@
+name: Zestaw próby rozstrzygającej, stare druki
+# Dokumenty tylko zaszyfrowane (KLUCZ); jawny jest rejestr źródeł z licencjami.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [zestaw_rozstrz.conf]
+permissions: { contents: read }
+env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { s: "${{ steps.p.outputs.s }}", k: "${{ steps.p.outputs.k }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./zestaw_rozstrz.conf; { echo "s=$SHARDY"; echo "k=$KSIAZEK"; } >> $GITHUB_OUTPUT
+  dokumenty:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy: { fail-fast: false, max-parallel: 10, matrix: { x: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz; bash skrypty/oficjalne.sh ofic; t=stare-${{ matrix.x.l }}-${{ matrix.x.i }}
+          OFIC=$PWD/ofic/int8 CZAS=170 KSIAZEK=${{ needs.plan.outputs.k }} CZESC=${{ matrix.x.i }}/${{ matrix.x.n }} ROZSTRZ="wikizrodla.kand.jsonl wikizrodla2.kand.jsonl" python3 -W ignore skrypty/dobor_dok.py stare ${{ matrix.x.l }} w
+          mkdir a; tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$t.tar.enc; cp w/zrodla.jsonl a/$t.zrodla.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: "dok-stare-${{ matrix.x.l }}-${{ matrix.x.i }}", path: a/, retention-days: 90 }

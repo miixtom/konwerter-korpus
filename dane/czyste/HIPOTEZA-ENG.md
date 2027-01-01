@@ -215,3 +215,28 @@ Przy prawdziwym śmieciu z brzegu K i N mają we wzorcu „¤”, M ma sam tekst
 
 **Ograniczenia.** „Dobor” służył już do wielu wyborów, a trzy przepisy naraz zwiększają szansę przypadku. Zaliczenie nie jest dowodem jakości: po pełnym treningu rozstrzyga osobny zestaw nieoglądanych książek, z progami zapisanymi przed jego oceną.
 
+
+---
+
+# Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
+
+**Skąd wielkość próby.** Rozrzut różnic między modelami na dziełach z „dobor” (Jcz wobec obecnego), 3000 losowań, `skrypty/moc_rozstrz.py`. Dane: `ocena/dobor_J_dok.tsv`.
+
+**Zasada „w każdej z czterech grup górna granica 95% ≤ 1,05” jest niewykonalna.** Przy 200, 100, 50 i 100 dziełach przepuszcza model lepszy o 5% w 4% prób. Dla samych liczb zgubionych i zmienionych w starych angielskich trzeba by ponad 2500 dzieł, bo na 44 dzieła przypadają tylko 62 takie błędy.
+
+**Propozycja.** Zestaw: 200 starych angielskich, 100 starych polskich, 50 współczesnych z Biblioteki Nauki, 100 współczesnych spoza niej. Jeden odczyt, jeden model wybrany wcześniej. Losowanie parami całych dzieł. Wszystkie warunki naraz:
+1. Średnia czterech stosunków błędów w liczbach: górna jednostronna granica 95% najwyżej 1,05.
+2. Średnia czterech różnic zgodności wyrazów: dolna granica 95% co najmniej −0,30 pkt.
+3. Strażnik grup: w żadnej grupie nie ma dowodu szkody, czyli dolna granica 95% stosunku błędów (wszystkich oraz zgubionych i zmienionych) nie przekracza 1,05, a górna różnicy wyrazów nie spada poniżej −0,30 pkt.
+4. W żadnej grupie stosunek wszystkich błędów nie przekracza 1,10.
+Zgubione i zmienione osobno raportujemy z przedziałem. Przedział przecinający próg to wynik nierozstrzygnięty, nie zaliczenie.
+
+| Prawdziwy stosunek | Zasada na grupę | Propozycja |
+|---|---:|---:|
+| 0,95 | 4% | 87% |
+| 1,00 | 0% | 72% |
+| 1,05 | 0% | 5% |
+
+**Ograniczenia.** Średnia czterech grup może ukryć stratę w jednej; łagodzą to warunki 3 i 4, ale przy tej wielkości nie wykluczają straty kilku procent. Rozrzut policzono z jednego przepisu i 166 dzieł, a prawdziwą różnicę wyrazów przyjęto jako zero.
+
+**Zbieranie starych druków** (`zestaw_rozstrz.yml`): dzieła spoza obu rund linii i spoza „dobor”, po jednym tomie, bez współczesnych aktów i wyroków. Odtąd nie wolno ich użyć w treningu ani oglądać.
