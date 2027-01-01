@@ -15,10 +15,11 @@ def clean(t):
     return t
 
 def join_pages(pages):
-    out = []
+    out = []; n0 = None
     for p in pages:
+        obok = n0 is None or p.get("n") is None or p["n"] == n0 + 1; n0 = p.get("n")      # wyraz przenosi się tylko na następną stronę, nie na odległą
         paras = [clean(x) for x in p["paras"] if x.strip()]
-        if out and paras and re.search(r"\w[-‐­]$", out[-1]) and re.match(r"[a-ząćęłńóśźż]", paras[0]):
+        if obok and out and paras and re.search(r"\w[-‐­]$", out[-1]) and re.match(r"[a-ząćęłńóśźż]", paras[0]):
             out[-1] = out[-1][:-1] + paras[0]; paras = paras[1:]
         out += paras
     return out

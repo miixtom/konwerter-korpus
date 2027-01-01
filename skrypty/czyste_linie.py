@@ -80,6 +80,7 @@ def sprawdz_linie(kat, lang):
     (podobieństwo bez ogonków 0,6), żeby nie wyrzucać linii trudnych; cały dokument odpada, gdy zła jest co trzecia linia."""
     fs = sorted(glob.glob(f"{kat}/*/*.jpg")); dok = collections.defaultdict(list)
     def jeden(f):
+        if f.endswith("tj.jpg"): return f, "¤", None                       # sam śmieć: nie ma tekstu do porównania (trudne_brzegi.py)
         t = norm(open(f[:-4] + ".gt.txt", encoding="utf-8").read())
         if len(t) < 3: return f, t, "krótka"
         if ZEPSUTE.search(t): return f, t, "zepsuty zapis znaków"
@@ -187,10 +188,16 @@ def stare(lang, sh, nsh, W, O, rej):
     print("powody:", dict(ODRZ)); print("diagnostyka:", collections.Counter(re.sub(r"https?://\S+|\d{4,}", "…", x)[:90] for x in P.DIAG).most_common(8), flush=True)
     if not META: raise SystemExit("żadnej książki")
     env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "30"))
-    subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True); shutil.rmtree(f"{W}/raw/docs")
+    subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True)
+    if os.environ.get("STRONY"): shutil.move(f"{W}/raw/docs", os.environ["STRONY"])      # obrazy stron do archiwum: nowy sposób wycinania nie wymaga wtedy pobierania
+    else: shutil.rmtree(f"{W}/raw/docs")
     n = os.cpu_count() or 2
-    pr = [subprocess.Popen([sys.executable, f"{SK}/k4_linie.py"], env=dict(env, OUT=f"{W}/l", SHARD=str(i), NSHARD=str(n)), stdout=subprocess.DEVNULL) for i in range(n)]
+    pr = [subprocess.Popen([sys.executable, f"{SK}/k4_linie.py"], env=dict(env, OUT=f"{W}/l", SHARD=str(i), NSHARD=str(n)), stdout=open(f"{W}/k4_{i}.log", "w")) for i in range(n)]
     if any(p.wait() for p in pr): raise SystemExit("k4_linie.py: błąd")
+    for p in glob.glob(f"{W}/k4_*.log"):
+        for l in open(p, encoding="utf-8"):
+            if l.startswith("TRUDNE "):
+                for k, v in json.loads(l[7:]).items(): ODRZ["trudne: " + k] += v
     for cz in ("trening", "dobor", "test"): os.makedirs(f"{W}/linie/{cz}", exist_ok=True)
     for f in glob.glob(f"{W}/l/test/*"): shutil.move(f, f"{W}/linie/{podzial(META[os.path.basename(f).rsplit('_', 2)[0]])}/")
 

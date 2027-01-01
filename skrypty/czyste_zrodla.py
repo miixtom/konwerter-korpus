@@ -190,6 +190,7 @@ def wikizrodla(wyj):
     zapisz(wyj, "wikizrodla", st, kand)
 
 
+KROTKIE = re.compile(r"(?<!,) vs?\.? (?=[^\W\d])|Public Law|Statutes at Large|Executive Order|\bAct,? \d{4}|\bBill\b|Slip Opinion", re.I)      # kilkustronicowe wyroki i ustawy, zwykle współczesny druk
 def wikizrodla2(wyj, ile="3000", lg="en"):
     """Druga lista Wikiźródeł: tylko indeksy, które serwis sam oznaczył jako skorygowane w całości (pierwsza lista to próba 2000 ze wszystkich, 4 na 5 odpadały z braku korekty)."""
     def api(**p):
@@ -206,7 +207,7 @@ def wikizrodla2(wyj, ile="3000", lg="en"):
             co = dict(cmcontinue=j["continue"]["cmcontinue"])
         st[k] = len(idx) - n0
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane", "czyste", "wikizrodla.kand.jsonl"), encoding="utf-8") as f: byly = {json.loads(l)["indeks"] for l in f}
-    pr = sorted({t for t in idx if t.endswith((".djvu", ".pdf"))} - byly); st["nowych_djvu_pdf"] = len(pr)
+    pr = sorted({t for t in idx if t.endswith((".djvu", ".pdf")) and not KROTKIE.search(t)} - byly); st["nowych_djvu_pdf"] = len(pr)
     if len(pr) < 500: sys.exit(f"za mało indeksów: {st}")
     random.Random(101).shuffle(pr); pr = pr[:int(ile)]; kand = []; c = C.Counter()
     for i in range(0, len(pr), 50):

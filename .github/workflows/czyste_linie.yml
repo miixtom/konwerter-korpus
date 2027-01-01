@@ -9,12 +9,12 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { m: "${{ steps.p.outputs.m }}", tryb: "${{ steps.p.outputs.tryb }}", r: "${{ steps.p.outputs.r }}", n: "${{ steps.p.outputs.n }}", ile: "${{ steps.p.outputs.ile }}", lista: "${{ steps.p.outputs.lista }}", stron: "${{ steps.p.outputs.stron }}", ksiazek: "${{ steps.p.outputs.ksiazek }}" }
+    outputs: { m: "${{ steps.p.outputs.m }}", tryb: "${{ steps.p.outputs.tryb }}", r: "${{ steps.p.outputs.r }}", n: "${{ steps.p.outputs.n }}", ile: "${{ steps.p.outputs.ile }}", lista: "${{ steps.p.outputs.lista }}", trudne: "${{ steps.p.outputs.trudne }}", stron: "${{ steps.p.outputs.stron }}", ksiazek: "${{ steps.p.outputs.ksiazek }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
         run: |
-          . ./czyste.conf; { echo "tryb=$TRYB"; echo "r=$RUNDA"; echo "n=$SHARDY"; echo "ile=$ILE"; echo "lista=${LISTA:-}"; echo "stron=${STRON:-4}"; echo "ksiazek=${KSIAZEK:-30}"; } >> $GITHUB_OUTPUT
+          . ./czyste.conf; { echo "tryb=$TRYB"; echo "r=$RUNDA"; echo "n=$SHARDY"; echo "ile=$ILE"; echo "lista=${LISTA:-}"; echo "trudne=${TRUDNE:-}"; echo "stron=${STRON:-4}"; echo "ksiazek=${KSIAZEK:-30}"; } >> $GITHUB_OUTPUT
           N=$SHARDY RO=$RODZAJE JE=${JEZYKI:-en,pl} python3 -c 'import json,os; print("m="+json.dumps([dict(k=k,l=l,s=s) for s in range(int(os.environ["N"])) for k in os.environ["RO"].split(",") for l in os.environ["JE"].split(",")]))' >> $GITHUB_OUTPUT
           # NOWA_LISTA=<ile>: lista Wikiźródeł powstaje w tym przebiegu; potem trafia do dane/czyste w osobnym commicie
           mkdir -p lista; [ -z "${NOWA_LISTA:-}" ] || { pip install -q requests; python3 skrypty/czyste_zrodla.py wikizrodla2 lista $NOWA_LISTA; }; touch lista/brak
@@ -31,12 +31,12 @@ jobs:
       - name: Narzędzia i oficjalny model (Apache 2.0)
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
-          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidocr==3.10.1 onnxruntime
           bash skrypty/oficjalne.sh ofic
       - uses: actions/download-artifact@v4
         with: { name: lista, path: dane/czyste }
       - name: Linie
-        env: { LISTA: "${{ needs.plan.outputs.lista }}", STRON: "${{ needs.plan.outputs.stron }}", KSIAZEK: "${{ needs.plan.outputs.ksiazek }}", PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", ILE: "${{ needs.plan.outputs.ile }}", PYTHONWARNINGS: ignore, CZAS: "${{ needs.plan.outputs.tryb == 'proba' && '15' || '260' }}" }
+        env: { TRUDNE: "${{ needs.plan.outputs.trudne }}", STRONY: "${{ needs.plan.outputs.trudne && 'strony' || '' }}", LISTA: "${{ needs.plan.outputs.lista }}", STRON: "${{ needs.plan.outputs.stron }}", KSIAZEK: "${{ needs.plan.outputs.ksiazek }}", PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}", ILE: "${{ needs.plan.outputs.ile }}", PYTHONWARNINGS: ignore, CZAS: "${{ needs.plan.outputs.tryb == 'proba' && '15' || '220' }}" }
         run: sleep $((SH * 10)); OFIC=$PWD/ofic/int8 python3 skrypty/czyste_linie.py $K $L $SH $N w
       - name: Archiwum
         env: { KLUCZ: "${{ secrets.KLUCZ }}" }
@@ -45,6 +45,10 @@ jobs:
           A=czyste_linie_$K-${L}_r${R}_$SH; mkdir -p a j; mv w/zrodla.jsonl j/$A.zrodla.jsonl; mv w/odrzucone.json j/$A.odrzucone.json
           tar cf - -C w linie | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/$A.tar.enc
           (cd a; sha256sum *) > j/$A.sha256
+          # obrazy stron tylko jako zaszyfrowany artefakt: inny sposób wycinania wierszy nie wymaga wtedy ponownego pobierania książek
+          mkdir -p s; [ ! -d strony ] || { tar cf - strony | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out s/strony_$K-${L}_r${R}_$SH.tar.enc; ls -la s; }
+      - uses: actions/upload-artifact@v4
+        with: { name: "strony-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: s/, retention-days: 30, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: "enc-${{ matrix.x.k }}-${{ matrix.x.l }}-${{ matrix.x.s }}", path: a/, retention-days: 30 }
       - uses: actions/upload-artifact@v4
@@ -57,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: p, merge-multiple: true }
+        with: { path: p, merge-multiple: true, pattern: "{enc-*,jawne-*,lista}" }
       - run: mv p/*.kand.jsonl dane/czyste/ 2>/dev/null || true; rm -f p/brak p/*.stat.json
       - name: W5, W6, licencje, podział, sumy
         env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", TRYB: "${{ needs.plan.outputs.tryb }}", PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
