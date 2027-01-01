@@ -7,7 +7,7 @@ nowe z LISTA=<plik.jsonl>: wszystkie publikacje z tej listy (źródła spoza Bib
 stare z ROZSTRZ="a.jsonl b.jsonl": próba rozstrzygająca. Dzieła, których nie ma w żadnej rundzie linii ani w dotychczasowej części „dobor”, po jednym tomie; bez współczesnych aktów i wyroków.
 meta.polowa: „w” = wybór wariantu i punktu, „s” = sprawdzian po wyborze; tomy jednego dzieła zawsze razem."""
 import json, os, random, re, shutil, sys
-import czyste_linie as C, licencje, rozlacznosc
+import czyste_linie as C, licencje, magazyn, rozlacznosc
 rodz, lang, W = sys.argv[1:4]; os.makedirs(W, exist_ok=True); L0 = C.lista
 LISTA = os.environ.get("LISTA", "lista.jsonl"); CZESC = [int(x) for x in os.environ.get("CZESC", "0/0").split("/")]
 ROZSTRZ = os.environ.get("ROZSTRZ", "").split(); NIESTARE = re.compile(r"\bvs?\.|\bact\b|executive order|proclamation|fact sheet|gazette|supreme court|\bustaw|rozporz|wyrok|(?<!\d)(?:19[3-9]|20[0-3])\d(?!\d)", re.I)
@@ -18,6 +18,10 @@ if ROZSTRZ:
         for d in (d for f in ROZSTRZ for d in L0(f, l, 0, 1)):
             if C.grupa(d) not in GR and not NIESTARE.search(d["tytul"] + " " + d["indeks"]): K.setdefault(C.grupa(d), d)
         return sorted(K.values(), key=lambda d: C.md("rozstrz1:" + C.grupa(d)))
+    REJ = magazyn.Rejestr(os.environ.get("MAGAZYN", ""), "rozstrz"); os.environ["KRYTERIUM"] = "rozstrz"
+    GR |= {C.grupa(d) for d in REJ.dok.values() if d["rola"] == "rozstrz"}                                  # już zebrane: następne uruchomienie idzie dalej
+    if os.environ.get("ZAPAS"):                              # odłożone w rundzie 2 na „test”: pobrane, nigdy w treningu ani przy wyborze punktu
+        nowe_dziela = lambda l: [d for d in map(json.loads, open(f"{C.CZ}/linie2/zrodla.jsonl", encoding="utf-8")) if d["jezyk"] == l and d["podzial"] == "test" and not NIESTARE.search(d["tytul"] + " " + d["indeks"])]
     C.lista = lambda plik, l, sh, n: nowe_dziela(l)[CZESC[0]::CZESC[1]]
 elif CZESC[1]:
     UZYTE = [json.loads(l) for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")]; GR = {C.grupa(d) for d in UZYTE}
@@ -38,7 +42,7 @@ if rodz == "stare":
     if CZESC[1]:                                             # wzorzec niezgodny z obrazem: ta sama kontrola i ten sam próg co przy liniach treningowych
         C.sprawdz_linie(f"{W}/linie", {"pl": "pol", "en": "eng"}[lang]); import glob; dobre = {os.path.basename(f).rsplit("_", 2)[0] for f in glob.glob(f"{W}/linie/*/*.jpg")}
         for ID in sorted(os.listdir(f"{W}/docs")):
-            if ID not in dobre: print("odrzucony: linie niezgodne z obrazem", ID); shutil.rmtree(f"{W}/docs/{ID}")
+            if ID not in dobre: print("odrzucony: linie niezgodne z obrazem", ID); ROZSTRZ and REJ.werdykt(f"{W}/werdykty.jsonl", ID.rsplit("_", 1)[0], "linie niezgodne z obrazem"); shutil.rmtree(f"{W}/docs/{ID}")
 else:
     import fitz, time, k5_pobierz as K
     K.OUT = W; pelne = K.degrade; PAR = int(os.environ.get("PAR", "6"))

@@ -1,30 +1,42 @@
 name: Zestaw próby rozstrzygającej, stare druki
-# Dokumenty tylko zaszyfrowane (KLUCZ); jawny jest rejestr źródeł z licencjami.
+# Dokumenty tylko zaszyfrowane (KLUCZ); jawny jest rejestr źródeł z licencjami. Każde uruchomienie idzie dalej od miejsca, w którym skończyło poprzednie (magazyn stron).
 on:
   push:
     branches: [claude/eng-dane2]
     paths: [zestaw_rozstrz.conf]
-permissions: { contents: read }
-env: { KLUCZ: "${{ secrets.KLUCZ }}" }
+permissions: { contents: write, actions: read }
+env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { s: "${{ steps.p.outputs.s }}", k: "${{ steps.p.outputs.k }}" }
+    outputs: { s: "${{ steps.p.outputs.s }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./zestaw_rozstrz.conf; { echo "s=$SHARDY"; echo "k=$KSIAZEK"; } >> $GITHUB_OUTPUT
+        run: . ./zestaw_rozstrz.conf; echo "s=$SHARDY" >> $GITHUB_OUTPUT
   dokumenty:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy: { fail-fast: false, max-parallel: 10, matrix: { x: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    env: { L: "${{ matrix.x.l }}", I: "${{ matrix.x.i }}", CZ: "${{ matrix.x.i }}/${{ matrix.x.n }}", ILE_K: "${{ matrix.x.k }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
-          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz; bash skrypty/oficjalne.sh ofic; t=stare-${{ matrix.x.l }}-${{ matrix.x.i }}
-          OFIC=$PWD/ofic/int8 CZAS=170 KSIAZEK=${{ needs.plan.outputs.k }} CZESC=${{ matrix.x.i }}/${{ matrix.x.n }} ROZSTRZ="wikizrodla.kand.jsonl wikizrodla2.kand.jsonl" python3 -W ignore skrypty/dobor_dok.py stare ${{ matrix.x.l }} w
-          mkdir a; tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$t.tar.enc; cp w/zrodla.jsonl a/$t.zrodla.jsonl
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz pypdf; bash skrypty/oficjalne.sh ofic; python3 skrypty/test_magazyn.py
+          mkdir -p rej a; gh release download strony -R $R -p 'indeks_*' -p 'werdykty_*' -D rej || echo "rejestr pusty"; t=stare-$L-$I
+          if [ $I = zapas ]; then CZ=0/1; export ZAPAS=$PWD/zap/strony; mkdir -p zap
+            python3 -c "import json; print('\n'.join('strony/' + json.loads(l)['dok'] for l in open('dane/czyste/linie2/zrodla.jsonl') if json.loads(l)['podzial'] == 'test'))" > lista.txt
+            for i in 0 1 2 3 4 5 6 7 8 9; do gh release download strony -R $R -p "r2_strony_stare-en_r2_$i.tar.enc" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C zap --wildcards -T <(sed 's#$#/*#' lista.txt) 2>/dev/null || true; done; ls $ZAPAS | wc -l; fi
+          OFIC=$PWD/ofic/int8 CZAS=150 KSIAZEK=$ILE_K CZESC=$CZ MAGAZYN=$PWD/rej ROZSTRZ="wikizrodla.kand.jsonl wikizrodla2.kand.jsonl" python3 -W ignore skrypty/dobor_dok.py stare $L w
+          [ ! -s w/werdykty.jsonl ] || cp w/werdykty.jsonl a/werdykty_$t.jsonl
+          if [ "$(ls w/docs 2>/dev/null | wc -l)" -gt 0 ]; then tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$t.tar.enc; cp w/zrodla.jsonl a/$t.zrodla.jsonl; fi; ls -la a
       - uses: actions/upload-artifact@v4
-        with: { name: "dok-stare-${{ matrix.x.l }}-${{ matrix.x.i }}", path: a/, retention-days: 90 }
+        with: { name: "dok-stare-${{ matrix.x.l }}-${{ matrix.x.i }}", path: a/, retention-days: 30, if-no-files-found: ignore }
+  magazyn:
+    needs: dokumenty
+    if: always() && needs.dokumenty.result != 'skipped'
+    uses: ./.github/workflows/magazyn.yml
+    with: { zrodla: "${{ github.run_id }}:rozstrz_${{ github.run_id }}:dok-stare-*" }
+    secrets: inherit

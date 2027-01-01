@@ -11,7 +11,7 @@ Podział według dokumentu (tomy tego samego dzieła razem), nigdy według linii
 import collections, difflib, functools, glob, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
-import licencje, rozlacznosc
+import licencje, magazyn, rozlacznosc
 CZ = os.path.join(SK, "..", "dane", "czyste")
 ODRZ = collections.Counter()
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "240"))
@@ -31,6 +31,12 @@ def grupa(d):
 def dobor2():
     """Stare książki użyte do oceny drugiej krótkiej próby: odtąd nigdy w treningu, także inne tomy tego dzieła."""
     return {grupa(json.loads(l)) for l in open(f"{CZ}/dobor_stare2.jsonl", encoding="utf-8")}
+
+
+@functools.lru_cache(None)
+def rozstrz():
+    """Dzieła zamrożone dla próby rozstrzygającej: nigdy więcej w zbieraniu linii."""
+    f = f"{CZ}/rozstrz_stare.jsonl"; return {grupa(json.loads(l)) for l in open(f, encoding="utf-8")} if os.path.exists(f) else set()
 
 
 def podzial(d):
@@ -135,31 +141,29 @@ def nowe(lang, sh, nsh, W, O, rej):
         for f in glob.glob(f"{W}/l/{cz}/trening/*"): shutil.move(f, f"{W}/linie/{cz}/")
 
 
+def zapas(kat, L, lang, W, O, rej, META):
+    """Książki z magazynu zamiast z sieci: katalog <ID>/ z obrazami stron i wzorcem. Suma obrazów musi się zgadzać z rejestrem źródeł."""
+    for d in L:
+        ID = f"{d['id']}_{lang}"; D = f"{kat}/{ID}"
+        if not os.path.isdir(D): ODRZ["dok.: brak w zapasie"] += 1; continue
+        b = b"".join(open(f, "rb").read() for f in sorted(glob.glob(f"{D}/p*.jpg")))
+        if licencje.sumy(b)["sha256"] != d["sha256"]: ODRZ["dok.: suma stron inna niż w rejestrze"] += 1; continue
+        if rozlacznosc.kolizja(d, O): ODRZ["dok.: zestaw oceny (W6)"] += 1; continue
+        if not rej.dodaj(d["adres"], d["licencja"], d["autor"], d["tytul"], b, **{k: d[k] for k in ("id", "indeks", "sha1_pliku", "dok", "jezyk", "zrodlo", "podzial", "suma_z", "strony")}): ODRZ["dok.: rejestr licencji"] += 1; continue
+        shutil.copytree(D, f"{W}/raw/docs/{ID}"); META[ID] = d; ODRZ["dok.: przyjęty"] += 1
+
+
 def stare(lang, sh, nsh, W, O, rej):
     os.environ.update(OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
     chce = int(os.environ.get("KSIAZEK", "30")); chce = min(chce, int(os.environ.get("ILE", "9999"))); stron = int(os.environ.get("STRON") or 4); L = iter(lista(os.environ.get("LISTA") or "wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
-    SUMY = threading.local(); POBIERANIE = threading.Lock()
-    def get(url):
-        """Jeden plik naraz; przy 429 czekamy tyle, ile każe serwer (Retry-After), a bez wskazówki 90 s."""
-        b = None
-        with POBIERANIE:
-            for _ in range(10):
-                r = P.S.get(url, timeout=600); time.sleep(2)
-                if r.status_code == 200: b = r.content; break
-                P.DIAG.append(f"HTTP {r.status_code}, Retry-After {r.headers.get('Retry-After', 'brak')}")
-                if r.status_code not in (429, 503) or time.time() > T_END: break
-                w = r.headers.get("Retry-After", ""); time.sleep(min(900, int(w) + 5 if w.isdigit() else 90))
-        if b is not None and hashlib.sha1(b).hexdigest() != SUMY.sha1: raise ValueError("suma skanu inna niż na liście")
-        return b
-    P.get = get
+    REJ = magazyn.Rejestr(os.environ.get("MAGAZYN", ""), os.environ.get("KRYTERIUM") or f"strony{stron}"); P.POBIERACZ = magazyn.Pobieracz(P.S); KONIEC = threading.Event()
     def ksiazka(d):
-        SUMY.sha1 = d["sha1"]
         lic, a, tyt = P.prawa(lang, "File:" + d["indeks"].split(":", 1)[1])
         if licencje.ocen(lic)[0] is None: return "licencja: " + licencje.ocen(lic)[1]
         if rozlacznosc.kolizja(d, O): return "zestaw oceny (W6)"
         s = P.book(lang, d["indeks"], "probka" if stron == 4 else "pary", stron, None)
         if not s: return "za mało stron po korekcie"
-        r = P.render_pages(lang, s[0]["file"], [p["n"] for p in s])
+        r = P.render_pages(lang, s[0]["file"], [p["n"] for p in s], d["sha1"])
         if not r or len(r) != len(s): return "bez obrazu"
         ID = f"{d['id']}_{lang}"; D = f"{W}/raw/docs/{ID}"; b = b"".join(x[0] for x in r)
         if rozlacznosc.kolizja(dict(d, **licencje.sumy(b)), O): return "zestaw oceny (W6/W5)"
@@ -174,19 +178,26 @@ def stare(lang, sh, nsh, W, O, rej):
         # rodzaj „ksiazka”: jeden dokument, bez dzielenia na dwie pary stron
         json.dump(dict(id=ID, jezyk=lang, rodzaj="ksiazka", indeks=d["indeks"]), open(f"{D}/meta.json", "w", encoding="utf-8"), ensure_ascii=False)
     def watek():
-        while time.time() < T_END and len(META) < chce:
+        while time.time() < T_END and len(META) < chce and not KONIEC.is_set():
             with LOCK:
                 d = next(L, None)
                 if d is None: return
+                if d["id"] in REJ.odrz: ODRZ["dok.: odrzucony już wcześniej"] += 1; continue
+                if f"{d['id']}_{lang}" in REJ.dok or grupa(d) in rozstrz(): ODRZ["dok.: już w magazynie"] += 1; continue
                 a = rozlacznosc.tyt(d["autor"])[:40]
                 if aut[a] >= 4: ODRZ["dok.: limit autora"] += 1; continue
                 aut[a] += 1
             try: p = ksiazka(d)
-            except Exception as e: p = str(e) if "suma skanu" in str(e) else "wyjątek " + type(e).__name__
+            except magazyn.Przerwa: p = "serwer odmawia, zostaje na następny raz"; KONIEC.set()
+            except magazyn.BladSerwera: p = "bez obrazu"
+            except Exception as e: p = str(e) if str(e).startswith(("suma skanu", "wąski")) else "wyjątek " + type(e).__name__
+            with LOCK: REJ.werdykt(f"{W}/werdykty.jsonl", d["id"], p)
             with LOCK: ODRZ["dok.: " + (p or "przyjęty")] += 1; aut[a] -= bool(p)
-    W_ = [threading.Thread(target=watek) for _ in range(2)]; [t.start() for t in W_]; [t.join() for t in W_]
+    if os.environ.get("ZAPAS"): zapas(os.environ["ZAPAS"], L, lang, W, O, rej, META)
+    else: W_ = [threading.Thread(target=watek) for _ in range(2)]; [t.start() for t in W_]; [t.join() for t in W_]
+    print("pobieranie:", dict(P.POBIERACZ.stat), f"odstęp {P.POBIERACZ.odstep:.0f} s")
     print("powody:", dict(ODRZ)); print("diagnostyka:", collections.Counter(re.sub(r"https?://\S+|\d{4,}", "…", x)[:90] for x in P.DIAG).most_common(8), flush=True)
-    if not META: raise SystemExit("żadnej książki")
+    if not META: print(f"::warning::{lang} {sh}/{nsh}: żadnej książki"); raise SystemExit(0 if os.environ.get("ROZSTRZ") else 1)
     env = dict(os.environ, K4DOCS=f"{W}/docs", PODZIAL="1", TD=os.environ["OFIC"], TRENING="0", TEST="100000", MAXLINII=os.environ.get("MAXLINII", "30"))
     subprocess.run([sys.executable, f"{SK}/prep_k4.py", f"{W}/raw/docs"], env=env, check=True)
     if os.environ.get("STRONY"): shutil.move(f"{W}/raw/docs", os.environ["STRONY"])      # obrazy stron do archiwum: nowy sposób wycinania nie wymaga wtedy pobierania

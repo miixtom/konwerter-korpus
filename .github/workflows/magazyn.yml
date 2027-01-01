@@ -1,0 +1,31 @@
+name: Magazyn stron
+# Zasady: dane/czyste/MAGAZYN.md. Kopiuje artefakty zbierania do wydania „strony”, dobudowuje brakujące indeksy i podaje stan. Niczego nie usuwa ani nie nadpisuje.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [magazyn.conf]
+  workflow_call:
+    inputs: { zrodla: { type: string, required: true } }
+permissions: { contents: write, actions: read }
+jobs:
+  kopia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    concurrency: { group: magazyn-stron, cancel-in-progress: false }
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", WE: "${{ inputs.zrodla }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail; ZRODLA="$WE"; [ -n "$ZRODLA" ] || . ./magazyn.conf; rozmiar() { gh release view strony -R $R --json assets --jq ".assets[]|select(.name==\"$1\")|.size"; }
+          dodaj() { local s=$(stat -c %s "$1") b=$(rozmiar "$1"); [ -n "$b" ] || { gh release upload strony "$1" -R $R; b=$(rozmiar "$1"); }; [ "$b" = "$s" ] || { echo "::error::$1: w wydaniu ${b:-brak}, tu $s"; exit 1; }; echo "ZAPISANE $1 $s $(sha256sum "$1" | cut -d' ' -f1)"; }
+          gh release view strony -R $R >/dev/null 2>&1 || gh release create strony -R $R --latest=false --title "Strony książek (zaszyfrowane)" --notes "Obrazy i wzorce stron, zapisane na stałe."
+          for z in $ZRODLA; do IFS=: read -r run p wz <<<"$z"
+            for a in $(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[].name'); do case $a in $wz) ;; *) continue;; esac
+              rm -rf d; gh run download $run -R $R -n "$a" -D d
+              for f in d/*; do b=$(basename $f); case $b in werdykty_*) n="werdykty_${run}_${b#werdykty_}";; *) n="${p}_$b";; esac; [ -s "$f" ] || continue; mv "$f" "$n"; dodaj "$n"; rm -f "$n"; done; done; done
+          # indeks każdego archiwum z jego rzeczywistej zawartości
+          mkdir -p zr rej; gh release download strony -R $R -p '*.zrodla.jsonl' -D zr || true; cp dane/czyste/linie2/zrodla.jsonl zr/linie2.jsonl; gh release download strony -R $R -p 'indeks_*' -p 'werdykty_*' -D rej || true
+          for n in $(gh release view strony -R $R --json assets --jq '.assets[].name|select(endswith(".tar.enc"))'); do i=indeks_${n%.tar.enc}.jsonl; [ ! -s rej/$i ] || continue
+            case $n in rozstrz*) rola=rozstrz;; *) rola="";; esac
+            gh release download strony -R $R -p "$n" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar tf - | grep -oE '^(strony|docs)/[^/]+/.' | cut -d/ -f2 | sort -u | python3 skrypty/magazyn.py indeks "$n" "$rola" $i zr/*.jsonl; dodaj $i; mv $i rej/; done
+          python3 skrypty/magazyn.py stan rej | tee stan.txt; echo "::notice title=magazyn::$(tr '\n' ' ' < stan.txt)"

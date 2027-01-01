@@ -10,7 +10,7 @@ Tylko strony skorygowane albo uwierzytelnione; okładki i strony bez tekstu pomi
 
 Zmienne: N_PL, N_EN (książek-próbek), C_PL, C_EN (książek-ciągów), CIAG (stron w ciągu), CZAS (minuty).
 """
-import os, re, sys, json, time, random, html
+import functools, os, re, sys, json, time, random, html
 import requests
 from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,26 +142,32 @@ def thumb(lang, file_title, n, w0=None):
     return ii.get("thumburl"), ii.get("width", 0)
 
 
-def original(lang, file_title):
-    j = api(lang, action="query", prop="imageinfo", titles=file_title, iiprop="url|size|mime")
+POBIERACZ = None                                             # magazyn.Pobieracz: tylko potrzebne strony, w tempie serwera; brak = cały plik jak dawniej
+
+
+def original(lang, file_title, sha1=None):
+    j = api(lang, action="query", prop="imageinfo", titles=file_title, iiprop="url|size|mime|sha1")
     try: ii = j["query"]["pages"][0]["imageinfo"][0]
     except Exception: return None, 0
+    if sha1 and ii.get("sha1") != sha1: raise ValueError("suma skanu inna niż na liście")
     return ii.get("url"), ii.get("size", 0)
 
 
-def render_pages(lang, file, ns_list):
+def render_pages(lang, file, ns_list, sha1=None):
     """Oryginał DjVu/PDF z Commons (plik z CDN, bez limitów miniatur) → strony JPEG (szer. ≤ 2600 px)."""
     import subprocess, tempfile
     from PIL import Image
-    url, size = original(lang, "File:" + file)
+    url, size = original(lang, "File:" + file, sha1)
     if not url or size > 250_000_000: DIAG.append(f"brak oryginału {file} {size}"); return None
-    data = get(url)
-    if not data: return None
+    data = None if POBIERACZ else get(url)
+    if not data and not POBIERACZ: return None
     out = []
     with tempfile.TemporaryDirectory() as t:
         src = f"{t}/src" + (".djvu" if file.lower().endswith(".djvu") else ".pdf")
-        open(src, "wb").write(data)
-        for n in ns_list:
+        if POBIERACZ:
+            import magazyn; nr = magazyn.pobierz_strony(POBIERACZ, url, size, ns_list, src)
+        else: open(src, "wb").write(data); nr = {n: n for n in ns_list}
+        for n in (nr[x] for x in ns_list):
             if src.endswith(".djvu"):
                 r = subprocess.run(["ddjvu", "-format=tiff", f"-page={n}", src, f"{t}/p.tif"], capture_output=True, timeout=300)
                 f = f"{t}/p.tif"
@@ -173,7 +179,10 @@ def render_pages(lang, file, ns_list):
             im = Image.open(f); im.load()
             if im.mode not in ("L", "RGB"): im = im.convert("RGB")
             if im.width > 2600: im = im.resize((2600, int(im.height * 2600 / im.width)), Image.LANCZOS)
-            if im.width < 1000: DIAG.append(f"wąski {im.width}"); return None
+            if im.width < 1000:
+                DIAG.append(f"wąski {im.width}")
+                if POBIERACZ: raise ValueError("wąski skan")
+                return None
             import io; b = io.BytesIO(); im.save(b, "JPEG", quality=90); out.append((b.getvalue(), im.width))
             os.remove(f)
     return out
@@ -203,12 +212,17 @@ def get(url):
     return None
 
 
-def book(lang, idx_title, kind, n_need, page_ns_prefix):
+@functools.lru_cache(64)
+def stan_korekty(lang, idx_title):
+    """Strony ze środka książki i jakość ich korekty; zapamiętane, bo ten sam tytuł bywa pytany o kilka układów stron z rzędu."""
     pages = index_pages(lang, idx_title)
-    if len(pages) < 12: return None
-    lo, hi = int(len(pages) * 0.12), int(len(pages) * 0.92)
-    mid = pages[lo:hi]
-    q = qualities(lang, mid)
+    if len(pages) < 12: return [], {}
+    mid = pages[int(len(pages) * 0.12):int(len(pages) * 0.92)]; return mid, qualities(lang, mid)
+
+
+def book(lang, idx_title, kind, n_need, page_ns_prefix):
+    mid, q = stan_korekty(lang, idx_title)
+    if not mid: return None
     good = [t for t in mid if q.get(t, 0) >= 3]
     if len(good) < n_need + 2: return None
     gs = set(good)
