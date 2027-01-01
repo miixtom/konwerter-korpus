@@ -188,6 +188,9 @@ def main():
             for l in open(f, encoding="utf-8"):
                 if l.strip(): d = json.loads(l); Z[d["dok"]] = d
         I = sorted({l.strip() for l in sys.stdin if l.strip()}); brak = [i for i in I if i not in Z and i.rsplit("p", 1)[0] not in Z]
+        if rola != "rozstrz" and len(brak) <= 0.1 * len(I):                  # książki bez żadnej dobrej linii nie mają wpisu: wiemy, że są, ale nic z nich nie bierzemy
+            for i in brak: Z[i] = dict(podzial="bez wpisu", id=i.rsplit("_", 1)[0], jezyk=i.rsplit("_", 1)[-1][:2], tytul="", zrodlo="Wikiźródła")
+            brak = []
         if brak or not I: sys.exit(f"::error::{arch}: {len(brak)} z {len(I)} dokumentów bez wpisu w rejestrze źródeł")
         with open(wyj, "w", encoding="utf-8") as h:
             for i in I:

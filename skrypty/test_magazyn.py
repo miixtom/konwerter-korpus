@@ -51,6 +51,9 @@ J = f"{T}/rej"; os.makedirs(J); dz = datetime.date(2027, 1, 1); r = M.Rejestr(J,
 for i, p in (("a", "za mało stron po korekcie"), ("b", "licencja: brak licencji"), ("c", "zestaw oceny (W6)"), ("d", "bez obrazu"), ("e", None)): r.werdykt(w, i, p)
 assert set(M.Rejestr(J, "ciag", dz).odrz) == {"a", "b"} and set(M.Rejestr(J, "pary8", dz).odrz) == {"b"} and not M.Rejestr(J, "ciag", datetime.date(2027, 8, 1)).odrz and not M.Rejestr("").odrz
 Z = f"{T}/z.jsonl"; open(Z, "w").write("".join(json.dumps(dict(dok=x, id=x, jezyk="en", podzial="test")) + "\n" for x in ("A_en", "B_en")))
-def ind(t): return subprocess.run([sys.executable, M.__file__, "indeks", "x.tar.enc", "", J + "/indeks_x.jsonl", Z], input=t, text=True, capture_output=True)
-assert ind("A_en\nB_enp1\n").returncode == 0 and set(M.Rejestr(J).dok) == {"A_en", "B_enp1"} and M.Rejestr(J).dok["A_en"]["rola"] == "test"; assert ind("C_en\n").returncode == 1 and ind("").returncode == 1
+def ind(t, rola=""): return subprocess.run([sys.executable, M.__file__, "indeks", "x.tar.enc", rola, J + "/indeks_x.jsonl", Z], input=t, text=True, capture_output=True)
+assert ind("A_en\nB_enp1\n").returncode == 0 and set(M.Rejestr(J).dok) == {"A_en", "B_enp1"} and M.Rejestr(J).dok["A_en"]["rola"] == "test"
+assert ind("C_en\n").returncode == 1 and ind("").returncode == 1 and ind("A_en\nC_en\n", "rozstrz").returncode == 1
+open(Z, "a").write("".join(json.dumps(dict(dok=f"D{i}_en", id=f"D{i}", jezyk="en", podzial="trening")) + "\n" for i in range(20))); DD = "".join(f"D{i}_en\n" for i in range(20))
+assert ind(DD + "C_en\n").returncode == 0 and M.Rejestr(J).dok["C_en"]["rola"] == "bez wpisu" and ind(DD + "C_en\n", "rozstrz").returncode == 1
 print("magazyn: OK")

@@ -28,7 +28,7 @@ jobs:
           mkdir -p rej a; gh release download strony -R $R -p 'indeks_*' -p 'werdykty_*' -D rej || echo "rejestr pusty"; t=stare-$L-$I
           if [ $I = zapas ]; then CZ=0/1; export ZAPAS=$PWD/zap/strony; mkdir -p zap
             python3 -c "import json; print('\n'.join('strony/' + json.loads(l)['dok'] for l in open('dane/czyste/linie2/zrodla.jsonl') if json.loads(l)['podzial'] == 'test'))" > lista.txt
-            for i in 0 1 2 3 4 5 6 7 8 9; do gh release download strony -R $R -p "r2_strony_stare-en_r2_$i.tar.enc" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C zap --wildcards -T <(sed 's#$#/*#' lista.txt) 2>/dev/null || true; done; ls $ZAPAS | wc -l; fi
+            for a in $(gh release view strony -R $R --json assets --jq '.assets[].name|select(startswith("r2_strony"))'); do gh release download strony -R $R -p "$a" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C zap --wildcards -T <(sed 's#$#/*#' lista.txt) 2>/dev/null || true; done; k=$(ls $ZAPAS | wc -l); [ $k = $(wc -l < lista.txt) ] || { echo "::error::z magazynu wyjęto $k książek z $(wc -l < lista.txt)"; exit 1; }; fi
           OFIC=$PWD/ofic/int8 CZAS=150 KSIAZEK=$ILE_K CZESC=$CZ MAGAZYN=$PWD/rej ROZSTRZ="wikizrodla.kand.jsonl wikizrodla2.kand.jsonl" python3 -W ignore skrypty/dobor_dok.py stare $L w
           [ ! -s w/werdykty.jsonl ] || cp w/werdykty.jsonl a/werdykty_$t.jsonl
           if [ "$(ls w/docs 2>/dev/null | wc -l)" -gt 0 ]; then tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_$t.tar.enc; cp w/zrodla.jsonl a/$t.zrodla.jsonl; fi; ls -la a
