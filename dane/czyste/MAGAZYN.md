@@ -20,12 +20,11 @@ Nic nie jest nadpisywane ani usuwane. Całych plików książek nie trzymamy: s�
 - Jedno żądanie naraz. Po odmowie czekamy tyle, ile każe serwer, i zwalniamy. Po 25 minutach samych odmów część kończy się, a kandydaci zostają na następny raz.
 - Dowód zgodności: `proba_magazynu.py` porównuje sumę stron z rejestrem rundy 2, pobranym dawną metodą. Testy: `test_magazyn.py`.
 
-## ⚠ Stan 1.01.2027, 20:30: pobieranie z Wikimediów wstrzymane
-- **Próba na prawdziwych książkach nieudana:** 0 z 12 pobranych. Serwer odpowiada 429 już na pierwsze żądanie, w trzech przebiegach z rzędu, więc przyczyną nie jest ilość danych pobranych w danym zadaniu. Zgodność sum jest sprawdzona tylko na plikach testowych.
-- **Najbardziej prawdopodobna przyczyna ❓:** program przedstawia się bez danych kontaktowych („open-access-corpus/1.0”), a [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) ich wymagają; do tego maszyny GitHuba mają wspólne adresy. Treść odmowy nie podaje powodu.
-- **Nie obchodzić:** żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit.
-- **Zgoda właściciela 1.01, 21:34:** program podpisuje się w serwisach Wikimediów adresem tego repo (`pobierz_k4.UA`, `czyste_zrodla.PODPIS`). Nigdzie indziej.
-- **Dalej:** najwyżej 2 zadania naraz, najpierw `proba_magazynu.py` na 1 książce, potem 6 i 6.
+## Stan 1.01.2027, 23:35: pobieranie z Wikimediów działa
+- **Podpis rozwiązał odmowy.** Program podpisuje się w serwisach Wikimediów adresem tego repo (`pobierz_k4.UA`, `czyste_zrodla.PODPIS`), nigdzie indziej. Zgoda właściciela: 1.01, 21:34. Wcześniej serwer odpowiadał 429 już na pierwsze żądanie; [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) wymagają kontaktu.
+- **Próba na 12 prawdziwych książkach** (przebieg 53207956677): 12 z 12 zgodnych z rejestrem, 48 żądań, 20 MB, bez odmów.
+- **Próba rozstrzygająca, stare druki:** 210 angielskich (cel 200, komplet) i 66 polskich (cel 100, pobieranie w toku). Współczesnych jeszcze nie ma.
+- **Zasady zostają:** najwyżej 2 zadania naraz, żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit. Gdy odmowy wrócą, przerwać.
 
 ## Zanim ruszy trening po próbie
 Zestaw rozstrzygający zapisać w `dane/czyste/rozstrz_stare.jsonl` (wiersze z indeksów z rolą „rozstrz”). Od tej chwili zbieranie linii pomija te dzieła.
