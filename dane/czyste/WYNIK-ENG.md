@@ -1,5 +1,21 @@
 # Model eng na czystych danych: wynik
 
+## Sprawdzian poprawki aplikacji (1.01.2027, przebieg 53197960133)
+
+**Zgubione fragmenty w większości wróciły.** Dziewięć dokumentów z największą stratą, 24 części, paczka `znak-2c1b875` (KonwerterPDF #403). To sprawdzian poprawki, nie ocena modelu.
+
+| Część | Nz przed | Nz po | Kz przed | Kz po |
+|---|---:|---:|---:|---:|
+| `PLOS-journal.pcbi.1011753_enp1` | −95,4 | +0,5 | | +0,5 |
+| `DOI-10-58830-ozgur-pub709_enp1` | −15,3 | +0,7 | −15,3 | **−15,3** |
+| `NASA-20110008429_enp1` | −9,4 | +0,5 | −10,3 | −0,2 |
+| `NASA-20080018466_enp0` | −9,5 | −0,2 | −9,3 | −0,2 |
+| `BN-35125599_enp1` | −5,9 | +2,4 | −6,2 | +1,5 |
+| `BN-184505_enp3` | | +0,9 | −27,7 | +0,7 |
+| `NASA-20040010797_enp0` | −3,4 | −3,4 | −4,6 | −4,6 |
+
+Liczby: różnica zgodności wyrazów wobec obecnego, pkt; puste = nie było wśród najgorszych. Zostaje strata Kz w `ozgur`: gdy z tabeli w ramce nie wyjdzie siatka, ramka trafia do ilustracji, a 44 dobrze odczytane wiersze z jej obszaru znikają. To ogólny błąd aplikacji, nie znaku.
+
 ## Próba K, N, M na danych z rundy 2 (1.01.2027)
 
 **Wniosek: żaden przepis nie spełnia wszystkich progów, więc pełnego treningu nie ma.** Przebieg 53129906913, 16 z 16 części, progi z `HIPOTEZA-ENG.md` bez zmian.
