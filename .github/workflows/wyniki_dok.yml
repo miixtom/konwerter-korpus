@@ -1,0 +1,15 @@
+name: Wyniki dokumentów w logu
+# Tylko odczyt gotowych wyników (liczby i identyfikatory publicznych dokumentów) do policzenia, ile dzieł trzeba do próby rozstrzygającej.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [wyniki_dok.conf]
+permissions: { contents: read, actions: read }
+jobs:
+  tabela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: . ./wyniki_dok.conf; for r in $PRZEBIEGI; do gh run download $r -R ${{ github.repository }} -p "liczby-*" -D j/$r; done; python3 skrypty/wyniki_dok.py j
