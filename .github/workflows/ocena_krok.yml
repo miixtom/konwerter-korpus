@@ -4,8 +4,10 @@ on:
   push:
     branches: [claude/ocr-krok, claude/krok-sf10]
     paths: [ocena_krok.conf]
+  workflow_call:                                         # duzy_eng.yml: ocena zaraz po treningu, z własnym plikiem ustawień
+    inputs: { konf: { type: string, required: true } }
 permissions: { contents: write, actions: read }
-env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: ocena_krok.conf }
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: "${{ inputs.konf || 'ocena_krok.conf' }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -13,19 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./ocena_krok.conf; { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
+        run: . ./$KONF; { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
   ocena:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    strategy: { fail-fast: false, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    strategy: { fail-fast: false, max-parallel: "${{ fromJson(inputs.konf && '10' || '16') }}", matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
     env: { TRYBY: app, POLSAM: "0", ZRZUTY: "0" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - run: |
-          . ./ocena_krok.conf; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done; ls p/*
+          . ./$KONF; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done; ls p/*
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh $PACZKA
       - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
@@ -38,8 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; . ./ocena_krok.conf; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
+          gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; . ./$KONF; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
-          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; python3 skrypty/podsumuj_krok.py j; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
+          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; [ -n "${DUZY:-}" ] || python3 skrypty/podsumuj_krok.py j; [ -z "${DUZY:-}" ] || python3 skrypty/podsumuj_duzy.py j j/dod; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }

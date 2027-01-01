@@ -1,0 +1,38 @@
+name: Trening eng etapami i ocena w aplikacji
+# Linie z artefaktu „razem” (po bramce W5, W6, licencji). Trzy kolejne zadania na wariant: gdy jednemu skończy się czas, następne wznawia ze stanu. Stan i modele tylko zaszyfrowane.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [duzy_eng.conf]
+permissions: { contents: write, actions: read }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { w: "${{ steps.p.outputs.w }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./duzy_eng.conf; echo "w=$WARIANTY" >> $GITHUB_OUTPUT
+  t1:
+    needs: plan
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 1 }
+    secrets: inherit
+  t2:
+    needs: [plan, t1]
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 2 }
+    secrets: inherit
+  t3:
+    needs: [plan, t2]
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 3 }
+    secrets: inherit
+  ocena:
+    needs: t3
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_duzy.conf }
+    secrets: inherit

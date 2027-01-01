@@ -7,11 +7,13 @@
 # SMIECI_GRUPY=stare: śmieci tylko przy starych liniach. MIGAWKI=1 zapisuje wszystkie punkty int8 (zaszyfrowane) i wyłącza wczesne zatrzymanie. Bez nich przepis jest taki jak w pierwszym podejściu.
 # Krok uczenia: do 30.12.2026 nie działał, bo brakowało --reset_learning_rate i zostawał krok z oficjalnego modelu (0,001, część warstw 0,0005). STARY_KROK=1 odtwarza tamte przebiegi.
 # SLABE=udział linii z kopią o słabym tekście (slaby_tekst.py); ZIARNO=numer losowania składu i kolejności; PRZYKLADY=ile linii ma zobaczyć trener (MIN jest wtedy tylko granicą czasu); PUNKT_CO=co ile linii punkt; WATKI=wątki trenera.
+# ETAPY="0.001:8 0.0003:3 ...": krok:kawałków po KAWALEK przykładów; trening prowadzi etapy.sh (malejący krok, stan do wznowienia), bez wyboru punktu. SMIECI_ZNAK, SMIECI_SAME: smieci_linii.py. TRUDNE=liczba sztucznych linii trudnych (sztuczne_trudne.py).
 # Punkt modelu wybiera część „dobor”; część „test” służy wyłącznie do końcowego pomiaru.
 set -euo pipefail
 LG=$1; MIN=$2; LR=$3; ZES=$4; TRYB=$5; ZN=$6; W=$PWD/tr; O=$PWD/wyniki; P=$(nproc); mkdir -p $W/tr $W/do $W/te $O $W/out/int8; T0=$(date +%s); min() { echo $(( ($(date +%s) - T0) / 60 )); }
 SW=$([ $LG = eng ] && echo en || echo pl); OB=$([ $LG = eng ] && echo pl || echo en)
-bash skrypty/starter.sh $PWD/ofic/float/$LG.traineddata $LG dane/czyste/znaki.txt $W/st; ST=$W/st/$LG/$LG.traineddata
+cp dane/czyste/znaki.txt $W/znaki.txt; [ -z "${SMIECI_ZNAK:-}" ] || echo "$SMIECI_ZNAK" >> $W/znaki.txt
+bash skrypty/starter.sh $PWD/ofic/float/$LG.traineddata $LG $W/znaki.txt $W/st; ST=$W/st/$LG/$LG.traineddata
 python3 - $W $SW $OB $ST $ZES $TRYB <<'PY'
 # Skład treningu: cały własny język (stare i nowe), 12% linii drugiego języka (nazwiska, tytuły, cytaty), strony sztuczne.
 import glob, os, random, shutil, sys, collections
@@ -63,7 +65,7 @@ hy = lambda f: open(f[:-6] + ".gt.txt", encoding="utf-8").read().rstrip().endswi
 while H and sum(map(hy, out)) < 0.12 * len(out): out += rr.sample(H, min(len(H), max(1, int((0.12 * len(out) - sum(map(hy, out))) / 0.88) + 1)))
 rr.shuffle(out); open(W + "/tr.lst", "w").write("\n".join(out) + "\n"); open(W + "/do.lst", "w").write("\n".join(sorted(f for f in glob.glob(W + "/do/*.lstmf") if os.path.getsize(f))) + "\n")
 import hashlib, collections
-rodz = lambda f: "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
+rodz = lambda f: "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "same śmieci" if b(f)[:-6].endswith("zj") else "trudne" if b(f).startswith("SZ-t") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
 suma = hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16]; cel = os.environ.get("SUMA_LISTY") or suma
 if suma != cel: sys.exit(f"lista {suma} inna niż w porównywanym treningu {cel}")
 print("suma listy:", hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16], f"| pierwsze {min(ile, len(out))}:", dict(collections.Counter(b(f)[:2] + " " + rodz(f) for f in out[:ile]).most_common()))
@@ -71,6 +73,7 @@ print(f"lista: {len(out)}, unikatowych {len(L)} (stare {len(S)}, nowe {len(N)}, 
 if min(len(S), len(N)) < int(os.environ.get("MIN_LINII", "2000")): sys.exit("za mało linii")
 PY
 combine_tessdata -e ofic/float/$LG.traineddata $W/$LG.lstm >/dev/null 2>&1; echo "przygotowanie: $(min) min; trening $MIN min, krok $LR"
+if [ -n "${ETAPY:-}" ]; then bash skrypty/etapy.sh $LG $MIN $ZN $ST $T0; exit; fi
 RL="--reset_learning_rate"; [ -z "${STARY_KROK:-}" ] || RL=
 OMP_THREAD_LIMIT=${WATKI:-$P} timeout $((MIN * 60)) lstmtraining --model_output $W/m --continue_from $W/$LG.lstm --old_traineddata ofic/float/$LG.traineddata --traineddata $ST --learning_rate $LR $RL \
   --train_listfile $W/tr.lst --eval_listfile $W/do.lst --max_iterations ${PRZYKLADY:-10000000} --target_error_rate 0.0001 > $W/trening.log 2>&1 & TP=$!
