@@ -2,7 +2,7 @@
 """Dowód na prawdziwych książkach: strony pobrane częściami mają tę samą sumę co strony z całego pliku (rejestr rundy 2). proba_magazynu.py <ile DjVu> <ile PDF>. Jawne są tylko liczby."""
 import json, os, sys, time
 import magazyn, licencje, pobierz_k4 as P
-CZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane", "czyste"); P.POBIERACZ = g = magazyn.Pobieracz(P.S, cierpliwosc=5); zle = ok = 0
+CZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane", "czyste"); P.POBIERACZ = g = magazyn.Pobieracz(P.S, cierpliwosc=90); zle = ok = 0
 L = [json.loads(l) for l in open(f"{CZ}/linie2/zrodla.jsonl", encoding="utf-8") if json.loads(l)["podzial"] == "trening"]
 for k, ile in (("djvu", int(sys.argv[1])), ("pdf", int(sys.argv[2]))):
     for d in [d for d in L if d["indeks"].lower().endswith(k)][7:7 + ile]:

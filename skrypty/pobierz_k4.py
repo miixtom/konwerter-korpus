@@ -16,7 +16,8 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje, rozlacznosc
 
-UA = {"User-Agent": "open-access-corpus/1.0"}
+# Podpis z kontaktem, jak wymagają zasady Wikimediów; zgoda właściciela 1.01.2027, tylko dla serwisów Wikimediów
+UA = {"User-Agent": f"konwerter-korpus/1.0 (https://github.com/miixtom/konwerter-korpus) python-requests/{requests.__version__}"}
 S = requests.Session(); S.headers.update(UA)
 OUT = os.environ.get("OUT", "k4")
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "95"))

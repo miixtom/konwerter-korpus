@@ -13,6 +13,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje as L, rozlacznosc as W6
 S = requests.Session(); S.headers["User-Agent"] = "open-access-survey/1.0"
+PODPIS = f"konwerter-korpus/1.0 (https://github.com/miixtom/konwerter-korpus) python-requests/{requests.__version__}"      # tylko Wikimedia, jak w pobierz_k4.UA
 STARE = 1950            # wydanie do 1950 = „stare”
 OCENA = None
 
@@ -20,7 +21,8 @@ OCENA = None
 def get(u, **k):
     for a in range(4):
         try:
-            r = S.get(u, timeout=180, **k)
+            h = {"User-Agent": PODPIS} if re.match(r"https://[\w.-]+\.(?:wikisource|wikimedia)\.org/", u) else {}
+            r = S.get(u, timeout=180, headers=h, **k)
             if r.status_code == 200: return r
             if r.status_code not in (429, 500, 502, 503): return None
             time.sleep(int(r.headers.get("Retry-After") or 0) or 15 * (a + 1))

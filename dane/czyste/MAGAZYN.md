@@ -24,7 +24,8 @@ Nic nie jest nadpisywane ani usuwane. Całych plików książek nie trzymamy: s�
 - **Próba na prawdziwych książkach nieudana:** 0 z 12 pobranych. Serwer odpowiada 429 już na pierwsze żądanie, w trzech przebiegach z rzędu, więc przyczyną nie jest ilość danych pobranych w danym zadaniu. Zgodność sum jest sprawdzona tylko na plikach testowych.
 - **Najbardziej prawdopodobna przyczyna ❓:** program przedstawia się bez danych kontaktowych („open-access-corpus/1.0”), a [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) ich wymagają; do tego maszyny GitHuba mają wspólne adresy. Treść odmowy nie podaje powodu.
 - **Nie obchodzić:** żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit.
-- **Dalej:** podpis z adresem kontaktowym po zgodzie właściciela, najwyżej 2 zadania naraz, najpierw `proba_magazynu.py` na 1 książce, potem 6 i 6.
+- **Zgoda właściciela 1.01, 21:34:** program podpisuje się w serwisach Wikimediów adresem tego repo (`pobierz_k4.UA`, `czyste_zrodla.PODPIS`). Nigdzie indziej.
+- **Dalej:** najwyżej 2 zadania naraz, najpierw `proba_magazynu.py` na 1 książce, potem 6 i 6.
 
 ## Zanim ruszy trening po próbie
 Zestaw rozstrzygający zapisać w `dane/czyste/rozstrz_stare.jsonl` (wiersze z indeksów z rolą „rozstrz”). Od tej chwili zbieranie linii pomija te dzieła.
