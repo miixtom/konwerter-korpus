@@ -39,7 +39,7 @@ class Pobieracz:
                     self.spij(self.odstep); return r.content, r.status_code == 206
                 if r is not None and r.status_code in (429, 503):
                     self.stat["429"] += 1; self.dobre = 0
-                    if self.stat["429"] == 1: print("odmowa serwera:", r.status_code, {k: v for k, v in r.headers.items() if k.lower() in ("retry-after", "server", "content-type", "x-cache")}, re.sub(r"<[^>]+>|\s+", " ", r.text)[:700], flush=True)      # powód bywa w treści, np. wymagany podpis programu
+                    if self.stat["429"] == 1: print("odmowa serwera:", r.status_code, {k: v for k, v in r.headers.items() if k.lower() in ("retry-after", "server", "content-type", "x-cache")}, re.sub(r"(?s)<style.*?</style>|<[^>]+>|\s+", " ", r.text)[-700:], flush=True)      # powód bywa w treści, np. wymagany podpis programu
                     self.zle_od = self.zegar() if self.zle_od is None else self.zle_od; self.odstep = min(60, self.odstep * 2)
                     w = r.headers.get("Retry-After", ""); self.spij(min(900, int(w) + 2 if w.isdigit() else 60) + self.odstep); continue
                 inne += 1
