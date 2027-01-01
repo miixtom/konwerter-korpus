@@ -1,5 +1,22 @@
 # Model eng na czystych danych: wynik
 
+## Próba K, N, M na danych z rundy 2 (1.01.2027)
+
+**Wniosek: żaden przepis nie spełnia wszystkich progów, więc pełnego treningu nie ma.** Przebieg 53129906913, 16 z 16 części, progi z `HIPOTEZA-ENG.md` bez zmian.
+
+| Próg | K | N | M (bez znaku) |
+|---|---|---|---|
+| 1. stosunek ≤ 1,05 w każdym losowaniu | ✓ 0,979 i 0,942 | ✓ 0,967 i 0,916 | ✓ 1,018 i 1,014 |
+| 2. wyrazy, najgorsza grupa ≥ −0,30 w każdym | ✗ −0,09 i **−1,55** | ✗ −0,08 i **−0,86** | ✓ +0,06 i +0,10 |
+| 3. średnia: błędy w grupie ≤ +5% | ✓ | ✓ | ✗ stare ang. **296** przy granicy 261 |
+| 4. średnia: zgubione i zmienione ≤ +5% | ✗ wsp. spoza BN **1384** przy 1276 | ✗ wsp. spoza BN **1325** przy 1276 | ✓ |
+
+Średnie wag (Kz 0,943, Nz 0,923, Mz 1,025) zgodnie z zapisem nie ratują przepisu.
+
+**K i N przegrywają przez kilka stron, na których znika cały fragment.** `PLOS-journal.pcbi.1011753_enp1`: −95 pkt wyrazów i +126 zgubionych liczb w Kb, Nb i Nz, a w Ka i Na nic. `DOI-10-58830-ozgur-pub709_enp1`: dokładnie −15 pkt i +60 w ośmiu różnych modelach. Skok „wszystko albo nic” wygląda na decyzję o całym fragmencie strony, a nie na gorsze czytanie liter ❓. M, bez znaku, nie ma ani jednej takiej strony.
+Po fakcie, bez 16 dokumentów ze skokiem wyrazów ponad 6 pkt w którymkolwiek modelu (policzone tylko do diagnozy, nie zmienia wyniku): Nz ma stosunki 0,94, 0,83, 0,87 i 0,97, wyrazy w każdej grupie od +0,21 pkt.
+**Więcej starych książek bez znaku „¤” nie usuwa dopisanych liczb:** M ma ich na starych angielskich 234 przy 187 obecnego.
+
 ## Piąte doświadczenie: malejący krok, znak śmieci, linie sztuczne (1.01.2027)
 
 **Wniosek: znak na śmieci skanu to pierwszy przepis z mniejszą liczbą błędów w liczbach niż obecny model (stosunek 0,957), ale gubi wyrazy we współczesnych publikacjach.** To dobór przepisu bez progów, na oglądanych dokumentach. Trening i ocena: przebieg 53083086901.
