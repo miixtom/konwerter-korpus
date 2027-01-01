@@ -216,6 +216,21 @@ Przy prawdziwym śmieciu z brzegu K i N mają we wzorcu „¤”, M ma sam tekst
 **Ograniczenia.** „Dobor” służył już do wielu wyborów, a trzy przepisy naraz zwiększają szansę przypadku. Zaliczenie nie jest dowodem jakości: po pełnym treningu rozstrzyga osobny zestaw nieoglądanych książek, z progami zapisanymi przed jego oceną.
 
 
+# Ocena gotowych K i N po poprawce aplikacji (zapisane 1.01.2027, przed startem)
+
+**To nowa próba, nie zaliczenie poprzedniej.** Poprzednia zostaje niespełniona. Bez treningu i bez zużycia podejścia: te same gotowe modele Ka, Kb, Kz, Na, Nb, Nz oraz obecny, wszystkie w nowej paczce aplikacji. Mz nie wchodzi, bo nie ma znaku.
+
+**Co się zmienia.** Aplikacja sama usuwa „¤”, liczy go jako słowo o pewności 0 i nie obraca strony na podstawie mniej niż 10 słów (KonwerterPDF, `JunkMark`). Nakładka `tesseract_bez_znaku.sh` jest wyłączona (`ZNAK` pusty). Dokumenty „dobor”, 16 części i miara bez zmian. Obecny model też jest mierzony od nowa, bo paczka zawiera późniejsze poprawki z `dev`; wyników nie porównujemy z dawnymi tabelami.
+
+**Progi: te same cztery progi SF10**, osobno dla K i N, liczone wobec obecnego z tego samego przebiegu.
+
+**Decyzja.**
+- Spełni choć jeden przepis: wybieramy ten z niższą średnią stosunku. Jest gotowy do pełnego treningu, który rusza dopiero po próbie sztucznych skanów (`PLAN-SKANY.md`).
+- Nie spełni żaden: pełnego treningu na tych przepisach nie ma. Opis strat i powrót do przepisu albo danych, bez dalszego dopasowywania aplikacji do tych dokumentów.
+- Kz i Nz mierzymy dodatkowo; nie ratują przepisu, który progów nie spełnił.
+
+**Ograniczenie.** ⚠ Przyczynę znaleziono na trzech dokumentach z tego samego zestawu, więc zaliczenie jest słabszym dowodem niż w próbie na nowych książkach. Mówi tylko, czy warto trenować dalej. Jakość rozstrzyga zestaw nieoglądany.
+
 ---
 
 # Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
