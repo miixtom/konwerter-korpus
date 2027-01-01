@@ -1,0 +1,25 @@
+name: Zachowanie pobranych stron
+# Kopiuje zaszyfrowane artefakty do wydania „strony”. Niczego nie usuwa i nie nadpisuje; plik już zapisany jest pomijany, gdy zgadza się rozmiar, inaczej błąd.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [zachowaj_strony.conf]
+permissions: { contents: write, actions: read }
+jobs:
+  kopia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail; . ./zachowaj_strony.conf
+          gh release view strony -R $R >/dev/null 2>&1 || gh release create strony -R $R --latest=false --title "Strony książek (zaszyfrowane)" --notes "Obrazy i wzorce stron z Wikiźródeł, zapisane na stałe. Rejestr źródeł i licencji: dane/czyste."
+          for z in $ZRODLA; do IFS=: read -r run p wz <<<"$z"
+            for a in $(gh api "repos/$R/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[].name'); do case $a in $wz) ;; *) continue;; esac
+              rm -rf d; gh run download $run -R $R -n "$a" -D d
+              for f in d/*; do n="${p}_$(basename $f)"; mv "$f" "$n"; s=$(stat -c %s "$n")
+                b=$(gh release view strony -R $R --json assets --jq ".assets[]|select(.name==\"$n\")|.size")
+                if [ -z "$b" ]; then gh release upload strony "$n" -R $R; b=$(gh release view strony -R $R --json assets --jq ".assets[]|select(.name==\"$n\")|.size"); fi
+                [ "$b" = "$s" ] || { echo "::error::$n: w wydaniu ${b:-brak}, tu $s"; exit 1; }
+                echo "ZAPISANE $n $s $(sha256sum "$n" | cut -d' ' -f1)"; rm -f "$n"; done; done; done
