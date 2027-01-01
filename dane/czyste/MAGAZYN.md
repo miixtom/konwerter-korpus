@@ -20,5 +20,11 @@ Nic nie jest nadpisywane ani usuwane. Całych plików książek nie trzymamy: s�
 - Jedno żądanie naraz. Po odmowie czekamy tyle, ile każe serwer, i zwalniamy. Po 25 minutach samych odmów część kończy się, a kandydaci zostają na następny raz.
 - Dowód zgodności: `proba_magazynu.py` porównuje sumę stron z rejestrem rundy 2, pobranym dawną metodą. Testy: `test_magazyn.py`.
 
+## ⚠ Stan 1.01.2027, 20:30: pobieranie z Wikimediów wstrzymane
+- **Próba na prawdziwych książkach nieudana:** 0 z 12 pobranych. Serwer odpowiada 429 już na pierwsze żądanie, w trzech przebiegach z rzędu, więc przyczyną nie jest ilość danych pobranych w danym zadaniu. Zgodność sum jest sprawdzona tylko na plikach testowych.
+- **Najbardziej prawdopodobna przyczyna ❓:** program przedstawia się bez danych kontaktowych („open-access-corpus/1.0”), a [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) ich wymagają; do tego maszyny GitHuba mają wspólne adresy. Treść odmowy nie podaje powodu.
+- **Nie obchodzić:** żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit.
+- **Dalej:** podpis z adresem kontaktowym po zgodzie właściciela, najwyżej 2 zadania naraz, najpierw `proba_magazynu.py` na 1 książce, potem 6 i 6.
+
 ## Zanim ruszy trening po próbie
 Zestaw rozstrzygający zapisać w `dane/czyste/rozstrz_stare.jsonl` (wiersze z indeksów z rolą „rozstrz”). Od tej chwili zbieranie linii pomija te dzieła.
