@@ -5,7 +5,7 @@ Pobieranie: z serwera idą tylko potrzebne strony (zakresy bajtów pliku DjVu al
 Rejestr (wydanie „strony”): indeks_*.jsonl (co jest w którym archiwum) i werdykty_*.jsonl (kandydaci odrzuceni na podstawie publicznych danych).
   python3 magazyn.py indeks <archiwum> <rola> <wyjście> <zrodla.jsonl...>   lista dokumentów na wejściu, po jednym w wierszu
   python3 magazyn.py stan <katalog z indeks_*.jsonl>                        ile dzieł jest w magazynie"""
-import collections, datetime, glob, io, json, os, struct, subprocess, sys, threading, time
+import collections, datetime, glob, io, json, os, re, struct, subprocess, sys, threading, time
 
 CALY = 4_000_000                                             # mniejszy plik: od razu cały, jednym żądaniem
 BLOK = 262_144
@@ -38,7 +38,9 @@ class Pobieracz:
                     if self.dobre % 10 == 0: self.odstep = max(self.naj, self.odstep * 0.8)
                     self.spij(self.odstep); return r.content, r.status_code == 206
                 if r is not None and r.status_code in (429, 503):
-                    self.stat["429"] += 1; self.dobre = 0; self.zle_od = self.zegar() if self.zle_od is None else self.zle_od; self.odstep = min(60, self.odstep * 2)
+                    self.stat["429"] += 1; self.dobre = 0
+                    if self.stat["429"] == 1: print("odmowa serwera:", r.status_code, {k: v for k, v in r.headers.items() if k.lower() in ("retry-after", "server", "content-type", "x-cache")}, re.sub(r"<[^>]+>|\s+", " ", r.text)[:700], flush=True)      # powód bywa w treści, np. wymagany podpis programu
+                    self.zle_od = self.zegar() if self.zle_od is None else self.zle_od; self.odstep = min(60, self.odstep * 2)
                     w = r.headers.get("Retry-After", ""); self.spij(min(900, int(w) + 2 if w.isdigit() else 60) + self.odstep); continue
                 inne += 1
                 if inne >= 4 or r is not None and r.status_code in (403, 404, 410, 416): raise BladSerwera(f"HTTP {r.status_code}" if r is not None else blad)
