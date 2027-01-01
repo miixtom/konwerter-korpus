@@ -53,6 +53,10 @@ def szukaj(L, o2g, G, wziete, key, HY, im, przypisy, czytaj=None):
         if hi == 0 and bp is None: bp = 0
         if bl is None or bp is None or not (0 <= bl <= lo + 1 and 0 <= bp <= hi + 1) or lo == 0 and bl or hi == 0 and bp: continue
         tekst = " ".join(G[M[0][1] - bl:M[-1][1] + bp + 1]); sm = ("l" if lo and not bl else "") + ("p" if hi and not bp else "")
+        # „severity ?”, „“ Well”: przestankowanie z odstępem jest częścią tekstu, we wzorcu stoi przy wyrazie (obejrzana próbka 1.01: większość dawnych „śmieci na brzegu”)
+        samo = lambda W: all(not key(w[0]) for w in W)
+        if "l" in sm and samo(l[:lo]) and not tekst[0].isalnum(): sm = sm.replace("l", "")
+        if "p" in sm and samo(l[len(l) - hi:]) and not tekst[-1].isalnum(): sm = sm.replace("p", "")
         if len(tekst) < 8 or not (lo or hi): continue
         ILE["kandydat " + ("śmieć" if sm else "tekst")] += 1
         if sm and (przypisy or any(len(key(w[0])) > 3 for w in (l[:lo] if "l" in sm else []) + (l[len(l) - hi:] if "p" in sm else []))): continue

@@ -211,5 +211,7 @@ Przy prawdziwym śmieciu z brzegu K i N mają we wzorcu „¤”, M ma sam tekst
 - Nie spełni ich żaden: pełnego treningu nie ma. Dalej opis strat na dokumentach i kolejne konsylium.
 - Średnie wag dwóch losowań (Kz, Nz, Mz) mierzymy dodatkowo. Nie ratują przepisu, który progów nie spełnił; mówią tylko, czy pełny trening ma kończyć się taką średnią.
 
+**Powtórka przebiegu (1.01.2027, przed jakąkolwiek oceną).** Pierwszy przebieg (53122633312) zatrzymany w trakcie treningu. Podgląd 66 odzyskanych wierszy: same śmieci (22 z 22) i trudny tekst są dobre, ale „śmieć na brzegu” to w ok. 17 z 22 przypadków zwykłe przestankowanie z odstępem, jak w dawnym druku („severity ?”). K i N dostawały tam „¤” przy prawdziwym znaku. Teraz znak śmieci stoi tylko wtedy, gdy wzorzec kończy się z tej strony literą albo cyfrą. Przy okazji ze wzorców Wikiźródeł znika zbędny odstęp po kursywie („Rees .”). Przepisy, ziarna i progi bez zmian.
+
 **Ograniczenia.** „Dobor” służył już do wielu wyborów, a trzy przepisy naraz zwiększają szansę przypadku. Zaliczenie nie jest dowodem jakości: po pełnym treningu rozstrzyga osobny zestaw nieoglądanych książek, z progami zapisanymi przed jego oceną.
 

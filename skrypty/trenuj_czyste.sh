@@ -21,10 +21,16 @@ from PIL import Image
 W, sw, ob, st, zes, tryb = sys.argv[1:]; ZI = os.environ.get("ZIARNO") or ""; rr = random.Random("sklad" + ZI if ZI else 7); al = set("".join(l.split(" ")[0] for l in open(os.path.dirname(st) + "/" + os.path.basename(st)[:3] + ".unicharset", encoding="utf-8").read().split("\n")[1:] if l and not l.startswith("NULL")) + " ")
 def grupa(f): b = os.path.basename(f); return "sz" if b.startswith("SZ-") else ("s" if b.startswith("WS-") else "n") + "-" + b.rsplit("_", 2)[0].rstrip("abc")[-2:]
 poza = collections.Counter(); zp = collections.Counter(); znak = os.environ.get("SMIECI_ZNAK") or ""
+def spacje(t):
+    """Wikiźródła: kursywa i kapitaliki zostawiają odstęp przed znakiem („Rees . Wedded”) i samotny znak na początku wiersza („. Besides”). Wielokropek „. . .” zostaje."""
+    import re
+    t = re.sub(r"(?<=[\w”’)\]]) ([.,;:!?])(?=\s|$)(?!\s[.])", r"\1", t); return re.sub(r"^[.,;:)] (?=\S{2})", "", t) or t
 def tekst(f):
     """Wzorzec linii; przy prawdziwym śmieciu z brzegu (trudne_brzegi.py: …tl, …tp, …tb) ten sam znak co przy sztucznym."""
     t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); k = os.path.basename(f)[:-4].rsplit("_", 1)[-1][-2:]
-    return (znak + " ") * (k in ("tl", "tb")) + t + (" " + znak) * (k in ("tp", "tb")) if znak else t
+    if os.path.basename(f).startswith("WS-"): t = spacje(t)
+    # wzorzec zaczęty lub zakończony przestankowaniem: OCR widział najpewniej ten sam znak z odstępem, a nie śmieć
+    return (znak + " ") * (k in ("tl", "tb") and t[0].isalnum()) + t + (" " + znak) * (k in ("tp", "tb") and t[-1].isalnum()) if znak else t
 def bierz(cz):
     G = collections.defaultdict(list)
     for f in sorted(glob.glob(f"x/**/{cz}/*.jpg", recursive=True)):

@@ -20,6 +20,9 @@ def uruchom(ocr, czyta, przypisy=False, wz=WZ):
 class Brzegi(unittest.TestCase):
     def test_smiec_z_lewej(self): self.assertEqual(uruchom([WZ[0], "1 " + WZ[1], WZ[2]], WZ[1]), [(1, "l", WZ[1])])
     def test_smiec_z_obu(self): self.assertEqual(uruchom([WZ[0], ". " + WZ[1] + " 7", WZ[2]], WZ[1]), [(1, "b", WZ[1])])
+    def test_przestankowanie_z_odstepem(self):
+        wz = [WZ[0], WZ[1] + "?", WZ[2]]; self.assertEqual(uruchom([WZ[0], WZ[1] + " ?", WZ[2]], WZ[1] + " ?", wz=wz), [(1, "t", WZ[1] + "?")])
+        wz = [WZ[0], "“" + WZ[1], WZ[2]]; self.assertEqual(uruchom([WZ[0], "“ " + WZ[1], WZ[2]], WZ[1], wz=wz), [(1, "t", "“" + WZ[1])])
     def test_numer_w_druku(self): self.assertEqual(uruchom([WZ[0], "1 " + WZ[1], WZ[2]], "1 " + WZ[1]), [])
     def test_odsylacz_na_koncu(self): self.assertEqual(uruchom([WZ[0], WZ[1] + " 2", WZ[2]], WZ[1] + "2"), [])
     def test_strona_z_przypisami(self): self.assertEqual(uruchom([WZ[0], "1 " + WZ[1], WZ[2]], WZ[1], True), [])
