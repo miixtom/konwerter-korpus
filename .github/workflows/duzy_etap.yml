@@ -7,13 +7,13 @@ jobs:
   etap:
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", N: "${{ fromJson(inputs.w).n }}", CZ: "${{ inputs.cz }}", SMIECI: "0.15", SMIECI_GRUPY: stare, SLABE: "0.12", SLABE_LICZBY: "2",
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", WARIANT: "${{ fromJson(inputs.w).n }}", CZ: "${{ inputs.cz }}", SMIECI: "0.15", SMIECI_GRUPY: stare, SLABE: "0.12", SLABE_LICZBY: "2",
       ZIARNO: "${{ fromJson(inputs.w).z }}", SMIECI_ZNAK: "${{ fromJson(inputs.w).znak }}", SMIECI_SAME: "${{ fromJson(inputs.w).znak && '0.15' || '' }}", TRUDNE: "${{ fromJson(inputs.w).trudne }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
-          . ./duzy_eng.conf; export KAWALEK ETAPY; ZN=$ZNACZNIK-$N; odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }; mkdir -p stan wy wyniki
-          if [ $CZ -gt 1 ]; then gh run download ${{ github.run_id }} -R $R -n "stan-$N-$((CZ - 1))" -D sp; cp sp/* wy/
+          . ./duzy_eng.conf; export KAWALEK ETAPY; ZN=$ZNACZNIK-$WARIANT; odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }; mkdir -p stan wy wyniki
+          if [ $CZ -gt 1 ]; then gh run download ${{ github.run_id }} -R $R -n "stan-$WARIANT-$((CZ - 1))" -D sp; cp sp/* wy/
             [ ! -e sp/gotowe ] || { echo "trening zakończony w poprzednim zadaniu"; exit 0; }; odsz sp/stan.enc | tar xf -; rm -rf sp wy/*; fi
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr poppler-utils >/dev/null; tesseract --version | head -1; pip install -q pillow rapidfuzz numpy pymupdf img2pdf requests beautifulsoup4; bash skrypty/oficjalne.sh ofic
           gh run download $RAZEM_RUN -R $R -n razem -D d; odsz d/razem.tar.enc | tar xf -; rm -rf d

@@ -245,14 +245,18 @@ def book(lang, idx_title, kind, n_need, page_ns_prefix):
     out = []
     for t in sel:
         body = NOINC.sub("", cont.get(t, "")).strip()
-        if len(re.sub(r"\W", "", body)) < 300: return None   # pusta / ilustracja
+        if len(re.sub(r"\W", "", body)) < 300:               # pusta / ilustracja
+            if kind == "pary": continue                     # przy wielu stronach odpada sama strona, nie książka
+            return None
         paras, fns, tabs, heads = to_gt(render(lang, t, body))
-        if sum(len(p) for p in paras) < 300: return None
+        if sum(len(p) for p in paras) < 300:
+            if kind == "pary": continue
+            return None
         m = re.match(r".*?:(.*)/(\d+)$", t)
         if not m: return None
         out.append(dict(title=t, file=m.group(1), n=int(m.group(2)), quality=q.get(t), paras=paras, fns=fns, tabs=tabs, heads=heads,
                         wiki=body[:20000]))
-    return out
+    return out if len(out) >= min(4, n_need) else None
 
 
 def main():
