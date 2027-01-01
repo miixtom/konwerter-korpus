@@ -1,5 +1,22 @@
 # Model eng na czystych danych: wynik
 
+## Piąte doświadczenie: malejący krok, znak śmieci, linie sztuczne (1.01.2027)
+
+**Wniosek: znak na śmieci skanu to pierwszy przepis z mniejszą liczbą błędów w liczbach niż obecny model (stosunek 0,957), ale gubi wyrazy we współczesnych publikacjach.** To dobór przepisu bez progów, na oglądanych dokumentach. Trening i ocena: przebieg 53083086901.
+
+| Przepis (średnia dwóch losowań) | Stosunek błędów | Błędów razem | Najgorsza grupa, wyrazy |
+|---|---:|---:|---:|
+| **J** malejący krok + znak „¤” | **0,957** | 3718 | **−0,67** (wsp. BN) |
+| T = J + 8 tys. sztucznych linii trudnych | 0,967 | 3808 | −0,48 (wsp. BN) |
+| obecny | 1,000 | 3904 | 0 |
+| D malejący krok | 1,046 | 3900 | −0,05 |
+| SF10 stały krok | 1,084 | 3980 | −0,12 |
+
+- **Malejący krok pomaga:** 1,084 → 1,046 przy tym samym składzie danych. ⚠ D widział też więcej przykładów (70 zamiast 40 tys.), więc to łączny efekt obu zmian.
+- **Znak śmieci usuwa dopisane liczby:** na starych angielskich 196 zamiast 252 w D, na polskich 131 zamiast 183, obecny model ma 187 i 156.
+- **Koszt:** we współczesnych z BN zgubionych i zmienionych liczb jest 614 przy 560, wyrazów −0,45 i −0,89 pkt. ⚠ W tej ocenie aplikacja dostawała odczyt razem ze znakiem „¤”. Ile straty zostaje po jego usunięciu, mierzy osobny przebieg.
+- **Sztuczne linie trudne nie pomagają** wobec J, rezygnujemy z nich.
+
 ## Czwarte doświadczenie: SF10, dodatki z SF1 przy kroku 0,001 (31.12.2026)
 
 **Wniosek: progi niespełnione, kończymy strojenie kroku na tych danych.** W aplikacji zostaje obecny model. Próba nie zużyła podejścia do pełnego treningu, zostają 2 z 3.

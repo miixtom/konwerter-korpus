@@ -29,6 +29,8 @@ przeb() { # wersja model języki [filtr dokumentów]
   for K in k8s k8n; do L=$(ls $K/docs | grep -E "${4:-.}" || true); [ -n "$L" ] || { mkdir -p $K/run/$1; continue; }
     LANGS=$3 TD=/home/claude/td/$2 KDOCS=$Q/$K/docs KRUN=$Q/$K/run OCRC=/tmp/ocrc/$([ -n "${WSPOLNA:-}" ] && echo wspolna || echo $1)/$K timeout 100m env $Z python3 run_k.py $1 $L | grep -vc 'rc=0' || true; done; W="$W $1"; }
 mkdir -p /tmp/ocrc
+# ZNAK: znak śmieci skanu znika z odczytu, zanim zobaczy go aplikacja (tak będzie na telefonie); modele bez niego działają bez zmian
+[ -z "${ZNAK:-}" ] || { mkdir -p /home/claude/bin; sed "s#@T@#$(command -v tesseract)#; s#@Z@#$ZNAK#g" $H/skrypty/tesseract_bez_znaku.sh > /home/claude/bin/tesseract; chmod +x /home/claude/bin/tesseract; export PATH=/home/claude/bin:$PATH; }
 for mm in $MODELE; do n=${mm%%=*}; przeb $n $n pol+eng $([ "${TRYBY:-}" = app ] && echo '_pl(p[0-9]+)?$'); przeb $n@eng $n eng '_en(p[0-9]+)?$'; done
 [ "${POLSAM:-1}" = 0 ] || przeb pol@pol obecny pol '_pl(p[0-9]+)?$'
 [ "$(ls /tmp/laycache | wc -l)" -gt 0 ] || { echo "::error::model układu nie działał"; exit 1; }

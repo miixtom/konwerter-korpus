@@ -20,18 +20,22 @@ import glob, os, random, shutil, sys, collections
 from PIL import Image
 W, sw, ob, st, zes, tryb = sys.argv[1:]; ZI = os.environ.get("ZIARNO") or ""; rr = random.Random("sklad" + ZI if ZI else 7); al = set("".join(l.split(" ")[0] for l in open(os.path.dirname(st) + "/" + os.path.basename(st)[:3] + ".unicharset", encoding="utf-8").read().split("\n")[1:] if l and not l.startswith("NULL")) + " ")
 def grupa(f): b = os.path.basename(f); return "sz" if b.startswith("SZ-") else ("s" if b.startswith("WS-") else "n") + "-" + b.rsplit("_", 2)[0].rstrip("abc")[-2:]
-poza = collections.Counter(); zp = collections.Counter()
+poza = collections.Counter(); zp = collections.Counter(); znak = os.environ.get("SMIECI_ZNAK") or ""
+def tekst(f):
+    """Wzorzec linii; przy prawdziwym śmieciu z brzegu (trudne_brzegi.py: …tl, …tp, …tb) ten sam znak co przy sztucznym."""
+    t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); k = os.path.basename(f)[:-4].rsplit("_", 1)[-1][-2:]
+    return (znak + " ") * (k in ("tl", "tb")) + t + (" " + znak) * (k in ("tp", "tb")) if znak else t
 def bierz(cz):
     G = collections.defaultdict(list)
     for f in sorted(glob.glob(f"x/**/{cz}/*.jpg", recursive=True)):
-        t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip()
+        t = tekst(f)
         if set(t) <= al: G[grupa(f)].append(f)
         else: poza[cz] += 1; zp.update(set(t) - al)
     r = rr if cz == "trening" else random.Random("stale-" + cz)          # „dobor” i test takie same w każdym wariancie
     [r.shuffle(v) for v in G.values()]; return G
 def kopiuj(L, d, box):
     for f in L:
-        b = f"{W}/{d}/{os.path.basename(f)[:-4]}"; shutil.copy(f, b + ".jpg"); t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); open(b + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
+        b = f"{W}/{d}/{os.path.basename(f)[:-4]}"; shutil.copy(f, b + ".jpg"); t = tekst(f); open(b + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
         if box: w, h = Image.open(f).size; open(b + ".box", "w", encoding="utf-8").write(f"WordStr 0 0 {w} {h} 0 #{t}\n\t {w} 0 {w + 1} {h} 0\n")
 G = bierz("trening"); wszystkie = {k: len(v) for k, v in G.items()}
 cy = float(os.environ.get("CYFRY") or 1)
@@ -44,6 +48,8 @@ if br < 1:                                                          # wiersz zac
     lcz = lambda w: bool(re.fullmatch(r"[^\w\s]*\d+(?:[^\w\s]+\d+)*[^\w\s]*", w))
     def brzeg(f): w = open(f[:-4] + ".gt.txt", encoding="utf-8").read().split(); return lcz(w[0]) or lcz(w[-1])
     for k in list(G): C = [f for f in G[k] if brzeg(f)]; cs = set(C); B = [f for f in G[k] if f not in cs]; n = int(br / (1 - br) * len(B)); print(k, "liczba na brzegu", len(C), "→", min(n, len(C)), "reszta", len(B)); G[k] = C[:n] + B; rr.shuffle(G[k])
+ms = int(os.environ.get("MAKS_STARE") or 0)
+if ms: G["s-" + sw] = [f for f in G["s-" + sw] if os.path.basename(f)[:-4].rsplit("_", 1)[-1][2:3] == "t"] + [f for f in G["s-" + sw] if os.path.basename(f)[:-4].rsplit("_", 1)[-1][2:3] != "t"][:ms]; print("stare po ograniczeniu", len(G["s-" + sw]))      # wiersze trudne zostają wszystkie
 if zes == "maly": G = {k: v[:12500] if k in ("s-" + sw, "n-" + sw) else v for k, v in G.items()}; G = collections.defaultdict(list, G)
 wl = len(G["s-" + sw]) + len(G["n-" + sw]); k = int(0.06 * wl); wyb = G["s-" + sw] + G["n-" + sw] + G["s-" + ob][:k] + G["n-" + ob][:k] + G["sz"]
 kopiuj(wyb, "tr", True); D = bierz("dobor"); kopiuj(D["s-" + sw][:1600] + D["n-" + sw][:1600], "do", True)
@@ -65,7 +71,7 @@ hy = lambda f: open(f[:-6] + ".gt.txt", encoding="utf-8").read().rstrip().endswi
 while H and sum(map(hy, out)) < 0.12 * len(out): out += rr.sample(H, min(len(H), max(1, int((0.12 * len(out) - sum(map(hy, out))) / 0.88) + 1)))
 rr.shuffle(out); open(W + "/tr.lst", "w").write("\n".join(out) + "\n"); open(W + "/do.lst", "w").write("\n".join(sorted(f for f in glob.glob(W + "/do/*.lstmf") if os.path.getsize(f))) + "\n")
 import hashlib, collections
-rodz = lambda f: "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "same śmieci" if b(f)[:-6].endswith("zj") else "trudne" if b(f).startswith("SZ-t") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
+rodz = lambda f: "prawdziwe trudne" if b(f).startswith("WS-") and b(f)[:-6].rsplit("_", 1)[-1][2:3] == "t" else "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "same śmieci" if b(f)[:-6].endswith("zj") else "trudne" if b(f).startswith("SZ-t") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
 suma = hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16]; cel = os.environ.get("SUMA_LISTY") or suma
 if suma != cel: sys.exit(f"lista {suma} inna niż w porównywanym treningu {cel}")
 print("suma listy:", hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16], f"| pierwsze {min(ile, len(out))}:", dict(collections.Counter(b(f)[:2] + " " + rodz(f) for f in out[:ile]).most_common()))

@@ -26,4 +26,6 @@ M=$W/gotowe; mkdir -p $M/mig/sr4 $M/mig/ost $M/fl; F=$(ls $S/float/*.traineddata
 python3 skrypty/srednia_wag.py $M/s.lstm $(sed 's/traineddata$/lstm/' <<<"$F"); cp $OST $M/fl/sr4.traineddata; combine_tessdata -o $M/fl/sr4.traineddata $M/s.lstm >/dev/null 2>&1; cp $OST $M/fl/ost.traineddata; rm $M/s.lstm
 for x in sr4 ost; do cp $M/fl/$x.traineddata $M/mig/$x/$LG.traineddata; combine_tessdata -c $M/mig/$x/$LG.traineddata >/dev/null 2>&1; done; echo "ost ost" > $M/mig/punkty.txt
 tar cf - -C $M mig fl | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out model_${LG}_$ZN.tar.enc; touch $S/gotowe
-python3 skrypty/pomiar_linii.py $W/do $LG 1600 $O/do_$ZN.json oficjalny=ofic/int8 obecny=obecny ostatni=$M/mig/ost sr4=$M/mig/sr4 | tee $O/do_$ZN.txt; echo "koniec: $(min) min"
+python3 skrypty/pomiar_linii.py $W/do $LG 1600 $O/do_$ZN.json oficjalny=ofic/int8 obecny=obecny ostatni=$M/mig/ost sr4=$M/mig/sr4 | tee $O/do_$ZN.txt
+[ -z "${SMIECI_ZNAK:-}" ] || python3 skrypty/znak_na_tekscie.py $W/do $M/mig/sr4 "$SMIECI_ZNAK" | tee -a $O/do_$ZN.txt
+echo "koniec: $(min) min"

@@ -36,4 +36,9 @@ def main():
     print("różnica do obecnego, 95% z losowania dzieł:")
     for m in M:
         if m != "obecny": print(f"  {m}: " + "; ".join("{} {:+.0f} ({:+.0f} do {:+.0f})".format(g, *przedzial(D, m, "obecny", g)) for g in G))
+    # dokumenty, które najbardziej zmieniają wynik: sama nazwa publicznego dokumentu i różnice
+    for g in G:
+        for w in sorted({m[:-1] for m in M if m != "obecny" and m[-1] in "ab"} | {m for m in M if m != "obecny" and m[-1] not in "ab"}):
+            V = [m for m in M if m == w or m[:-1] == w and m[-1] in "ab"]; ro = lambda k: sorted((mean(D[m, g][i][k] for m in V) - r[k], i) for i, r in D["obecny", g].items())
+            b, l = ro("bow"), ro("lb"); print(f"{g}, {w}: wyrazy najgorsze " + ", ".join(f"{i} {x:+.1f}" for x, i in b[:5]) + f"; mediana {b[len(b) // 2][0]:+.2f} | liczby najgorsze " + ", ".join(f"{i} {x:+.0f}" for x, i in l[:-5:-1]) + "; najlepsze " + ", ".join(f"{i} {x:+.0f}" for x, i in l[:3]))
 if __name__ == "__main__": main()

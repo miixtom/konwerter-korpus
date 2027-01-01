@@ -13,8 +13,19 @@ jobs:
       - uses: actions/checkout@v4
       - id: p
         run: . ./duzy_eng.conf; echo "w=$WARIANTY" >> $GITHUB_OUTPUT
-  t1:
+  dane:                                                   # ZBUDUJ="<przebieg z razem> <przebieg czyste_linie.yml>": nowe „razem” z obu; puste = używamy gotowego (RAZEM_RUN)
     needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./duzy_eng.conf; [ -n "${ZBUDUJ:-}" ] || { echo "gotowe dane: $RAZEM_RUN"; exit 0; }; bash skrypty/razem2.sh $ZBUDUJ
+      - uses: actions/upload-artifact@v4
+        with: { name: razem, path: razem.tar.enc, retention-days: 30, compression-level: 0, if-no-files-found: ignore }
+  t1:
+    needs: [plan, dane]
     strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
     uses: ./.github/workflows/duzy_etap.yml
     with: { w: "${{ toJson(matrix.w) }}", cz: 1 }

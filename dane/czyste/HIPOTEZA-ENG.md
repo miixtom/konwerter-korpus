@@ -180,3 +180,36 @@ Zapisane progi nadal odrzucają model wyraźnie gorszy, a rzadziej odrzucają r�
 - Choć jeden niespełniony: koniec strojenia kroku na tych danych. Następny krok to dane: linie odrzucone przez kontrolę zgodności, maszynopisy, drobna bibliografia i dawne cyfry z czystą licencją.
 
 **Ograniczenia.** „Dobor” służył już do wielu wyborów, więc zaliczenie nie jest dowodem jakości. Zniekształcenia tych samych linii są w obu losowaniach jednakowe (generatory losują według nazwy pliku), więc „a” i „b” różnią się składem i kolejnością. Zostaje tak celowo, żeby porównanie z SF1 było parami. Pytanie, czy dłuższy trening przy kroku 0,0001 dałby więcej (H1), pozostaje otwarte.
+
+---
+
+# Piąte doświadczenie (D, J, T): dobór przepisu, 1.01.2027
+
+Bez progów i bez zużycia podejścia, na danych z rundy 1. Każdy przepis: dwa losowania, 70 tys. przykładów, krok 0,001 → 0,0003 → 0,0001, średnia 4 ostatnich punktów. D: sam malejący krok. J: D i znak „¤” we wzorcu dla śmieci skanu oraz linie z samych śmieci. T: J i 8 tys. sztucznych linii trudnych. Wynik w `WYNIK-ENG.md`.
+
+# Próba na danych z rundy 2 (zapisane 1.01.2027, przed startem)
+
+**To próba przed pełnym treningiem, bez zużycia podejścia.** Opinia Codexa: KonwerterPDF #399.
+
+**Pytanie.** Czy nowe stare druki (609 książek w treningu zamiast 189) i prawdziwe wiersze ze śmieciem na brzegu, dotąd odrzucane przy wycinaniu, zmniejszają liczbę błędów bez straty wyrazów?
+
+**Przepisy**, po dwa losowania, 70 tys. przykładów, etapy jak w D, starych linii najwyżej 45 tys. oraz wszystkie odzyskane trudne:
+- **M**: jak D, bez znaku. Sprawdza, czy same prawdziwe trudne wiersze wystarczą.
+- **K**: jak J.
+- **N**: jak J, ale linii z samych śmieci jest mniej (6% zamiast 15% starych) i nie ma wśród nich ściętych wierszy, bo to jednak tekst. Powód: J gubi wyrazy we współczesnych.
+
+Przy prawdziwym śmieciu z brzegu K i N mają we wzorcu „¤”, M ma sam tekst. W ocenie znak znika, zanim odczyt zobaczy aplikacja, a między cyframi zostaje odstęp. Dokumenty „dobor”, paczka i miara jak w SF10.
+
+**Progi: dokładnie cztery progi SF10** („Czwarte doświadczenie”), osobno dla każdego przepisu:
+1. Stosunek błędów w liczbach najwyżej 1,05, w każdym losowaniu.
+2. Wyrazy w najgorszej grupie co najmniej −0,30 pkt, w każdym losowaniu.
+3. Średnia losowań: w każdej grupie najwyżej 5% więcej błędów w liczbach.
+4. Średnia losowań: w każdej grupie najwyżej 5% więcej liczb zgubionych i zmienionych, a gdy 5% to mniej niż 10, najwyżej 10 więcej.
+
+**Wybór i decyzja.**
+- Przepisy, które spełnią wszystkie progi, idą do wyboru: najniższa średnia stosunku z dwóch losowań. Jego pełny trening zużywa drugie z trzech podejść.
+- Nie spełni ich żaden: pełnego treningu nie ma. Dalej opis strat na dokumentach i kolejne konsylium.
+- Średnie wag dwóch losowań (Kz, Nz, Mz) mierzymy dodatkowo. Nie ratują przepisu, który progów nie spełnił; mówią tylko, czy pełny trening ma kończyć się taką średnią.
+
+**Ograniczenia.** „Dobor” służył już do wielu wyborów, a trzy przepisy naraz zwiększają szansę przypadku. Zaliczenie nie jest dowodem jakości: po pełnym treningu rozstrzyga osobny zestaw nieoglądanych książek, z progami zapisanymi przed jego oceną.
+

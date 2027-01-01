@@ -2,7 +2,7 @@ name: Ocena doświadczenia eng w całej aplikacji
 # Zasady odczytu: dane/czyste/HIPOTEZA-ENG.md, „Trzecie doświadczenie”. Jawne są tylko liczby i identyfikatory publicznych dokumentów.
 on:
   push:
-    branches: [claude/ocr-krok, claude/krok-sf10]
+    branches: [claude/ocr-krok, claude/krok-sf10, claude/eng-dane2]
     paths: [ocena_krok.conf]
   workflow_call:                                         # duzy_eng.yml: ocena zaraz po treningu, z własnym plikiem ustawień
     inputs: { konf: { type: string, required: true } }
@@ -15,12 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./$KONF; { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
+        run: |
+          . ./$KONF
+          # ZUPY="nazwa=modelA+modelB ...": średnia wag dwóch losowań (float z paczki modelu) → int8, nowa paczka w wydaniu
+          if [ -n "${ZUPY:-}" ]; then sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q numpy; for z in $ZUPY; do bash skrypty/zupa.sh ${z%%=*} $(tr + ' ' <<<"${z#*=}"); done; fi
+          { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
   ocena:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    strategy: { fail-fast: false, max-parallel: "${{ fromJson(inputs.konf && '10' || '16') }}", matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    strategy: { fail-fast: false, max-parallel: 10, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
     env: { TRYBY: app, POLSAM: "0", ZRZUTY: "0" }
     steps:
       - uses: actions/checkout@v4

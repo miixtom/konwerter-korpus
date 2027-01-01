@@ -3,6 +3,7 @@
   python3 smieci_linii.py <katalog linii> <udział> [podgląd.png]
 SMIECI_ZNAK=¤: każde śmieci mają własny znak we wzorcu (przed i za tekstem), a SMIECI_SAME=<udział linii> dokłada linie z samych śmieci z wzorcem „¤”.
 Tesseract nie przyjmuje pustego wzorca, więc bez tego znaku model na samych śmieciach musi zgadywać literę albo cyfrę; aplikacja znak usuwa.
+BEZ_POLOWEK=1: w liniach z samych śmieci nie ma ściętych wierszy (to jednak tekst, a model miałby go oddać jako śmieć).
 SMIECI_GRUPY=stare: kopie dostają tylko linie prawdziwych skanów (WS-*); bez niej wszystkie.
 Śmieci powstają wyłącznie z tych samych linii treningowych: plamy, przebitka (odbicie lustrzane), połówki wierszy, faktura papieru, czarny brzeg skanu."""
 import glob, os, random, sys
@@ -16,8 +17,8 @@ def papier(w, h, t, rr, g, sz=None):
     s = sz if sz is not None else rr.uniform(0, 3); a = g.normal(0, 1, (max(2, h // 3), max(2, w // 3))); im = Image.fromarray(((a - a.min()) / (np.ptp(a) + 1e-6) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(rr.uniform(0.3, 1.5)))
     b = np.asarray(im).astype(np.float32); b = (b - b.mean()) / (b.std() + 1e-6); return np.clip(t + s * b, 0, 255)
 def inna(h, rr): o = Image.open(rr.choice(F)).convert("L"); return np.asarray(o.resize((max(8, o.width * h // o.height), h))).astype(np.float32)
-def smiec(h, t, rr, g):
-    r = rr.choices(["plama", "przebitka", "polowka", "faktura", "brzeg"], [3, 3, 3, 2, 1])[0]; w = int(h * rr.uniform(0.5, 6)); a = papier(w, h, t, rr, g)
+def smiec(h, t, rr, g, polowki=True):
+    r = rr.choices(["plama", "przebitka", "polowka", "faktura", "brzeg"], [3, 3, 3 if polowki else 0, 2, 1])[0]; w = int(h * rr.uniform(0.5, 6)); a = papier(w, h, t, rr, g)
     if r == "plama":
         y, x = np.mgrid[0:h, 0:w]
         for _ in range(rr.randint(1, 4)):
@@ -46,7 +47,7 @@ def same(f):
     rr = random.Random("same1" + os.path.basename(f)); g = np.random.default_rng(rr.randrange(1 << 30))
     if rr.random() >= SAME: return 0
     a = np.asarray(Image.open(f).convert("L")); h, t = a.shape[0], tlo(a); L = []
-    for _ in range(rr.choice([1, 1, 2, 3, 4])): L += [papier(int(h * rr.uniform(.1, 2)), h, t, rr, g), smiec(h, t, rr, g)]
+    for _ in range(rr.choice([1, 1, 2, 3, 4])): L += [papier(int(h * rr.uniform(.1, 2)), h, t, rr, g), smiec(h, t, rr, g, not os.environ.get("BEZ_POLOWEK"))]
     zapisz(np.concatenate(L + [papier(int(h * rr.uniform(.1, 1)), h, t, rr, g)], 1), f[:-4] + "zj", ZNAK); return 1
 def jeden(f):
     rr = random.Random("smieci1" + os.path.basename(f)); g = np.random.default_rng(rr.randrange(1 << 30))
