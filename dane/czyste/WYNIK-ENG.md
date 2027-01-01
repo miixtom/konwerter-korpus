@@ -17,6 +17,24 @@
 - **Koszt:** we współczesnych z BN zgubionych i zmienionych liczb jest 614 przy 560, wyrazów −0,45 i −0,89 pkt. ⚠ W tej ocenie aplikacja dostawała odczyt razem ze znakiem „¤”. Ile straty zostaje po jego usunięciu, mierzy osobny przebieg.
 - **Sztuczne linie trudne nie pomagają** wobec J, rezygnujemy z nich.
 
+### Po usunięciu znaku śmieci i średnia dwóch losowań
+
+Przebieg 53122633265, te same modele. Znak „¤” znika, zanim odczyt zobaczy aplikacja; w środku słowa zostaje odstęp. „z” to średnia wag obu losowań (`zupa.sh`), nie średnia wyników.
+
+| Model | Stosunek błędów | Błędów razem | Najgorsza grupa, wyrazy |
+|---|---:|---:|---:|
+| **Jcz** średnia wag Ja i Jb, znak usunięty | **0,934** | **3694** | −0,16 |
+| Jc, znak usunięty (średnia wyników a, b) | 0,953 | 3784 | −0,11 |
+| J, znak zostaje | 0,957 | 3718 | −0,67 |
+| obecny | 1,000 | 3904 | 0 |
+| Dz średnia wag Da i Db | 1,022 | 3804 | +0,19 |
+
+- **Strata wyrazów brała się z samego pomiaru:** we współczesnych z BN −0,67 → +0,09 pkt. Aplikacja musi usuwać znak przed układaniem strony.
+- **Średnia wag pomaga w obu przepisach** (J 0,953 → 0,934, D 1,046 → 1,022), więc pełny trening powinien się nią kończyć.
+- **Jcz w żadnej grupie nie ma więcej błędów w liczbach niż obecny:** 248, 313, 940 i 2193 wobec 249, 351, 1106 i 2198.
+- Po fakcie policzone: Jc spełniłby wszystkie cztery progi SF10. ⚠ Progów dla J nie zapisano przed startem, a dokumenty były oglądane, więc to nie jest zaliczenie.
+- **Zostaje strata na pojedynczych stronach współczesnych**, mediana jest dodatnia: `DOI-10-58830-ozgur-pub709_enp1` (−15 pkt, +58 błędów), `BN-31232978_enp2`, `NASA-20110008429_enp1`, `NASA-20080018466_enp0`. To wygląda na zgubiony fragment strony ❓, do obejrzenia.
+
 ## Czwarte doświadczenie: SF10, dodatki z SF1 przy kroku 0,001 (31.12.2026)
 
 **Wniosek: progi niespełnione, kończymy strojenie kroku na tych danych.** W aplikacji zostaje obecny model. Próba nie zużyła podejścia do pełnego treningu, zostają 2 z 3.
