@@ -222,6 +222,14 @@ def book(lang, idx_title, kind, n_need, page_ns_prefix):
         if not later: return None
         b = rr.choice(later)
         sel = [a[0], a[1], b[0], b[1]]
+    elif kind == "pary":
+        # n_need stron: pary kolejnych stron, po jednej z każdego równego odcinka książki; losowanie z nazwy, więc powtarzalne
+        import hashlib
+        rr = random.Random(hashlib.md5(idx_title.encode()).hexdigest()); k = n_need // 2; sel = []
+        for j in range(k):
+            od = mid[len(mid) * j // k:len(mid) * (j + 1) // k]; P = [(od[i], od[i + 1]) for i in range(len(od) - 1) if od[i] in gs and od[i + 1] in gs]
+            if P: sel += rr.choice(P)
+        if len(sel) < 4: return None
     else:
         runs = []; cur = []
         for t in mid:

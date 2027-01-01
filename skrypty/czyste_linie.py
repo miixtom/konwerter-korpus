@@ -3,7 +3,8 @@
 
   python3 czyste_linie.py nowe <pl|en> <shard> <shardów> <katalog>    Biblioteka Nauki, lista.jsonl (CC BY, sumy sprawdzane)
   python3 czyste_linie.py stare <pl|en> <shard> <shardów> <katalog>   Wikiźródła, wikizrodla.kand.jsonl (licencja czytana ponownie)
-Zmienne: OFIC (katalog z OFICJALNYM modelem eng/pol; nasze modele nie biorą udziału), KSIAZEK, MAXLINII (na stronę), CZAS (min), ILE (próba).
+Zmienne: OFIC (katalog z OFICJALNYM modelem eng/pol; nasze modele nie biorą udziału), KSIAZEK, MAXLINII (na stronę), CZAS (min), ILE (próba),
+ LISTA (plik listy Wikiźródeł), STRON (stron z książki; 4 = dwie pary jak w rundzie 1, więcej = pary rozłożone po całej książce).
 Wynik: <katalog>/linie/{trening,dobor,test}/*.jpg + .gt.txt, zrodla.jsonl (rejestr), odrzucone.json (liczby według powodu).
 Podział według dokumentu (tomy tego samego dzieła razem), nigdy według linii.
 """
@@ -135,7 +136,7 @@ def nowe(lang, sh, nsh, W, O, rej):
 
 def stare(lang, sh, nsh, W, O, rej):
     os.environ.update(OUT=f"{W}/raw", LANG_K4=lang); import pobierz_k4 as P
-    chce = int(os.environ.get("KSIAZEK", "30")); chce = min(chce, int(os.environ.get("ILE", "9999"))); L = iter(lista("wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
+    chce = int(os.environ.get("KSIAZEK", "30")); chce = min(chce, int(os.environ.get("ILE", "9999"))); stron = int(os.environ.get("STRON") or 4); L = iter(lista(os.environ.get("LISTA") or "wikizrodla.kand.jsonl", lang, sh, nsh)); aut = collections.Counter(); META = {}
     SUMY = threading.local(); POBIERANIE = threading.Lock()
     def get(url):
         """Jeden plik naraz; przy 429 czekamy tyle, ile każe serwer (Retry-After), a bez wskazówki 90 s."""
@@ -155,7 +156,7 @@ def stare(lang, sh, nsh, W, O, rej):
         lic, a, tyt = P.prawa(lang, "File:" + d["indeks"].split(":", 1)[1])
         if licencje.ocen(lic)[0] is None: return "licencja: " + licencje.ocen(lic)[1]
         if rozlacznosc.kolizja(d, O): return "zestaw oceny (W6)"
-        s = P.book(lang, d["indeks"], "probka", 4, None)
+        s = P.book(lang, d["indeks"], "probka" if stron == 4 else "pary", stron, None)
         if not s: return "za mało stron po korekcie"
         r = P.render_pages(lang, s[0]["file"], [p["n"] for p in s])
         if not r or len(r) != len(s): return "bez obrazu"

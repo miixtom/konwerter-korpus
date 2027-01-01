@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Czyste źródła do nowego treningu: liczenie i lista dokumentów (same metadane; treści nie zapisujemy).
   python3 czyste_zrodla.py bn|oapen|gutenberg|wl|wikizrodla <wyj>     → <wyj>/<źródło>.stat.json, <źródło>.kand.jsonl
+  python3 czyste_zrodla.py wikizrodla2 <wyj> <ile>    → wikizrodla2.kand.jsonl: angielskie indeksy w całości skorygowane, spoza pierwszej listy
   python3 czyste_zrodla.py filtruj <katalog>      → po zmianie zestawu oceny albo kontroli W6: usuwa pokrywające się wpisy z *.jsonl, poprawia *.stat.json
   python3 czyste_zrodla.py sumy <katalog> <przerwa s>   → lista.jsonl: brakujące SHA-1 z ponownie pobranego pliku (SHA-256 musi się zgadzać)
   python3 czyste_zrodla.py sprawdz <wyj> <kand.jsonl> <ile> <przerwa s> <język>   → sprawdzone PDF: suma, strony, linie, licencja w pliku
@@ -189,6 +190,37 @@ def wikizrodla(wyj):
     zapisz(wyj, "wikizrodla", st, kand)
 
 
+def wikizrodla2(wyj, ile="3000", lg="en"):
+    """Druga lista Wikiźródeł: tylko indeksy, które serwis sam oznaczył jako skorygowane w całości (pierwsza lista to próba 2000 ze wszystkich, 4 na 5 odpadały z braku korekty)."""
+    def api(**p):
+        r = get(f"https://{lg}.wikisource.org/w/api.php", params=dict(p, format="json", formatversion=2, maxlag=5))
+        if r is None or "query" not in r.json(): sys.exit("Wikiźródła: brak odpowiedzi na " + str(p.get("list") or p.get("prop")))
+        return r.json()
+    ns = api(action="query", meta="siteinfo", siprop="namespaces")["query"]["namespaces"]; ni = next(int(k) for k, v in ns.items() if v.get("canonical") == "Index")
+    kat = {"en": ("Category:Index Validated", "Category:Index Proofread")}[lg]; st = {}; idx = []
+    for k in kat:
+        co = {}; n0 = len(idx)
+        while True:
+            j = api(action="query", list="categorymembers", cmtitle=k, cmnamespace=ni, cmlimit=500, **co); idx += [p["title"] for p in j["query"]["categorymembers"]]
+            if "continue" not in j: break
+            co = dict(cmcontinue=j["continue"]["cmcontinue"])
+        st[k] = len(idx) - n0
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane", "czyste", "wikizrodla.kand.jsonl"), encoding="utf-8") as f: byly = {json.loads(l)["indeks"] for l in f}
+    pr = sorted({t for t in idx if t.endswith((".djvu", ".pdf"))} - byly); st["nowych_djvu_pdf"] = len(pr)
+    if len(pr) < 500: sys.exit(f"za mało indeksów: {st}")
+    random.Random(101).shuffle(pr); pr = pr[:int(ile)]; kand = []; c = C.Counter()
+    for i in range(0, len(pr), 50):
+        pl = {("File:" + t.split(":", 1)[1]).replace("_", " "): t for t in pr[i:i + 50]}
+        j = api(action="query", prop="imageinfo", iiprop="extmetadata|sha1", titles="|".join(pl)); nm = {n["to"]: n["from"] for n in j["query"].get("normalized", [])}
+        for p in j["query"]["pages"]:
+            t = pl.get(nm.get(p["title"], p["title"])); ii = (p.get("imageinfo") or [{}])[0]; em = ii.get("extmetadata", {}); v = lambda k: re.sub(r"<[^>]+>", " ", str(em.get(k, {}).get("value", "")))
+            lic = v("LicenseShortName"); kod, po = L.ocen(lic); c[kod or "ODRZ " + (po if po != "nierozpoznany dopisek" else lic[:40])] += 1
+            if kod and t and ii.get("sha1"):
+                kand.append(dict(id="WS-" + lg + "-" + hashlib.md5(t.encode()).hexdigest()[:10], indeks=t, zrodlo="Wikiźródła", rodzaj="skan+korekta", adres=f"https://{lg}.wikisource.org/wiki/{t.replace(' ', '_')}", licencja=lic,
+                                 autor=re.sub(r"\s+", " ", v("Artist")).strip()[:200] or "nieznany", tytul=t.split(":", 1)[1].rsplit(".", 1)[0], jezyk=lg, rok=None, sha1=ii["sha1"]))
+    st["licencje"] = c.most_common(14); zapisz(wyj, "wikizrodla2", st, kand)
+
+
 # ---------------- sprawdzenie plików: pobrany PDF ma tekst, język i nie przeczy licencji z katalogu
 SPRZECZNE = re.compile(r"creativecommons\.org/licenses/by-(?:nc|nd|sa)|\bCC[ -]?BY[ -](?:NC|ND|SA)\b|non-?commercial|no ?deriv|share-?alike|all rights reserved|wszelkie prawa zastrzeżone|wszystkie prawa zastrzeżone|niekomercyjn|na tych samych warunkach", re.I)
 def sprawdz(wyj, plik, ile, przerwa, jezyk):
@@ -260,4 +292,4 @@ def diagnoza(wyj, plik):
 
 
 if __name__ == "__main__":
-    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "sprawdz": sprawdz, "filtruj": filtruj, "sumy": dopisz_sumy}[sys.argv[1]](*sys.argv[2:])
+    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "wikizrodla2": wikizrodla2, "sprawdz": sprawdz, "filtruj": filtruj, "sumy": dopisz_sumy}[sys.argv[1]](*sys.argv[2:])

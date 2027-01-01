@@ -12,7 +12,8 @@ kat, rej = sys.argv[1:3]; R = {}; zle = []; O = rozlacznosc.ocena(); pr = rozlac
 O = (O[0], O[1] | pr, O[2]); gr = {}
 # Lista dozwolona: dokument musi być na publicznej liście z tym samym adresem i sumą pobranego pliku (Wikiźródła: SHA-1 skanu z Commons).
 CZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dane", "czyste"); DOZW = {}
-for p in ("lista.jsonl", "wikizrodla.kand.jsonl"):
+for p in ("lista.jsonl", "wikizrodla.kand.jsonl", "wikizrodla2.kand.jsonl"):
+    if p == "wikizrodla2.kand.jsonl" and not os.path.exists(f"{CZ}/{p}"): continue
     for l in open(f"{CZ}/{p}", encoding="utf-8"): w = json.loads(l); DOZW[w["id"]] = (w["adres"], w["sha1"], w.get("sha256"))
 for l in open(rej, encoding="utf-8"):
     d = json.loads(l); k = rozlacznosc.kolizja(d, O); n = rozlacznosc.nieporownywalny(d)
