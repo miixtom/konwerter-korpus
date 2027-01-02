@@ -247,30 +247,32 @@ Generator wolno poprawiać po pomiarze, bramek nie. Próba treningowa rusza dopi
 **Odstępstwo od planu:** poziomy „lekko, średnio, mocno” wynikają z losowania prawdziwych skanów, a nie ze stałych udziałów. Papier jest odtwarzany z pomiaru (jasność wzdłuż wiersza, szum), a nie wycinany z marginesów. Augraphy i wybór wierszy (punkt 1 planu) jeszcze nieużyte.
 
 
-# Próba sztucznych skanów S i G (zapisane 2.01.2027, przed startem treningu)
+# Próba sztucznych skanów S i G (zapisane 2.01.2027, przed startem treningu; wersja 2)
 
-**To próba przed pełnym treningiem, bez zużycia podejścia.** Rusza dopiero po spełnieniu czterech bramek danych z poprzedniej sekcji. Opinii Codexa (KonwerterPDF #402) jeszcze nie ma; jeśli przyjdzie przed oceną, uwagi zapiszę obok, progów nie zmienię.
+**To próba przed pełnym treningiem, bez zużycia podejścia.** Rusza po spełnieniu czterech bramek danych z poprzedniej sekcji. Opinii Codexa (KonwerterPDF #402) jeszcze nie ma; uwagi zapiszę obok, progów po wyniku nie zmienię.
 
-**Pytanie.** Czy współczesne wiersze z wadami prawdziwych skanów dają mniej błędów niż dotychczasowe pogarszanie? I czy szkodziły wzorce bez odstępów między wyrazami („heritagemaybeimpacted”), znalezione 2.01 w ok. 1,5% współczesnych wierszy?
+**Co zmienia wersja 2 i dlaczego.** Wersja 1 (commit db7e20a) miała złego sędziego. Dokumenty współczesne w „dobor” postarza ten sam dawny generator, na którym uczył się N (`dobor_dok.py` → `k5_pobierz.degrade`, `psuj_lekko`). Dwie z czterech grup i 30 z 76 „trudnych skanów” premiowałyby więc dawne pogarszanie, a zysku z realistycznych skanów nie byłoby widać. Zmiana zapisana, zanim powstał jakikolwiek model G lub S.
 
-**Przepisy**, po dwa losowania, wszystko inne jak w N (70 tys. przykładów, te same linie i ziarna):
+**Nowy sprawdzian: skany XX.** Prawdziwe skany angielskich druków z lat 1930–1995 z Wikiźródeł, z tekstem poprawionym przez ludzi (`skany_xx.kand.jsonl`), spoza dzieł użytych do treningu, najwyżej 4 z jednej serii. Ok. 45% serii do tej próby, reszta odłożona i nieoglądana do próby rozstrzygającej. Nie postarza ich żaden nasz generator.
+
+**Przepisy**, po **cztery** losowania (ziarna 1–4), wszystko inne jak w N (70 tys. przykładów, te same linie):
 - **G**: N bez wierszy ze wzorcem bez odstępów.
 - **S**: G, a połowa współczesnych wierszy dostaje wady prawdziwych skanów z części treningowej zamiast dotychczasowego obrazu. Nieczytelne po zmianie zostają przy dawnym obrazie.
 
-G wobec N pokazuje skutek samego czyszczenia, S wobec G skutek skanów. N jest z przebiegu 53202754283, ta sama paczka i dokumenty; obecny model mierzony od nowa i musi powtórzyć wynik co do dokumentu.
+Cztery losowania, bo dwa losowania tego samego przepisu różnią się o 0,03–0,05, czyli tyle, ile wynosi spodziewany zysk.
 
-**Progi: te same cztery progi SF10**, osobno dla G i S, wobec obecnego modelu.
+**Progi dopuszczenia**, osobno dla G i S, wobec obecnego modelu z tego samego przebiegu:
+1–4. Cztery progi SF10, czytane dla czterech losowań: 1 i 2 w każdym losowaniu, 3 i 4 dla średniej. Obejmują też współczesne z dawnego generatora, więc przepis nie może tam wyraźnie stracić.
+5. Skany XX, średnia losowań: najwyżej 5% więcej błędów w liczbach i wyrazy co najmniej −0,30 pkt.
 
-**Trudne skany.** 76 z 307 dokumentów „dobor” z najsłabszym kontrastem i ostrością, lista `trudne_skany.txt`, wybrana z samego obrazu (przebieg 53224645719), zanim powstał jakikolwiek model S lub G.
+**Wybór przepisu do pełnego treningu:**
+1. **S**, gdy jest dopuszczony, średnia stosunków błędów S do G w trzech grupach prawdziwych skanów (stare angielskie, stare polskie, XX) jest mniejsza niż 1, S wygrywa z G o tym samym ziarnie w co najmniej 3 z 4 par, a w żadnej z tych grup nie ma ponad 5% więcej błędów niż G.
+2. W przeciwnym razie **G**, gdy jest dopuszczone.
+3. W przeciwnym razie nie ma pełnego treningu na tych przepisach. N wraca tylko wtedy, gdy spełnia próg 5 (sprawdzany osobno, na gotowych modelach Na i Nb).
 
-**Wybór przepisu do pełnego treningu, w tej kolejności:**
-1. **S**, gdy spełnia cztery progi, ma średni stosunek niższy niż G i w trudnych skanach nie ma więcej błędów w liczbach ani więcej liczb zgubionych i zmienionych niż G (średnie losowań).
-2. W przeciwnym razie **G**, gdy spełnia cztery progi i jego średni stosunek jest najwyżej o 0,02 wyższy niż N (0,903). Poprawne wzorce mają pierwszeństwo przy remisie.
-3. W przeciwnym razie **N**.
+Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (średnie wag) i trudne skany z samych starych druków podajemy dodatkowo, bez wpływu na wybór. Werdykt liczy `wybor_przepisu.py`.
 
-Gz i Sz (średnie wag dwóch losowań) mierzymy dodatkowo, nie ratują przepisu.
-
-**Ograniczenia.** Różnica między losowaniami jednego przepisu sięga 0,05, więc mała przewaga S nad G może być przypadkiem. „Dobor” służył już do wielu wyborów. Zaliczenie mówi, którym przepisem trenować, a nie że model jest lepszy: to rozstrzygnie zestaw nieoglądany.
+**Ograniczenia.** Gdyby S i G były równe, warunek „3 z 4 par” przeszedłby przypadkiem w ok. 31% prób, więc wybór S nie jest dowodem jego przewagi; nic nie kosztuje, bo oba przepisy trenuje się tak samo długo. „Dobor” służył już do wielu wyborów, skany XX jeszcze do żadnego. Część skanów XX to maszynopisy. Jakość rozstrzygnie zestaw nieoglądany.
 
 
 # Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów

@@ -47,3 +47,16 @@ jobs:
     uses: ./.github/workflows/ocena_krok.yml
     with: { konf: ocena_duzy.conf }
     secrets: inherit
+  ocena_xx:                                               # te same modele na prawdziwych skanach 1930–1995
+    needs: t3
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_xx.conf }
+    secrets: inherit
+  werdykt:
+    needs: [ocena, ocena_xx]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x; python3 skrypty/test_wybor_przepisu.py; python3 skrypty/wybor_przepisu.py g x
