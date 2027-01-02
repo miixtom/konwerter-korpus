@@ -19,7 +19,7 @@ jobs:
           . ./$KONF
           # ZUPY="nazwa=modelA+modelB ...": średnia wag dwóch losowań (float z paczki modelu) → int8, nowa paczka w wydaniu
           if [ -n "${ZUPY:-}" ]; then sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q numpy; for z in $ZUPY; do bash skrypty/zupa.sh ${z%%=*} $(tr + ' ' <<<"${z#*=}"); done; fi
-          { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
+          { echo "n=$CZESCI"; echo "s=$(python3 -c "import sys; print([int(x) for x in sys.argv[1].split()] or list(range($CZESCI)))" "${PARTIE:-}")"; } >> $GITHUB_OUTPUT
   ocena:
     needs: plan
     runs-on: ubuntu-latest
@@ -44,10 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh run download ${{ github.run_id }} -R $R -p "$PRE-*" -D j; . ./$KONF; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
+          gh run download ${{ github.run_id }} -R $R -p "$PRE-*" -D j; . ./$KONF; [ "$(ls j/*/wynik_*.json | wc -l)" = "$([ -n "${PARTIE:-}" ] && wc -w <<<"$PARTIE" || echo $CZESCI)" ] || { echo "::error::brak części"; exit 1; }
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
           # XX="G,S": skany z lat 1930–1995; GLOWNA: przebieg z oceną na „dobor”, wtedy pełny werdykt, bez niej sam próg 5
+          # PARTIE="3 9": tylko te części; DOLOZ: przebieg, z którego brać resztę części skanów XX
+          [ -z "${DOLOZ:-}" ] || gh run download $DOLOZ -R $R -p "xxliczby-*" -D j
           if [ -n "${XX:-}" ]; then g=-; [ -z "${GLOWNA:-}" ] || { g=glowna; gh run download $GLOWNA -R $R -p "liczby-*" -D $g; }; python3 skrypty/wybor_przepisu.py $g j $XX; exit; fi
           python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; [ -n "${DUZY:-}" ] || python3 skrypty/podsumuj_krok.py j; [ -z "${DUZY:-}" ] || python3 skrypty/podsumuj_duzy.py j j/dod; [ -z "${TRUDNE_SKANY:-}" ] || { echo "=== TRUDNE SKANY"; python3 skrypty/podsumuj_trudne.py j j/dod; }; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
