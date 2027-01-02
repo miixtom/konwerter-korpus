@@ -1,5 +1,29 @@
 # Model eng na czystych danych: wynik
 
+## Ocena gotowych K i N po poprawce aplikacji (2.01.2027, przebieg 53202754283)
+
+**Wniosek: oba przepisy spełniają wszystkie cztery progi. Wybrany N, bo ma niższy średni stosunek.** Progi zapisane przed startem (`HIPOTEZA-ENG.md`), 16 z 16 części, paczka `znak-2c1b875`, obecny model mierzony w tym samym przebiegu.
+
+| Próg | K | N |
+|---|---|---|
+| 1. stosunek błędów w liczbach ≤ 1,05 w każdym losowaniu | ✓ 0,952 i 0,920 | ✓ 0,927 i 0,878 |
+| 2. wyrazy, najgorsza grupa ≥ −0,30 w każdym | ✓ +0,14 i −0,10 | ✓ +0,22 i +0,19 |
+| 3. średnia: błędy w grupie ≤ +5% | ✓ najgorzej stare ang. 260 przy 248 (+4,6%) | ✓ żadna grupa nie jest gorsza |
+| 4. średnia: zgubione i zmienione ≤ +5% | ✓ wsp. spoza BN 1224 przy 1215 | ✓ wsp. spoza BN 1260 przy 1215 (+3,7%) |
+
+Średnia stosunku: N 0,903, K 0,936. Średnia wag dwóch losowań Nz (dodatkowo, bez wpływu na decyzję): 0,865, wyrazy od +0,39 do +0,62 pkt w każdej grupie, więc pełny trening ma kończyć się taką średnią.
+
+| Nz wobec obecnego | Błędy w liczbach | 95% różnicy | Wyrazy |
+|---|---:|---:|---:|
+| stare angielskie | 225 przy 248 | −67 do +21 | +0,39 |
+| stare polskie | 248 przy 314 | −102 do −34 | +0,62 |
+| współczesne BN | 942 przy 1096 | −284 do −55 | +0,51 |
+| współczesne spoza BN | 1987 przy 2197 | −549 do +10 | +0,50 |
+
+**Czego to nie dowodzi.** ⚠ „Dobor” służył do wielu wyborów, a przyczynę poprawki znaleziono na trzech jego dokumentach. W starych angielskich i we współczesnych spoza BN przedział obejmuje zero. Każdy model ma te same 12 dokumentów bez wyniku. Jakość rozstrzygnie zestaw nieoglądany.
+
+**Dalej:** próba sztucznych skanów (`PLAN-SKANY.md`), potem pełny trening przepisu N, który zużywa drugie z trzech podejść.
+
 ## Sprawdzian poprawki aplikacji (1.01.2027, przebieg 53197960133)
 
 **Zgubione fragmenty w większości wróciły.** Dziewięć dokumentów z największą stratą, 24 części, paczka `znak-2c1b875` (KonwerterPDF #403). To sprawdzian poprawki, nie ocena modelu.
