@@ -315,40 +315,49 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 1. Dwie z czterech grup to dokumenty postarzane naszym generatorem (uwaga Codexa, PR 30).
 2. Wynik niepewny w jednej grupie mógł zostać zaliczony (uwaga Codexa, PR 30).
 3. Suma błędów zależy od kilku dokumentów. Na skanach XX trzy z 70 dają 62% błędów, jeden katalog 31%. Dwa treningi tego samego przepisu dają na nim 801 i 1308 błędów.
-4. Pięć z 417 odłożonych dokumentów nie było nieoglądanych: cztery oceniano już w „dobor”, piąty to inny numer tej samej serii.
+4. Sześć z 417 odłożonych dokumentów nie było czystych: cztery oceniano już w „dobor”, a dwa to inne tomy dzieł z „dobor” i z testu pierwszej rundy (ten ostatni znalazł Codex).
 
-**Zestaw.** Same prawdziwe skany, spoza treningu i spoza wszystkich wcześniejszych ocen: 210 starych angielskich, 106 starych polskich, 96 angielskich z lat 1930–1995 (`rozstrz_stare.jsonl` bez `rozstrz_wylaczone.txt`). Dokument to jedno dzieło. Jeden model, jeden odczyt.
+**Zestaw.** Same prawdziwe skany, spoza treningu i spoza wszystkich wcześniejszych ocen, także testu pierwszej rundy: 411 dokumentów, czyli 403 dzieła (209 starych angielskich, 106 starych polskich, 88 angielskich z lat 1930–1995; `rozstrz_stare.jsonl` bez `rozstrz_wylaczone.txt`). Jednostką jest dzieło: części o wspólnym kluczu są łączone przed liczeniem. Jeden model, jeden odczyt.
 
 **Warunki** (`rozstrzygnij.py`). Każdy ma trzy stany: ✓ cały przedział po dobrej stronie granicy, ✗ cały po złej, ? przedział przecina granicę. Granice jednostronne 95%.
-1. **Typowy dokument, w każdej z trzech grup osobno:** średnia geometryczna stosunku (błędy nowego + 2) / (błędy obecnego + 2), granica 1,05. Każde dzieło waży tyle samo.
-2. **Wszystkie błędy w liczbach:** średnia trzech stosunków sum, granica 1,05. Pilnuje dużych dokumentów, których warunek 1 nie waży.
+1. **Typowe dzieło, w każdej z trzech grup osobno:** średnia geometryczna stosunku (błędy nowego + 2) / (błędy obecnego + 2), granica 1,05. Każde dzieło waży tyle samo.
+2. **Trudne dzieła:** ta sama średnia ważona liczbą błędów, ale najwyżej 20, więc liczą się dzieła z wieloma błędami, a żadne nie decyduje samo.
+   - 2a: średnia trzech grup, granica 1,05.
+   - 2b: każda grupa osobno, granica 1,10. Zysk w jednej grupie nie zasłoni straty w drugiej.
 3. **Wyrazy, w każdej grupie osobno:** średnia różnica zgodności, granica −0,30 pkt.
-4. **Duże straty:** dokumenty z co najmniej 20 błędami więcej albo 5 pkt wyrazów mniej, pomniejszone o równie duże zyski; granica 2% dokumentów.
+4. **Duże straty:** udział dzieł z co najmniej 20 błędami więcej albo 5 pkt wyrazów mniej, granica 3%, przedział dokładny (dwumianowy). Zysków nie odejmujemy.
+5. **Zwykła suma błędów w każdej grupie:** stosunek najwyżej 1,15. Bez przedziału, bo jeden katalog potrafi ją zmienić o 10%; przekroczenie tylko wstrzymuje przyjęcie (stan ?).
 
 **Werdykt**
 - **Przyjęty:** same ✓. Model idzie do aplikacji po sprawdzeniu na 75 prywatnych skanach i na telefonie.
 - **Odrzucony:** choć jeden ✗. Zostaje obecny model i trzecie podejście.
 - **Nierozstrzygnięty:** cała reszta. To nie zaliczenie. Zestawu nie wolno użyć drugi raz, progów nie zmieniamy. Właściciel dostaje liczby i sam waży niepewność wobec czystej licencji.
-- **Nieważny:** gdy kontrola czułości przejdzie. Kontrolą jest model odrzucony 30.12 (`czyste1-duzy`), oceniany w tym samym przebiegu. Najpierw sprawdzamy na „dobor”, że ta zasada go nie przyjmuje.
-- Brak wyniku ponad 5% dokumentów w grupie albo wyniki identyczne z obecnym modelem: przebieg do naprawy, bez odczytu werdyktu.
+- **Nieważny:** gdy kontrola czułości przejdzie. Wyniku kandydata wtedy nie pokazujemy. Kontrolą jest model odrzucony 30.12 (`czyste1-duzy`), oceniany w tym samym przebiegu. Najpierw sprawdzamy na „dobor”, że ta zasada go nie przyjmuje.
+- Brak wyniku ponad 5% dzieł w grupie albo wyniki identyczne z innym modelem: przebieg do naprawy. Skrypt sprawdza to dla obu modeli, zanim wypisze jakąkolwiek liczbę.
 
 **Jak często zasada się myli** (`moc_rozstrz2.py`, 2000 losowań, wyniki ośmiu modeli S i G na 158 prawdziwych skanach):
 
 | Prawdziwy model | przyjęty | odrzucony | nierozstrzygnięty |
 |---|---:|---:|---:|
-| jak modele z próby S i G | 87% | 0% | 13% |
-| równy obecnemu | 6% | 1% | 94% |
-| gorszy o 5% wszędzie | 0% | 9% | 91% |
-| gorszy o 10% wszędzie | 0% | 64% | 36% |
-| lepszy, ale jedna grupa gorsza o 10% | 2–3% | 6–10% | 88–91% |
-| lepszy, ale jedna grupa gorsza o 20% | 0% | 38–68% | 32–62% |
-| błędy równe, wyrazy −0,3 pkt | 0% | 15% | 85% |
+| jak pojedyncze modele z próby S i G | 57% | 0% | 43% |
+| równy obecnemu | 4% | 0% | 96% |
+| gorszy o 5% wszędzie | 0% | 6% | 94% |
+| gorszy o 10% wszędzie | 0% | 48% | 52% |
+| lepszy, ale jedna grupa gorsza o 10% | 1–2% | 8–11% | 88–91% |
+| lepszy, ale trudne dzieła jednej grupy gorsze o 20% | 0–3% | 3–30% | 70–94% |
+| lepszy, ale trudne dzieła jednej grupy gorsze o 30% | 0–1% | 14–88% | 12–85% |
+| błędy równe, wyrazy −0,3 pkt | 0% | 16% | 84% |
 
-**Cena tej zasady:** model dokładnie tak samo dobry prawie zawsze wyjdzie „nierozstrzygnięty”. Przyjmujemy to świadomie, bo modele z próby są wyraźnie lepsze na typowym dokumencie (0,87–0,90), a pomyłka w drugą stronę psułaby książki.
+**Same przedziały sprawdzone osobno.** Gdy prawdziwa wartość leży dokładnie na granicy, warunki 1, 2b i 3 mylą się w 3,5–5,8% prób przy oczekiwanych 5%. Zwykła suma błędów z przedziałem myliła się na skanach XX w 23%, dlatego w warunku 2 jej nie ma, a w warunku 5 nie udaje dowodu.
+
+**Dlaczego 2b ma granicę 1,10.** Przy 1,15 dobry model przechodziłby w 79% prób zamiast 57%, ale model gorszy o 20% na trudnych dziełach jednej grupy w 9–10%. Przyjęliśmy najwyżej 5% dla każdej sprawdzonej szkody.
+
+**Cena tej zasady:** model tak samo dobry prawie zawsze, a umiarkowanie lepszy w ok. 40% prób wyjdzie „nierozstrzygnięty”. Średnie wag bywały lepsze od pojedynczych modeli (N: 0,865 wobec 0,903), więc szansa kandydata może być większa; tego nie policzono.
 
 **Ograniczenia**
 - Miarę z warunku 1 wybrano po obejrzeniu wyników „dobor”, z trzech porównanych, ze względu na mniejszą niepewność (0,016 wobec 0,028). Odłożonych dokumentów nikt nie widział.
-- Warunek 1 tłumi zmianę: 10% błędów więcej w każdym dokumencie przesuwa go o ok. 5,5%. Granica 1,05 dopuszcza więc do ok. 9% więcej; węziej pilnuje tego warunek 2.
+- Warunek 1 tłumi zmianę: 10% błędów więcej w każdym dokumencie przesuwa go o ok. 5,5%. Granica 1,05 dopuszcza więc do ok. 9% więcej; w dziełach z wieloma błędami węziej pilnuje tego warunek 2.
 - Symulacja losuje z 44, 44 i 70 dokumentów, więc nie pokaże rodzajów strat, których tam nie było.
 - Współczesnych polskich i angielskich druków po 1995 r. w zestawie nie ma. Dla nich są progi z „dobor” (dokumenty postarzane generatorem) i 75 prywatnych skanów przed wydaniem.
-- Wzorce z Wikiźródeł bywają niepełne (reklamy, tabele). Takie błędy są wspólne dla obu modeli i zbliżają stosunek sum do 1; warunki 1 i 4 są na to mniej podatne.
+- Wzorce z Wikiźródeł bywają niepełne (reklamy, tabele). Takie błędy są wspólne dla obu modeli i zbliżają każdy stosunek do 1, więc trochę ukrywają różnice, także szkodę.
+- Klucz dzieła nie łączy różnych utworów z jednej serii (czasopisma, raporty JPRS): w XX jest ich najwyżej 4 z serii.
