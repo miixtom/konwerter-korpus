@@ -12,6 +12,7 @@ for f in $(ls p/*/dok_*.tar.enc); do case $f in *stare*) D=k8s;; *) D=k8n;; esac
 # TYLKO: lista dzieł do podglądu (reszta dokumentów pominięta)
 [ -z "${TYLKO:-}" ] || for d in x/k8?/*/; do i=$(basename $d); case " $TYLKO " in *" $(sed -E 's/p[0-9]+$//' <<<"$i") "*) ;; *) rm -rf $d;; esac; done
 for D in k8s k8n; do [ -d x/$D ] || continue; ls x/$D | sort | awk -v s=$S -v n=$NS 'NR % n == s' | while read d; do mv x/$D/$d $Q/$D/docs/; done; done; rm -rf x
+[ -z "${BEZ:-}" ] || while read i; do rm -rf $Q/k8?/docs/$i; done < $BEZ
 # miary K5 wymagają pola „rodzaj”; połowa bez dokumentów danego rodzaju jest poprawna (nullglob)
 python3 -c "
 import glob, json

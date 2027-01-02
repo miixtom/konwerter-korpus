@@ -7,7 +7,7 @@ on:
   workflow_call:                                         # duzy_eng.yml: ocena zaraz po treningu, z własnym plikiem ustawień
     inputs: { konf: { type: string, required: true } }
 permissions: { contents: write, actions: read }
-env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: "${{ inputs.konf || 'ocena_krok.conf' }}", PRE: "${{ inputs.konf == 'ocena_xx.conf' && 'xxliczby' || 'liczby' }}" }      # PRE: dwie oceny w jednym przebiegu nie nadpisują swoich wyników
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: "${{ inputs.konf || 'ocena_krok.conf' }}", PRE: "${{ contains(inputs.konf, 'xx') && 'xxliczby' || 'liczby' }}" }      # PRE: dwie oceny w jednym przebiegu nie nadpisują swoich wyników
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -31,12 +31,14 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - run: |
-          . ./$KONF; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done; ls p/*
+          . ./$KONF; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done
+          # DOK_WYDANIE: archiwa z magazynu (wydanie „strony”) o nazwie pasującej do wzorca; BEZ: plik z dokumentami do pominięcia
+          [ -z "${DOK_WYDANIE:-}" ] || for a in $(gh release view strony -R $R --json assets --jq ".assets[].name|select(test(\"^$DOK_WYDANIE\") and endswith(\".tar.enc\"))"); do k=$((k + 1)); mkdir -p p/$k; gh release download strony -R $R -p "$a" -O p/$k/dok_stare-m$k.tar.enc; done; ls p/*
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh $PACZKA
       - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ inputs.konf == 'ocena_xx.conf' && 'xxliczby' || 'liczby' }}-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
+        with: { name: "${{ contains(inputs.konf, 'xx') && 'xxliczby' || 'liczby' }}-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
   razem:
     needs: [plan, ocena]
     runs-on: ubuntu-latest

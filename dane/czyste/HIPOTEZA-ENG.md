@@ -305,25 +305,50 @@ Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (śre
 **Ograniczenie.** Wybór z dwóch kandydatów na oglądanych dokumentach zawyża wynik zwycięzcy. To nie jest dowód jakości.
 
 
-# Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
+# Próba rozstrzygająca, wersja 2: PROPOZYCJA (2.01.2027; nie obowiązuje, dopóki nagłówek nie mówi „ZAMROŻONA”)
 
-**Skąd wielkość próby.** Rozrzut różnic między modelami na dziełach z „dobor” (Jcz wobec obecnego), 3000 losowań, `skrypty/moc_rozstrz.py`. Dane: `ocena/dobor_J_dok.tsv`.
+Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i przed jakimkolwiek odczytem na odłożonych dokumentach. `rozstrzygniecie.yml` nie ruszy bez słowa „ZAMROŻONA” w tym nagłówku.
 
-**Zasada „w każdej z czterech grup górna granica 95% ≤ 1,05” jest niewykonalna.** Przy 200, 100, 50 i 100 dziełach przepuszcza model lepszy o 5% w 4% prób. Dla samych liczb zgubionych i zmienionych w starych angielskich trzeba by ponad 2500 dzieł, bo na 44 dzieła przypadają tylko 62 takie błędy.
+**Pytanie.** Czy nowy model, uczony tylko na danych z czystą licencją, można wstawić do aplikacji zamiast obecnego bez straty dla użytkownika? Szukamy więc dowodu, że nie jest gorszy. Lepszy być nie musi, bo zysk licencyjny mamy w obu przypadkach.
 
-**Propozycja.** Zestaw: 200 starych angielskich, 100 starych polskich, 50 współczesnych z Biblioteki Nauki, 100 współczesnych spoza niej. Jeden odczyt, jeden model wybrany wcześniej. Losowanie parami całych dzieł. Wszystkie warunki naraz:
-1. Średnia czterech stosunków błędów w liczbach: górna jednostronna granica 95% najwyżej 1,05.
-2. Średnia czterech różnic zgodności wyrazów: dolna granica 95% co najmniej −0,30 pkt.
-3. Strażnik grup: w żadnej grupie nie ma dowodu szkody, czyli dolna granica 95% stosunku błędów (wszystkich oraz zgubionych i zmienionych) nie przekracza 1,05, a górna różnicy wyrazów nie spada poniżej −0,30 pkt.
-4. W żadnej grupie stosunek wszystkich błędów nie przekracza 1,10.
-Zgubione i zmienione osobno raportujemy z przedziałem. Przedział przecinający próg to wynik nierozstrzygnięty, nie zaliczenie.
+**Co było nie tak w wersji 1**
+1. Dwie z czterech grup to dokumenty postarzane naszym generatorem (uwaga Codexa, PR 30).
+2. Wynik niepewny w jednej grupie mógł zostać zaliczony (uwaga Codexa, PR 30).
+3. Suma błędów zależy od kilku dokumentów. Na skanach XX trzy z 70 dają 62% błędów, jeden katalog 31%. Dwa treningi tego samego przepisu dają na nim 801 i 1308 błędów.
+4. Pięć z 417 odłożonych dokumentów nie było nieoglądanych: cztery oceniano już w „dobor”, piąty to inny numer tej samej serii.
 
-| Prawdziwy stosunek | Zasada na grupę | Propozycja |
-|---|---:|---:|
-| 0,95 | 4% | 87% |
-| 1,00 | 0% | 72% |
-| 1,05 | 0% | 5% |
+**Zestaw.** Same prawdziwe skany, spoza treningu i spoza wszystkich wcześniejszych ocen: 210 starych angielskich, 106 starych polskich, 96 angielskich z lat 1930–1995 (`rozstrz_stare.jsonl` bez `rozstrz_wylaczone.txt`). Dokument to jedno dzieło. Jeden model, jeden odczyt.
 
-**Ograniczenia.** Średnia czterech grup może ukryć stratę w jednej; łagodzą to warunki 3 i 4, ale przy tej wielkości nie wykluczają straty kilku procent. Rozrzut policzono z jednego przepisu i 166 dzieł, a prawdziwą różnicę wyrazów przyjęto jako zero.
+**Warunki** (`rozstrzygnij.py`). Każdy ma trzy stany: ✓ cały przedział po dobrej stronie granicy, ✗ cały po złej, ? przedział przecina granicę. Granice jednostronne 95%.
+1. **Typowy dokument, w każdej z trzech grup osobno:** średnia geometryczna stosunku (błędy nowego + 2) / (błędy obecnego + 2), granica 1,05. Każde dzieło waży tyle samo.
+2. **Wszystkie błędy w liczbach:** średnia trzech stosunków sum, granica 1,05. Pilnuje dużych dokumentów, których warunek 1 nie waży.
+3. **Wyrazy, w każdej grupie osobno:** średnia różnica zgodności, granica −0,30 pkt.
+4. **Duże straty:** dokumenty z co najmniej 20 błędami więcej albo 5 pkt wyrazów mniej, pomniejszone o równie duże zyski; granica 2% dokumentów.
 
-**Zbieranie starych druków** (`zestaw_rozstrz.yml`): dzieła spoza obu rund linii i spoza „dobor”, po jednym tomie, bez współczesnych aktów i wyroków. Odtąd nie wolno ich użyć w treningu ani oglądać.
+**Werdykt**
+- **Przyjęty:** same ✓. Model idzie do aplikacji po sprawdzeniu na 75 prywatnych skanach i na telefonie.
+- **Odrzucony:** choć jeden ✗. Zostaje obecny model i trzecie podejście.
+- **Nierozstrzygnięty:** cała reszta. To nie zaliczenie. Zestawu nie wolno użyć drugi raz, progów nie zmieniamy. Właściciel dostaje liczby i sam waży niepewność wobec czystej licencji.
+- **Nieważny:** gdy kontrola czułości przejdzie. Kontrolą jest model odrzucony 30.12 (`czyste1-duzy`), oceniany w tym samym przebiegu. Najpierw sprawdzamy na „dobor”, że ta zasada go nie przyjmuje.
+- Brak wyniku ponad 5% dokumentów w grupie albo wyniki identyczne z obecnym modelem: przebieg do naprawy, bez odczytu werdyktu.
+
+**Jak często zasada się myli** (`moc_rozstrz2.py`, 2000 losowań, wyniki ośmiu modeli S i G na 158 prawdziwych skanach):
+
+| Prawdziwy model | przyjęty | odrzucony | nierozstrzygnięty |
+|---|---:|---:|---:|
+| jak modele z próby S i G | 87% | 0% | 13% |
+| równy obecnemu | 6% | 1% | 94% |
+| gorszy o 5% wszędzie | 0% | 9% | 91% |
+| gorszy o 10% wszędzie | 0% | 64% | 36% |
+| lepszy, ale jedna grupa gorsza o 10% | 2–3% | 6–10% | 88–91% |
+| lepszy, ale jedna grupa gorsza o 20% | 0% | 38–68% | 32–62% |
+| błędy równe, wyrazy −0,3 pkt | 0% | 15% | 85% |
+
+**Cena tej zasady:** model dokładnie tak samo dobry prawie zawsze wyjdzie „nierozstrzygnięty”. Przyjmujemy to świadomie, bo modele z próby są wyraźnie lepsze na typowym dokumencie (0,87–0,90), a pomyłka w drugą stronę psułaby książki.
+
+**Ograniczenia**
+- Miarę z warunku 1 wybrano po obejrzeniu wyników „dobor”, z trzech porównanych, ze względu na mniejszą niepewność (0,016 wobec 0,028). Odłożonych dokumentów nikt nie widział.
+- Warunek 1 tłumi zmianę: 10% błędów więcej w każdym dokumencie przesuwa go o ok. 5,5%. Granica 1,05 dopuszcza więc do ok. 9% więcej; węziej pilnuje tego warunek 2.
+- Symulacja losuje z 44, 44 i 70 dokumentów, więc nie pokaże rodzajów strat, których tam nie było.
+- Współczesnych polskich i angielskich druków po 1995 r. w zestawie nie ma. Dla nich są progi z „dobor” (dokumenty postarzane generatorem) i 75 prywatnych skanów przed wydaniem.
+- Wzorce z Wikiźródeł bywają niepełne (reklamy, tabele). Takie błędy są wspólne dla obu modeli i zbliżają stosunek sum do 1; warunki 1 i 4 są na to mniej podatne.
