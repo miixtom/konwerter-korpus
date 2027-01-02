@@ -1,5 +1,24 @@
 # Model eng na czystych danych: wynik
 
+## Próba sztucznych skanów S i G (2.01.2027, przebieg 53227529784)
+
+**Werdykt: S (wady prawdziwych skanów w treningu). Rusza pełny trening tego przepisu.** Progi i zasada zapisane przed startem (`HIPOTEZA-ENG.md`, wersja 2), 16 z 16 części na „dobor” i 6 z 6 na skanach XX, werdykt liczony skryptem.
+
+| Średnia czterech losowań, błędy w liczbach | obecny | G | S |
+|---|---:|---:|---:|
+| stare angielskie | 248 | 244 | 238 |
+| stare polskie | 314 | 267 | 253 |
+| współczesne BN | 1096 | 981 | 971 |
+| współczesne spoza BN | 2197 | 2202 | 2147 |
+| skany XX (1930–1995) | 3135 | 2969 | 2936 |
+
+- **Progi:** G i S spełniają wszystkie pięć. Wyrazy na XX: G +0,28, S +0,37 pkt.
+- **S wobec G na prawdziwych skanach:** średnia 0,970 (stare ang. 0,973, stare pol. 0,947, XX 0,989), pary 0,975, 0,967, 0,980, 0,956, czyli 4 z 4.
+- **Przewaga S jest mała (ok. 3%), a na skanach XX tylko 1%.** Losowania na XX różnią się od 2690 do 3216, więc na tej grupie S od G odróżnić nie można.
+- **Wobec obecnego modelu na XX** tylko jedno z ośmiu losowań (Sd) ma przedział w całości poniżej zera. Spadek o 5–6% jest wiarygodny jako kierunek, nie jako liczba.
+- **Trudne stare skany (46):** G 210, S 215, obecny 268. Sztuczne skany nie pomogły tam, gdzie miały pomóc najbardziej.
+- ⚠ Na skanach XX błędów jest 45 na dokument, kilka razy więcej niż w starych drukach. Przyczyny nie sprawdzono; możliwe są gęste strony gazet i tabel.
+
 ## Ocena gotowych K i N po poprawce aplikacji (2.01.2027, przebieg 53202754283)
 
 **Wniosek: oba przepisy spełniają wszystkie cztery progi. Wybrany N, bo ma niższy średni stosunek.** Progi zapisane przed startem (`HIPOTEZA-ENG.md`), 16 z 16 części, paczka `znak-2c1b875`, obecny model mierzony w tym samym przebiegu.

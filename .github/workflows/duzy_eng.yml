@@ -42,13 +42,21 @@ jobs:
     uses: ./.github/workflows/duzy_etap.yml
     with: { w: "${{ toJson(matrix.w) }}", cz: 3 }
     secrets: inherit
-  ocena:
+  zupy:                                                   # średnie wag gotowe, zanim ruszą obie oceny
     needs: t3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: . ./duzy_eng.conf; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q numpy; for z in ${SREDNIE:-}; do bash skrypty/zupa.sh ${z%%=*} $(tr + ' ' <<<"${z#*=}"); done
+  ocena:
+    needs: zupy
     uses: ./.github/workflows/ocena_krok.yml
     with: { konf: ocena_duzy.conf }
     secrets: inherit
   ocena_xx:                                               # te same modele na prawdziwych skanach 1930–1995
-    needs: t3
+    needs: zupy
     uses: ./.github/workflows/ocena_krok.yml
     with: { konf: ocena_xx.conf }
     secrets: inherit
@@ -59,4 +67,4 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
-      - run: gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x; python3 skrypty/test_wybor_przepisu.py; python3 skrypty/wybor_przepisu.py g x
+      - run: gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x; . ./duzy_eng.conf; python3 skrypty/test_wybor_modelu.py; python3 skrypty/wybor_modelu.py g x $KANDYDACI

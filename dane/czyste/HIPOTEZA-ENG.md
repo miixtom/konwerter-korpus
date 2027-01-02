@@ -290,6 +290,21 @@ Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (śre
 **Ograniczenia.** Gdyby S i G były równe, warunek „3 z 4 par” przeszedłby przypadkiem w ok. 31% prób, więc wybór S nie jest dowodem jego przewagi; nic nie kosztuje, bo oba przepisy trenuje się tak samo długo. „Dobor” służył już do wielu wyborów, skany XX jeszcze do żadnego. Część skanów XX to maszynopisy. Jakość rozstrzygnie zestaw nieoglądany.
 
 
+# Pełny trening przepisu S (zapisane 2.01.2027, 11:20, przed startem). Drugie z trzech podejść.
+
+**Podstawa:** werdykt próby S i G (`WYNIK-ENG.md`): S dopuszczony i lepszy od G w 4 z 4 par. Zakres (200–250 tys. przykładów, zejście do 0,0001, dwa ziarna, średnia) uzgodniony z Codexem 1.01 (KonwerterPDF #399).
+
+**Trening.** Pa i Pb: ziarna 1 i 2, 225 tys. przykładów (obecny model widział ok. 252 tys.), krok 0,001 / 0,0003 / 0,0001 w proporcji jak w próbie: 26, 10 i 9 kawałków po 5 tys., średnia czterech ostatnich punktów. Jedyna zmiana danych: ostrzejszy filtr liczb (`ubylo_liczb`, uwaga Codexa).
+
+**Kandydaci:** **Pz** (średnia wag Pa i Pb) i **S4** (średnia wag czterech gotowych modeli z próby, 70 tys. przykładów każdy). S4 jest po to, żeby sprawdzić, czy dłuższy trening w ogóle pomaga; nic nie kosztuje.
+
+**Wybór** (`wybor_modelu.py`): kandydat musi spełnić pięć progów próby S i G, liczonych dla jednego modelu. Wygrywa niższa średnia stosunków błędów w liczbach w trzech grupach prawdziwych skanów (stare angielskie, stare polskie, XX). Pa i Pb podajemy tylko dla porównania.
+
+**Decyzja.** Zwycięzca, jeden model, idzie do próby rozstrzygającej na odłożonych dokumentach. Nie spełni progów żaden: próby rozstrzygającej nie ma, zostaje trzecie podejście.
+
+**Ograniczenie.** Wybór z dwóch kandydatów na oglądanych dokumentach zawyża wynik zwycięzcy. To nie jest dowód jakości.
+
+
 # Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
 
 **Skąd wielkość próby.** Rozrzut różnic między modelami na dziełach z „dobor” (Jcz wobec obecnego), 3000 losowań, `skrypty/moc_rozstrz.py`. Dane: `ocena/dobor_J_dok.tsv`.

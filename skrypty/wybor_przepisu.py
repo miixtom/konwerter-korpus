@@ -46,7 +46,7 @@ def main():
     print(f"skany XX: {len(X['obecny', XX])} dokumentów"); print("wariant | błędy = dodane + zgubione i zmienione | różnica, 95% | wyrazy")
     for m in sorted(MX, key=lambda m: suma(X, m, XX)): print(f"{m} | {suma(X, m, XX)} = {suma(X, m, XX, 'ld')} + {zgz(X, m, XX)} | {suma(X, m, XX) - suma(X, 'obecny', XX):+d} ({'{:+d} do {:+d}'.format(*przedzial(X, m, XX))}) | {bow(X, m, XX):+.2f}")
     if sys.argv[1] == "-":
-        for p in P: L = los(MX, p); o, t = prog5(X, L); print(f"{p}: próg 5", "SPEŁNIONY" if o else "NIESPEŁNIONY", "|", t, "|", L)
+        for p in P: L = [p] if p in MX else los(MX, p); o, t = prog5(X, L); print(f"{p}: próg 5", "SPEŁNIONY" if o else "NIESPEŁNIONY", "|", t, "|", L)
         return
     D, MD = wczytaj(sys.argv[1], None)
     for p in P:
