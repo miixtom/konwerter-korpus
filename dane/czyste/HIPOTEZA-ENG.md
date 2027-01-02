@@ -247,6 +247,32 @@ Generator wolno poprawiać po pomiarze, bramek nie. Próba treningowa rusza dopi
 **Odstępstwo od planu:** poziomy „lekko, średnio, mocno” wynikają z losowania prawdziwych skanów, a nie ze stałych udziałów. Papier jest odtwarzany z pomiaru (jasność wzdłuż wiersza, szum), a nie wycinany z marginesów. Augraphy i wybór wierszy (punkt 1 planu) jeszcze nieużyte.
 
 
+# Próba sztucznych skanów S i G (zapisane 2.01.2027, przed startem treningu)
+
+**To próba przed pełnym treningiem, bez zużycia podejścia.** Rusza dopiero po spełnieniu czterech bramek danych z poprzedniej sekcji. Opinii Codexa (KonwerterPDF #402) jeszcze nie ma; jeśli przyjdzie przed oceną, uwagi zapiszę obok, progów nie zmienię.
+
+**Pytanie.** Czy współczesne wiersze z wadami prawdziwych skanów dają mniej błędów niż dotychczasowe pogarszanie? I czy szkodziły wzorce bez odstępów między wyrazami („heritagemaybeimpacted”), znalezione 2.01 w ok. 1,5% współczesnych wierszy?
+
+**Przepisy**, po dwa losowania, wszystko inne jak w N (70 tys. przykładów, te same linie i ziarna):
+- **G**: N bez wierszy ze wzorcem bez odstępów.
+- **S**: G, a połowa współczesnych wierszy dostaje wady prawdziwych skanów z części treningowej zamiast dotychczasowego obrazu. Nieczytelne po zmianie zostają przy dawnym obrazie.
+
+G wobec N pokazuje skutek samego czyszczenia, S wobec G skutek skanów. N jest z przebiegu 53202754283, ta sama paczka i dokumenty; obecny model mierzony od nowa i musi powtórzyć wynik co do dokumentu.
+
+**Progi: te same cztery progi SF10**, osobno dla G i S, wobec obecnego modelu.
+
+**Trudne skany.** 76 z 307 dokumentów „dobor” z najsłabszym kontrastem i ostrością, lista `trudne_skany.txt`, wybrana z samego obrazu (przebieg 53224645719), zanim powstał jakikolwiek model S lub G.
+
+**Wybór przepisu do pełnego treningu, w tej kolejności:**
+1. **S**, gdy spełnia cztery progi, ma średni stosunek niższy niż G i w trudnych skanach nie ma więcej błędów w liczbach ani więcej liczb zgubionych i zmienionych niż G (średnie losowań).
+2. W przeciwnym razie **G**, gdy spełnia cztery progi i jego średni stosunek jest najwyżej o 0,02 wyższy niż N (0,903). Poprawne wzorce mają pierwszeństwo przy remisie.
+3. W przeciwnym razie **N**.
+
+Gz i Sz (średnie wag dwóch losowań) mierzymy dodatkowo, nie ratują przepisu.
+
+**Ograniczenia.** Różnica między losowaniami jednego przepisu sięga 0,05, więc mała przewaga S nad G może być przypadkiem. „Dobor” służył już do wielu wyborów. Zaliczenie mówi, którym przepisem trenować, a nie że model jest lepszy: to rozstrzygnie zestaw nieoglądany.
+
+
 # Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
 
 **Skąd wielkość próby.** Rozrzut różnic między modelami na dziełach z „dobor” (Jcz wobec obecnego), 3000 losowań, `skrypty/moc_rozstrz.py`. Dane: `ocena/dobor_J_dok.tsv`.

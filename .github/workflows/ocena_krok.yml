@@ -48,4 +48,4 @@ jobs:
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
-          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; [ -n "${DUZY:-}" ] || python3 skrypty/podsumuj_krok.py j; [ -z "${DUZY:-}" ] || python3 skrypty/podsumuj_duzy.py j j/dod; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
+          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; [ -n "${DUZY:-}" ] || python3 skrypty/podsumuj_krok.py j; [ -z "${DUZY:-}" ] || python3 skrypty/podsumuj_duzy.py j j/dod; [ -z "${TRUDNE_SKANY:-}" ] || { echo "=== TRUDNE SKANY"; python3 skrypty/podsumuj_trudne.py j j/dod; }; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
