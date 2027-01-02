@@ -23,8 +23,14 @@ Nic nie jest nadpisywane ani usuwane. Całych plików książek nie trzymamy: s�
 ## Stan 2.01.2027, 1:25: pobieranie z Wikimediów działa, stare druki w komplecie
 - **Podpis rozwiązał odmowy.** Program podpisuje się w serwisach Wikimediów adresem tego repo (`pobierz_k4.UA`, `czyste_zrodla.PODPIS`), nigdzie indziej. Zgoda właściciela: 1.01, 21:34. Wcześniej serwer odpowiadał 429 już na pierwsze żądanie; [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) wymagają kontaktu.
 - **Próba na 12 prawdziwych książkach** (przebieg 53207956677): 12 z 12 zgodnych z rejestrem, 48 żądań, 20 MB, bez odmów.
-- **Próba rozstrzygająca, stare druki:** 210 angielskich (cel 200) i 109 polskich (cel 100), komplet. Ostatnie 44 polskie: przebieg 53209961102, 269 żądań. Współczesnych (50 z Biblioteki Nauki, 100 spoza) jeszcze nie ma.
+- **Próba rozstrzygająca, stare druki:** 210 angielskich (cel 200) i 109 polskich (cel 100), komplet. Ostatnie 44 polskie: przebieg 53209961102, 269 żądań. Współczesne: zamiast dokumentów postarzanych generatorem są skany XX, niżej.
 - **Zasady zostają:** najwyżej 2 zadania naraz, żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit. Gdy odmowy wrócą, przerwać.
+
+## Skany XX: prawdziwe skany druków 1930–1995 (2.01.2027, przebieg 53225809586)
+- **Po co:** współczesne dokumenty w „dobor” postarza nasz dawny generator, więc nie nadają się do porównania generatorów. Skanów XX nie postarza żaden.
+- **Lista:** 594 indeksy z 43 678 angielskich (`skany_xx.kand.jsonl`), domena publiczna, rok 1930–1995 w nazwie, najwyżej 4 z serii, bez dzieł użytych przy liniach. Te dzieła nigdy nie trafią do treningu (`czyste_linie.xx`).
+- **Zebrane:** „dobor” 70 dokumentów, „rozstrz” 98 (archiwum `rozstrzxx_…`, **nie oglądać**). Niesprawdzonych kandydatów prawie nie zostało (ok. 12 w „dobor”).
+- **Podgląd części „dobor”:** 70 z 70 to prawdziwe skany (książki, czasopisma, raporty, ok. 1/5 maszynopisów), bez cyfrowych przedruków. Jeden (af059c9b70) to słowniczek japońsko-angielski; zostaje, bo jest taki sam dla każdego modelu.
 
 ## Zanim ruszy trening po próbie
 Zestaw rozstrzygający zapisać w `dane/czyste/rozstrz_stare.jsonl` (wiersze z indeksów z rolą „rozstrz”). Od tej chwili zbieranie linii pomija te dzieła.
