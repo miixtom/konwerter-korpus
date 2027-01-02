@@ -20,7 +20,7 @@ jobs:
           for i in $NOWE; do pob nowe-en_r1 $i x/nowe-en; done
           time python3 skrypty/skan_dopasuj.py x/nowe-en w x/nowedop-en $ILE
           python3 skrypty/pomiar_skanu.py x $ILE
-          mkdir c; ls x/nowedop-en/trening/*.jpg | shuf -n 1500 --random-source=<(yes) | while read f; do cp $f ${f%.jpg}.gt.txt c/; done; OFIC=$PWD/ofic/int8 python3 skrypty/czytelne_linie.py c
+          for z in nowe-en nowedop-en stare-en_r1 stare-en_r2; do mkdir c; find x/$z -path '*/trening/*.jpg' ! -name '*tj.jpg' | sort | shuf -n 1500 --random-source=<(yes) > spis || true; while read f; do cp $f ${f%.jpg}.gt.txt c/; done < spis; echo $z; OFIC=$PWD/ofic/int8 python3 skrypty/czytelne_linie.py c; rm -r c; done
           python3 skrypty/podglad_linii.py x/nowedop-en 60 a.png; openssl smime -encrypt -binary -aes256 -outform DER -in a.png -out skany.cms dane/czyste/diagnoza/podglad_skany.pem
       - run: |
           git config user.name ci; git config user.email ci@users.noreply.github.com; git checkout -q --orphan pod; git rm -rqf --cached . ; git add -f skany.cms; git commit -qm "podgląd (zaszyfrowany)"; git push -q origin pod:podglad-skany-${{ github.run_id }}

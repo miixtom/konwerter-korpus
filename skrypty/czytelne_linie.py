@@ -7,7 +7,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from czyste_linie import norm, odczyt, plaski
 
 
+def sklejony(t):
+    """Wzorzec bez odstępów między wyrazami (błąd warstwy tekstu w PDF). Adresy i DOI nie są błędem."""
+    return any(sum(c.isalpha() for c in w) >= 28 and not re.search(r"[/@\\_]|www|http", w) for w in t.split())
+
+
 def powod(t, o):
+    if sklejony(t) or len(o.split()) >= 5 and len(t.split()) < 0.7 * len(o.split()): return "wzorzec bez odstępów"
     if difflib.SequenceMatcher(None, plaski(t), plaski(o), autojunk=False).ratio() < 0.6: return "tekst nieczytelny"
     l = re.findall(r"\d+", t); c = collections.Counter(re.findall(r"\d+", o))
     if l and sum((collections.Counter(l) & c).values()) < len(l) / 2: return "liczby nieczytelne"

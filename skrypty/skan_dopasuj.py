@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageFilter
 SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
 from pomiar_skanu import cechy_tab
+from czytelne_linie import sklejony
 
 MIN_KONTRAST = 28
 
@@ -31,11 +32,18 @@ def profil(a, q, okno):
 def rozciagnij(p, w): return np.interp(np.linspace(0, len(p) - 1, w), np.arange(len(p)), p).astype(np.float32)
 
 
+def z_dala(t, o=3):
+    """Papier co najmniej o pikseli od tuszu."""
+    m = t > 0.3
+    for _ in range(o): n = m.copy(); n[1:] |= m[:-1]; n[:-1] |= m[1:]; n[:, 1:] |= m[:, :-1]; n[:, :-1] |= m[:, 1:]; m = n
+    return ~m
+
+
 def wzor(f):
     """Wady prawdziwego wiersza. None, gdy wiersz za krótki albo bez tuszu."""
     a = np.asarray(Image.open(f).convert("L")).astype(np.float32); c = cechy_tab(a)
     if not c or c["kontrast"] < MIN_KONTRAST: return None
-    h, w = a.shape; p = profil(a, 80, h); P = rozciagnij(p, w); t = np.clip((P[None] - a) / c["kontrast"], 0, 1); tlo = t < 0.15; r = np.where(tlo, a - P[None], 0)
+    h, w = a.shape; p = profil(a, 80, h); P = rozciagnij(p, w); t = np.clip((P[None] - a) / c["kontrast"], 0, 1); tlo = z_dala(t); r = np.where(tlo, a - P[None], 0)
     s = float(r[tlo].std()) if tlo.sum() > 50 else 2.0; o = tlo[:, 1:] & tlo[:, :-1]; r0 = r - (r[tlo].mean() if tlo.any() else 0)
     kor = float((r0[:, 1:] * r0[:, :-1])[o].mean() / max(1e-3, s * s)) if o.sum() > 50 else 0.0
     n = max(2, h // 14); tusz = profil(a, 2, 3 * h); moc = np.clip((rozciagnij(p, len(tusz)) - tusz) / c["kontrast"], 0.3, 1.15)
@@ -59,16 +67,28 @@ def szukaj(f, lo, hi, cel, n=7):
 
 
 def zloz(a, z, rr):
-    """a: współczesny wiersz (float), z: wady z wzor() → obraz uint8 albo None."""
+    """a: współczesny wiersz (float), z: wady z wzor() → plik JPEG albo None. Grubość kreski poprawiana po zmierzeniu gotowego obrazu: rozmycie i papier też ją zmieniają."""
+    ziarno = rr.randrange(1 << 30); cel = z["kreska"]; naj = None
+    for _ in range(3):
+        b = raz(a, z, random.Random(ziarno)); c = b and cechy_tab(np.asarray(Image.open(io.BytesIO(b))).astype(np.float32))
+        if not c: break
+        d = cel - c["kreska"]
+        if naj is None or abs(d) < naj[0]: naj = (abs(d), b)
+        if abs(d) < 0.25: break
+        z = dict(z, kreska=z["kreska"] + d)
+    return naj and naj[1]
+
+
+def raz(a, z, rr):
     g = np.random.default_rng(rr.randrange(1 << 30)); c0 = cechy_tab(a)
     if not c0: return None
     s = min(1.6, max(0.55, z["h"] / a.shape[0]))
     if abs(s - 1) > 0.05: a = np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((max(8, round(a.shape[1] * s)), max(20, round(a.shape[0] * s))), Image.LANCZOS)).astype(np.float32)
     t = np.clip(((c0["papier"] - a) / c0["kontrast"] - 0.15) / 0.8, 0, 1); h, w = t.shape
     # druk: grubość kreski przez próg na lekko rozmytym tuszu; granice progu pilnują, żeby litery się nie zlały ani nie zniknęły
-    b = rozmyj(t, max(0.6, h * 0.016)); st = lambda q: np.clip((b - q) / 0.25 + 0.5, 0, 1)
+    b = rozmyj(t, max(0.6, h * 0.022)); st = lambda q: np.clip((b - q) / 0.25 + 0.5, 0, 1)
     def gr(q): m = st(q) > 0.5; e = np.abs(np.diff(m.astype(np.int8), axis=1)).sum() + np.abs(np.diff(m.astype(np.int8), axis=0)).sum(); return 200 * float(m.sum()) / max(1, e) / h
-    t = st(-szukaj(lambda x: gr(-x), -0.62, -0.28, z["kreska"]))
+    t = st(-szukaj(lambda x: gr(-x), -0.62, -0.17, z["kreska"]))
     t = t * rozciagnij(z["moc"], w)[None]
     x = np.linspace(-1, 1, w); d = np.zeros(w)
     if np.isfinite(z["pochylenie"]): d = np.tan(np.radians(min(1.2, z["pochylenie"]))) * (w / 2) * x * rr.choice((-1, 1)); d = np.clip(d, -0.45 * h, 0.45 * h)
@@ -91,6 +111,7 @@ def zloz(a, z, rr):
 
 def jeden(x):
     f, W, O = x; rr = random.Random("skan2:" + os.path.basename(f)); a = np.asarray(Image.open(f).convert("L")).astype(np.float32)
+    if sklejony(open(f[:-4] + ".gt.txt", encoding="utf-8").read()): return "wzorzec bez odstępów"
     for _ in range(4):
         z = wzor(rr.choice(W))
         if z: break
