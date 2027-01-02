@@ -62,6 +62,8 @@ kopiuj(wyb, "tr", True); D = bierz("dobor"); kopiuj(D["s-" + sw][:1600] + D["n-"
 T = bierz("test"); tryb == "pelny" and kopiuj([f for v in T.values() for f in v], "te", False)
 print("trening:", wszystkie, "wybrane", len(wyb), "| dobór", {k: len(v) for k, v in D.items()}, "| test", {k: len(v) for k, v in T.items()}, "| poza alfabetem", dict(poza), "znaki (linii):", " ".join(f"{c}×{n}" for c, n in zp.most_common(30)))
 PY
+# SKANY=udział współczesnych linii z wadami prawdziwych skanów; 0 = samo usunięcie wzorców bez odstępów
+[ -z "${SKANY:-}" ] || OFIC=$PWD/ofic/int8 python3 skrypty/skany_w_treningu.py $W/tr $SKANY
 [ -z "${SLABE:-}" ] || python3 skrypty/slaby_tekst.py $W/tr $SLABE $O/podglad_slabe.png
 [ -z "${SMIECI:-}" ] || python3 skrypty/smieci_linii.py $W/tr $SMIECI $O/podglad.png
 mk() { OMP_THREAD_LIMIT=1 tesseract $1 ${1%.jpg} --psm 13 --tessdata-dir $PWD/ofic/float -l $LG /usr/share/tesseract-ocr/5/tessdata/configs/lstm.train >/dev/null 2>&1 || true; }; export -f mk; export LG

@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", WARIANT: "${{ fromJson(inputs.w).n }}", CZ: "${{ inputs.cz }}", SMIECI: "0.15", SMIECI_GRUPY: stare, SLABE: "0.12", SLABE_LICZBY: "2",
-      ZIARNO: "${{ fromJson(inputs.w).z }}", SMIECI_ZNAK: "${{ fromJson(inputs.w).znak }}", SMIECI_SAME: "${{ fromJson(inputs.w).znak && (fromJson(inputs.w).same || '0.15') || '' }}", BEZ_POLOWEK: "${{ fromJson(inputs.w).bezpol }}", MAKS_STARE: "${{ fromJson(inputs.w).stare }}", TRUDNE: "${{ fromJson(inputs.w).trudne }}" }
+      ZIARNO: "${{ fromJson(inputs.w).z }}", SMIECI_ZNAK: "${{ fromJson(inputs.w).znak }}", SMIECI_SAME: "${{ fromJson(inputs.w).znak && (fromJson(inputs.w).same || '0.15') || '' }}", BEZ_POLOWEK: "${{ fromJson(inputs.w).bezpol }}", MAKS_STARE: "${{ fromJson(inputs.w).stare }}", TRUDNE: "${{ fromJson(inputs.w).trudne }}", SKANY: "${{ fromJson(inputs.w).skany }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
