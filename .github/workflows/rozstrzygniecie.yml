@@ -28,7 +28,10 @@ jobs:
     needs: [stare, skany_xx]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
-      - run: . ./rozstrzygnij.conf; pip install -q numpy; gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x; python3 skrypty/rozstrzygnij.py g x $NOWY $KONTROLA
+      - run: |
+          . ./rozstrzygnij.conf; pip install -q numpy; gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x
+          for f in g/*/*.enc x/*/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $(dirname $f); done
+          python3 skrypty/rozstrzygnij.py g x $NOWY $KONTROLA

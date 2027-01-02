@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Próba rozstrzygająca: werdykt według HIPOTEZA-ENG.md. rozstrzygnij.py <wyniki starych druków> <wyniki skanów XX> <model> <kontrola czułości>. Kod 1: dane niepełne.
 Każdy warunek ma trzy stany: ✓ (dowód, że nie jest gorzej niż granica), ✗ (dowód szkody ponad granicę), ? (nie wiadomo). Przyjęty = same ✓. Odrzucony = choć jeden ✗. Reszta = nierozstrzygnięty, czyli nie zaliczenie.
-Jednostką jest dzieło: części o tym samym kluczu czyste_linie.grupa() są łączone. Granice jednostronne 95%: warunki 1–3 z przybliżenia normalnego po dziełach, warunek 4 dokładnie z rozkładu dwumianowego. Warunek 5 nie ma przedziału, więc może tylko wstrzymać przyjęcie."""
+Jednostką jest dzieło: części o tym samym kluczu czyste_linie.grupa() są łączone. Granice jednostronne 95%: warunki 1–3 z przybliżenia normalnego po dziełach, warunek 4 dokładnie z rozkładu dwumianowego. Warunki 5a i 5b nie mają przedziałów, więc mogą tylko wstrzymać przyjęcie."""
 import collections, functools, json, math, os, sys
 import numpy as np
-GRUPY = ["stare ang.", "stare pol.", "XX"]; Z = 1.645; GR = 1.05; GR_GRUPY = 1.10; GR_SUMA = 1.15; WAGA = 20; WYR = -0.30; PLUS = 2.0
+GRUPY = ["stare ang.", "stare pol.", "XX"]; Z = 1.645; GR = 1.05; GR_GRUPY = 1.10; GR_SUMA = 1.15; GR_TRUDNE = 1.20; WAGA = 20; TRUDNE_OD, TRUDNYCH_MIN = 10, 5; WYR = -0.30; PLUS = 2.0
 DUZA_L, DUZA_W, DUZE = 20, 5.0, 0.03                            # „duża strata” w dziele: o tyle więcej błędów w liczbach albo mniej punktów wyrazów; najwyżej taki udział dzieł
 MINIMUM = (199, 101, 84)                                        # 95% z 209, 106 i 88 dzieł
 
@@ -39,11 +39,14 @@ def werdykt(P):
         o, wo, n, wn = np.asarray(P[g], float).T; k = len(o)
         d = np.log((n + PLUS) / (o + PLUS)); x, se = d.mean(), d.std(ddof=1) / k ** 0.5
         W.append((f"1. typowe dzieło, {g}", stan(x, se, np.log(GR)), f"{np.exp(x):.3f} ({np.exp(x - Z * se):.3f} do {np.exp(x + Z * se):.3f})"))
-        x, se = trudne(o, n); S.append((x, se)); W.append((f"2b. trudne dzieła, {g}", stan(x, se, np.log(GR_GRUPY)), f"{np.exp(x):.3f} ({np.exp(x - Z * se):.3f} do {np.exp(x + Z * se):.3f})"))
-        r = n.sum() / max(1, o.sum()); W.append((f"5. zwykła suma błędów, {g}", "✓" if r <= GR_SUMA else "?", f"{r:.3f} ({n.sum():.0f} przy {o.sum():.0f}); sama liczba, bez przedziału"))
+        x, se = trudne(o, n); S.append((x, se)); T = (o + n) / 2 >= TRUDNE_OD; s2 = stan(x, se, np.log(GR_GRUPY))
+        # bez kilku trudnych dzieł w próbie wąski przedział niczego nie dowodzi (uwaga Codexa)
+        W.append((f"2b. dzieła ważone błędami, {g}", "?" if s2 == "✓" and T.sum() < TRUDNYCH_MIN else s2, f"{np.exp(x):.3f} ({np.exp(x - Z * se):.3f} do {np.exp(x + Z * se):.3f}), trudnych {T.sum()}"))
+        r = float(np.exp(d[T].mean())) if T.any() else 1.0; W.append((f"5b. same trudne dzieła, {g}", "✓" if r <= GR_TRUDNE else "?", f"{r:.3f} na {T.sum()} dziełach z co najmniej {TRUDNE_OD} błędami; sama liczba, bez przedziału"))
+        r = n.sum() / max(1, o.sum()); W.append((f"5a. zwykła suma błędów, {g}", "✓" if r <= GR_SUMA else "?", f"{r:.3f} ({n.sum():.0f} przy {o.sum():.0f}); sama liczba, bez przedziału"))
         v = wn - wo; x, se = v.mean(), v.std(ddof=1) / k ** 0.5
         W.append((f"3. wyrazy, {g}", stan(x, se, WYR, False), f"{x:+.2f} ({x - Z * se:+.2f} do {x + Z * se:+.2f})"))
-    x, se = np.mean([a for a, _ in S]), sum(b * b for _, b in S) ** 0.5 / len(S); W.append(("2a. trudne dzieła, średnia grup", stan(x, se, np.log(GR)), f"{np.exp(x):.3f} ({np.exp(x - Z * se):.3f} do {np.exp(x + Z * se):.3f})"))
+    x, se = np.mean([a for a, _ in S]), sum(b * b for _, b in S) ** 0.5 / len(S); W.append(("2a. dzieła ważone błędami, średnia grup", stan(x, se, np.log(GR)), f"{np.exp(x):.3f} ({np.exp(x - Z * se):.3f} do {np.exp(x + Z * se):.3f})"))
     A = np.vstack([P[g] for g in GRUPY]).astype(float); t = int(((A[:, 2] - A[:, 0] >= DUZA_L) | (A[:, 1] - A[:, 3] >= DUZA_W)).sum()); z = int(((A[:, 0] - A[:, 2] >= DUZA_L) | (A[:, 3] - A[:, 1] >= DUZA_W)).sum()); lo, hi = udzial(t, len(A))
     W.append(("4. dzieła z dużą stratą", "✓" if hi <= DUZE else "✗" if lo > DUZE else "?", f"{t} z {len(A)}, czyli {100 * lo:.1f}% do {100 * hi:.1f}%; dla porównania dużo lepszych {z}")); W.sort()
     s = [w[1] for w in W]; return "ODRZUCONY" if "✗" in s else "PRZYJĘTY" if set(s) == {"✓"} else "NIEROZSTRZYGNIĘTY", W

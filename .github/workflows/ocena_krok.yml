@@ -36,7 +36,10 @@ jobs:
           [ -z "${DOK_WYDANIE:-}" ] || for a in $(gh release view strony -R $R --json assets --jq ".assets[].name|select(test(\"^$DOK_WYDANIE\") and endswith(\".tar.enc\"))"); do k=$((k + 1)); mkdir -p p/$k; gh release download strony -R $R -p "$a" -O p/$k/dok_stare-m$k.tar.enc; done; ls p/*
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh $PACZKA
-      - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
+      - run: |
+          bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
+          # TAJNE=1 (próba rozstrzygająca): wyniki tylko zaszyfrowane, otwiera je dopiero rozstrzygniecie.yml po sprawdzeniu kompletności i kontroli
+          . ./$KONF; [ -z "${TAJNE:-}" ] || { tar cf - j | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out /tmp/j.enc; rm -rf j; mkdir j; mv /tmp/j.enc j/wynik_${{ matrix.s }}.enc; }
       - uses: actions/upload-artifact@v4
         with: { name: "${{ contains(inputs.konf, 'xx') && 'xxliczby' || 'liczby' }}-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
   razem:
@@ -46,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh run download ${{ github.run_id }} -R $R -p "$PRE-*" -D j; . ./$KONF; [ "$(ls j/*/wynik_*.json | wc -l)" = "$([ -n "${PARTIE:-}" ] && wc -w <<<"$PARTIE" || echo $CZESCI)" ] || { echo "::error::brak części"; exit 1; }
+          gh run download ${{ github.run_id }} -R $R -p "$PRE-*" -D j; . ./$KONF; [ -z "${TAJNE:-}" ] || { echo "wyniki zaszyfrowane, części $(ls j/*/wynik_*.enc | wc -l) z $CZESCI"; [ "$(ls j/*/wynik_*.enc | wc -l)" = "$CZESCI" ]; exit; }; [ "$(ls j/*/wynik_*.json | wc -l)" = "$([ -n "${PARTIE:-}" ] && wc -w <<<"$PARTIE" || echo $CZESCI)" ] || { echo "::error::brak części"; exit 1; }
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done

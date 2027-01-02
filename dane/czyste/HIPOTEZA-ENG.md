@@ -321,38 +321,45 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 
 **Warunki** (`rozstrzygnij.py`). Każdy ma trzy stany: ✓ cały przedział po dobrej stronie granicy, ✗ cały po złej, ? przedział przecina granicę. Granice jednostronne 95%.
 1. **Typowe dzieło, w każdej z trzech grup osobno:** średnia geometryczna stosunku (błędy nowego + 2) / (błędy obecnego + 2), granica 1,05. Każde dzieło waży tyle samo.
-2. **Trudne dzieła:** ta sama średnia ważona liczbą błędów, ale najwyżej 20, więc liczą się dzieła z wieloma błędami, a żadne nie decyduje samo.
+2. **Dzieła ważone błędami:** ta sama średnia ważona liczbą błędów, ale najwyżej 20, więc liczą się dzieła z wieloma błędami, a żadne nie decyduje samo.
    - 2a: średnia trzech grup, granica 1,05.
-   - 2b: każda grupa osobno, granica 1,10. Zysk w jednej grupie nie zasłoni straty w drugiej.
+   - 2b: każda grupa osobno, granica 1,10. Zysk w jednej grupie nie zasłoni straty w drugiej. Gdy w grupie jest mniej niż 5 trudnych dzieł (średnio co najmniej 10 błędów), ✓ nie jest możliwe, bo wąski przedział wynikałby z braku danych.
 3. **Wyrazy, w każdej grupie osobno:** średnia różnica zgodności, granica −0,30 pkt.
 4. **Duże straty:** udział dzieł z co najmniej 20 błędami więcej albo 5 pkt wyrazów mniej, granica 3%, przedział dokładny (dwumianowy). Zysków nie odejmujemy.
-5. **Zwykła suma błędów w każdej grupie:** stosunek najwyżej 1,15. Bez przedziału, bo jeden katalog potrafi ją zmienić o 10%; przekroczenie tylko wstrzymuje przyjęcie (stan ?).
+5. **Dwa strażniki bez przedziału, w każdej grupie.** Nie są dowodem, więc przekroczenie tylko wstrzymuje przyjęcie (stan ?).
+   - 5a: stosunek zwykłych sum błędów najwyżej 1,15. Jeden katalog potrafi go zmienić o 10%.
+   - 5b: średnia geometryczna w samych trudnych dziełach najwyżej 1,20. Zyski w łatwych dziełach jej nie poprawią.
 
 **Werdykt**
 - **Przyjęty:** same ✓. Model idzie do aplikacji po sprawdzeniu na 75 prywatnych skanach i na telefonie.
 - **Odrzucony:** choć jeden ✗. Zostaje obecny model i trzecie podejście.
 - **Nierozstrzygnięty:** cała reszta. To nie zaliczenie. Zestawu nie wolno użyć drugi raz, progów nie zmieniamy. Właściciel dostaje liczby i sam waży niepewność wobec czystej licencji.
 - **Nieważny:** gdy kontrola czułości przejdzie. Wyniku kandydata wtedy nie pokazujemy. Kontrolą jest model odrzucony 30.12 (`czyste1-duzy`), oceniany w tym samym przebiegu. Najpierw sprawdzamy na „dobor”, że ta zasada go nie przyjmuje.
-- Brak wyniku ponad 5% dzieł w grupie albo wyniki identyczne z innym modelem: przebieg do naprawy. Skrypt sprawdza to dla obu modeli, zanim wypisze jakąkolwiek liczbę.
+- Brak wyniku ponad 5% dzieł w grupie albo wyniki identyczne z innym modelem: przebieg do naprawy. Skrypt sprawdza to dla obu modeli, zanim wypisze jakąkolwiek liczbę, a wyniki cząstkowe są zaszyfrowane (`TAJNE=1`).
 
 **Jak często zasada się myli** (`moc_rozstrz2.py`, 2000 losowań, wyniki ośmiu modeli S i G na 158 prawdziwych skanach):
 
 | Prawdziwy model | przyjęty | odrzucony | nierozstrzygnięty |
 |---|---:|---:|---:|
-| jak pojedyncze modele z próby S i G | 57% | 0% | 43% |
-| równy obecnemu | 4% | 0% | 96% |
-| gorszy o 5% wszędzie | 0% | 6% | 94% |
-| gorszy o 10% wszędzie | 0% | 48% | 52% |
-| lepszy, ale jedna grupa gorsza o 10% | 1–2% | 8–11% | 88–91% |
-| lepszy, ale trudne dzieła jednej grupy gorsze o 20% | 0–3% | 3–30% | 70–94% |
-| lepszy, ale trudne dzieła jednej grupy gorsze o 30% | 0–1% | 14–88% | 12–85% |
-| błędy równe, wyrazy −0,3 pkt | 0% | 16% | 84% |
+| jak pojedyncze modele z próby S i G | 47% | 0% | 53% |
+| równy obecnemu | 4% | 1% | 95% |
+| gorszy o 5% wszędzie | 0% | 5% | 95% |
+| gorszy o 10% wszędzie | 0% | 47% | 53% |
+| lepszy, ale jedna grupa gorsza o 10% | 1–3% | 5–10% | 89–93% |
+| lepszy, ale trudne dzieła jednej grupy gorsze o 20%, łatwe równe | 0–3% | 2–29% | 71–95% |
+| lepszy, także w łatwych, a wszystkie trudne jednej grupy gorsze o 30% | 0% | 0–79% | 21–100% |
+| to samo, trudne gorsze o 20% | 0–75% | 0–24% | 25–76% |
+| błędy równe, wyrazy −0,3 pkt | 0% | 17% | 83% |
+
+**Świadoma tolerancja.** Strata do 20% na samych trudnych dziełach jednej grupy może przejść, gdy typowe dzieło jest lepsze, a średnia ważona mieści się w 1,10. Tak samo strata dotycząca mniej niż ok. 3% dzieł: przy 88 dziełach w grupie może się po prostu nie trafić. Dalszych warunków nie dokładamy, bo każdy odbiera szansę dobremu modelowi, a całej listy możliwych strat nie da się zamknąć. Resztę sprawdza 75 prywatnych skanów i telefon.
+
+**Co pokazał strażnik 5b.** Pojedyncze modele z próby są na trudnych starych angielskich gorsze od obecnego o 10–23% (6–8 dzieł), choć w pozostałych grupach lepsze o 4–23%. Prawie cała strata to liczby dopisane w trzech książkach. Trwa sprawdzian, czy te liczby są w druku, a brakuje ich we wzorcu.
 
 **Same przedziały sprawdzone osobno.** Gdy prawdziwa wartość leży dokładnie na granicy, warunki 1, 2b i 3 mylą się w 3,5–5,8% prób przy oczekiwanych 5%. Zwykła suma błędów z przedziałem myliła się na skanach XX w 23%, dlatego w warunku 2 jej nie ma, a w warunku 5 nie udaje dowodu.
 
-**Dlaczego 2b ma granicę 1,10.** Przy 1,15 dobry model przechodziłby w 79% prób zamiast 57%, ale model gorszy o 20% na trudnych dziełach jednej grupy w 9–10%. Przyjęliśmy najwyżej 5% dla każdej sprawdzonej szkody.
+**Dlaczego 2b ma granicę 1,10.** Przed dodaniem warunków 5b i „najmniej 5 trudnych” dobry model przechodził w 57% prób, a przy 1,15 przechodziłby w 79%, ale model gorszy o 20% na trudnych dziełach jednej grupy w 9–10%. Przyjęliśmy najwyżej 5% dla każdej sprawdzonej szkody.
 
-**Cena tej zasady:** model tak samo dobry prawie zawsze, a umiarkowanie lepszy w ok. 40% prób wyjdzie „nierozstrzygnięty”. Średnie wag bywały lepsze od pojedynczych modeli (N: 0,865 wobec 0,903), więc szansa kandydata może być większa; tego nie policzono.
+**Cena tej zasady:** model tak samo dobry prawie zawsze, a umiarkowanie lepszy w ok. połowie prób wyjdzie „nierozstrzygnięty”. Średnie wag bywały lepsze od pojedynczych modeli (N: 0,865 wobec 0,903), więc szansa kandydata może być większa; tego nie policzono.
 
 **Ograniczenia**
 - Miarę z warunku 1 wybrano po obejrzeniu wyników „dobor”, z trzech porównanych, ze względu na mniejszą niepewność (0,016 wobec 0,028). Odłożonych dokumentów nikt nie widział.

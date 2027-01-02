@@ -12,7 +12,7 @@ for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../dane/
     _, m, g, i, ln, ld, lg, lm, lb, b = l.rstrip("\n").split("\t"); D[m, g][i] = (int(lb), float(b))
 
 
-def proba(rownaj, szkoda, slowa=0.0, skupiona={}):
+def proba(rownaj, szkoda, slowa=0.0, skupiona={}, zaslona={}):
     """Jedno losowanie zestawu: rownaj = grupy bez prawdziwej różnicy, szkoda = {grupa: dodatkowy udział błędów}, slowa = prawdziwa strata wyrazów w tych grupach."""
     m = M[g0.integers(len(M))]; P = {}
     for g in GRUPY:
@@ -20,6 +20,7 @@ def proba(rownaj, szkoda, slowa=0.0, skupiona={}):
         if g in rownaj: z = g0.random(len(a)) < 0.5; a[z] = a[z][:, [2, 3, 0, 1]]
         if g in szkoda: a[:, 2] += g0.poisson(szkoda[g] * np.maximum(a[:, 0], 0.5)); a[:, 3] -= slowa
         if skupiona.get(g): a[:, 2] += np.round(skupiona[g] * np.where(a[:, 0] >= 10, a[:, 0], 0))
+        if zaslona.get(g): t = (a[:, 0] + a[:, 2]) / 2 >= 10; a[t, 2] = np.round((1 + zaslona[g]) * a[t, 0])      # łatwe dzieła lepsze jak w próbie, wszystkie trudne gorsze
         P[g] = a
     return P
 
@@ -43,9 +44,9 @@ if __name__ == "__main__":
     W = set(GRUPY); S = [("jak w próbie S i G", set(), {}, 0), ("równy obecnemu", W, {}, 0)] + [(f"gorszy o {h:.0%} wszędzie", W, {g: h for g in W}, 0) for h in (0.05, 0.1, 0.2, 0.3)]
     S += [(f"lepszy, ale {g} gorsze o {h:.0%}", {g}, {g: h}, 0) for g in GRUPY for h in (0.1, 0.2)] + [("błędy równe, wyrazy −0,3 pkt", W, {g: 0 for g in W}, 0.3), ("błędy równe, wyrazy −0,5 pkt", W, {g: 0 for g in W}, 0.5)]
     print("model | przyjęty | odrzucony | nierozstrzygnięty | który warunek najczęściej blokuje")
-    S = [(*x, {}) for x in S] + [(f"lepszy, ale w {g} trudne dzieła (≥ 10 błędów) gorsze o {h:.0%}", {g}, {}, 0, {g: h}) for g in GRUPY for h in (0.2, 0.3)]
-    for n, r, h, s, sk in S:
+    S = [(*x, {}, {}) for x in S] + [(f"lepszy, ale w {g} trudne dzieła (≥ 10 błędów) gorsze o {h:.0%}", {g}, {}, 0, {g: h}, {}) for g in GRUPY for h in (0.2, 0.3)] + [(f"lepszy, także w łatwych z {g}, ale wszystkie trudne tam gorsze o {h:.0%}", set(), {}, 0, {}, {g: h}) for g in GRUPY for h in (0.2, 0.3)]
+    for n, r, h, s, sk, za in S:
         C = collections.Counter(); K = collections.Counter()
         for _ in range(B):
-            w, L = werdykt(proba(r, h, s, sk)); C[w] += 1; K.update(x[0] for x in L if x[1] != "✓")
+            w, L = werdykt(proba(r, h, s, sk, za)); C[w] += 1; K.update(x[0] for x in L if x[1] != "✓")
         print(n, "|", " | ".join(f"{100 * C[x] / B:.0f}%" for x in ("PRZYJĘTY", "ODRZUCONY", "NIEROZSTRZYGNIĘTY")), "|", ", ".join(f"{k} {100 * v / B:.0f}%" for k, v in K.most_common(3)))
