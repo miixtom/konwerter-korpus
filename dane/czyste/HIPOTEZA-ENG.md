@@ -233,6 +233,20 @@ Przy prawdziwym śmieciu z brzegu K i N mają we wzorcu „¤”, M ma sam tekst
 
 ---
 
+# Sztuczne skany dopasowane do prawdziwych: bramki danych (zapisane 2.01.2027, przed pierwszym pomiarem)
+
+Generator `skrypty/skan_dopasuj.py`, pomiar `pomiar_skanu.yml`. Wady pochodzą z innych książek niż te, z którymi porównujemy. Bramki z `PLAN-SKANY.md`, uściślone:
+
+1. Rozróżnialność prawdziwe / dopasowane najwyżej 75% (dotychczasowe: 93%).
+2. Żadna cecha prawdziwych skanów nie wychodzi z 95% zakresu sztucznych częściej niż w 10%, z każdej strony, w obu rundach starych angielskich.
+3. Czytelnych (`czytelne_linie.py`) co najmniej 80% wierszy; nieczytelne i tak odpadają przed treningiem.
+4. Obejrzane 60 wierszy: wzorzec zgodny z obrazem, żadnych zlanych albo zjedzonych cyfr w wierszach uznanych za czytelne.
+
+Generator wolno poprawiać po pomiarze, bramek nie. Próba treningowa rusza dopiero po spełnieniu wszystkich czterech; jej progi zapiszę osobno, przed startem. Podobieństwo do skanów nie dowodzi, że trening coś da.
+
+**Odstępstwo od planu:** poziomy „lekko, średnio, mocno” wynikają z losowania prawdziwych skanów, a nie ze stałych udziałów. Papier jest odtwarzany z pomiaru (jasność wzdłuż wiersza, szum), a nie wycinany z marginesów. Augraphy i wybór wierszy (punkt 1 planu) jeszcze nieużyte.
+
+
 # Próba rozstrzygająca: PROPOZYCJA z 1.01.2027, nie obowiązuje przed przeglądem Codexa i zapisaniem ostatecznych progów
 
 **Skąd wielkość próby.** Rozrzut różnic między modelami na dziełach z „dobor” (Jcz wobec obecnego), 3000 losowań, `skrypty/moc_rozstrz.py`. Dane: `ocena/dobor_J_dok.tsv`.

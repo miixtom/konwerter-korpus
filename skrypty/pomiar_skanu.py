@@ -7,8 +7,11 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 
 
-def cechy(f):
-    a = np.asarray(Image.open(f).convert("L")).astype(np.float32); h, w = a.shape
+def cechy(f): return cechy_tab(np.asarray(Image.open(f).convert("L")).astype(np.float32))
+
+
+def cechy_tab(a):
+    h, w = a.shape
     if h < 20 or w < 8 * h: return None
     pap = float(np.percentile(a, 80)); tusz = float(np.percentile(a, 2)); k = pap - tusz
     if k < 15: return None
@@ -33,12 +36,19 @@ if __name__ == "__main__":
         F = sorted(f for f in glob.glob(f"{D}/{z}/**/trening/*.jpg", recursive=True) if not f[:-4].endswith(("zs", "zw"))); random.Random(1).shuffle(F)
         with ProcessPoolExecutor(os.cpu_count()) as ex: W[z] = [c for c in ex.map(cechy, F[:N], chunksize=64) if c]
         print(z, "wierszy", len(W[z]), "z", len(F))
-    K = list(next(iter(W.values()))[0]); q = lambda z, k: np.nanpercentile([c[k] for c in W[z]], (5, 50, 95)); P = [z for z in W if z.startswith("stare")]; S = [z for z in W if z.startswith("nowe")]
+    K = list(next(iter(W.values()))[0]); q = lambda z, k: np.nanpercentile([c[k] for c in W[z]], (5, 50, 95)); P = [z for z in W if z.startswith("stare")]
     print("cecha | " + " | ".join(W) + "   (5%, połowa, 95%)")
     for k in K: print(k, "|", " | ".join("{:.1f} {:.1f} {:.1f}".format(*q(z, k)) for z in W))
-    print("ile prawdziwych wierszy leży poza 95% sztucznych (pod dolną / nad górną granicą, po 2,5%):")
     def poza(z, k, lo, hi): x = np.array([c[k] for c in W[z]]); x = x[~np.isnan(x)]; return f"{z}: {100 * np.mean(x < lo):.0f}% / {100 * np.mean(x > hi):.0f}%"
-    for k in K: lo, hi = np.nanpercentile([c[k] for z in S for c in W[z]], (2.5, 97.5)); print(k, "|", " | ".join(poza(z, k, lo, hi) for z in P))
-    # rozróżnialność: prosta reguła liniowa na cechach; 50% = nie do odróżnienia, 100% = zupełnie inne
-    M = lambda Z: np.nan_to_num(np.array([[c[k] for k in K] for z in Z for c in W[z]]), nan=0.0); A, B = M(P), M(S); n = min(len(A), len(B)); g = np.random.default_rng(1); A, B = g.permutation(A)[:n], g.permutation(B)[:n]; X = np.vstack([A, B]); X = (X - X.mean(0)) / (X.std(0) + 1e-6); X = np.hstack([X, X ** 2, np.ones((2 * n, 1))]); y = np.r_[np.ones(n), -np.ones(n)]; i = g.permutation(2 * n); tr, te = i[:n], i[n:]
-    w = np.linalg.solve(X[tr].T @ X[tr] + np.eye(X.shape[1]), X[tr].T @ y[tr]); print(f"rozróżnialność prawdziwe / sztuczne: {100 * np.mean(np.sign(X[te] @ w) == y[te]):.0f}%")
+    M = lambda Z: np.nan_to_num(np.array([[c[k] for k in K] for z in Z for c in W[z]]), nan=0.0)
+    def rozroznij(P, S, opis):
+        """Prosta reguła na cechach; 50% = nie do odróżnienia, 100% = zupełnie inne."""
+        A, B = M(P), M(S); n = min(len(A), len(B)); g = np.random.default_rng(1); A, B = g.permutation(A)[:n], g.permutation(B)[:n]; X = np.vstack([A, B]); X = (X - X.mean(0)) / (X.std(0) + 1e-6); d = X.shape[1]; X = np.hstack([X, X ** 2, np.ones((2 * n, 1))]); y = np.r_[np.ones(n), -np.ones(n)]; i = g.permutation(2 * n); tr, te = i[:n], i[n:]
+        def traf(kol): Z = X[:, kol]; w = np.linalg.solve(Z[tr].T @ Z[tr] + np.eye(Z.shape[1]), Z[tr].T @ y[tr]); return 100 * np.mean(np.sign(Z[te] @ w) == y[te])
+        print(f"rozróżnialność {opis}: {traf(list(range(2 * d + 1))):.0f}%; sama cecha: " + ", ".join(f"{k} {traf([j, j + d, 2 * d]):.0f}" for j, k in enumerate(K)))
+    # każdy rodzaj sztucznych osobno: „nowe-…” dotychczasowe, „nowedop-…” dopasowane do prawdziwych
+    for r in sorted({z.split("-")[0] for z in W if z.startswith("nowe")}):
+        S = [z for z in W if z.split("-")[0] == r]; print(f"{r}: ile prawdziwych wierszy leży poza 95% sztucznych (pod dolną / nad górną granicą, po 2,5%):")
+        for k in K: lo, hi = np.nanpercentile([c[k] for z in S for c in W[z]], (2.5, 97.5)); print(k, "|", " | ".join(poza(z, k, lo, hi) for z in P))
+        rozroznij(P, S, f"prawdziwe / {r}")
+    if len(P) > 1: rozroznij(P[:1], P[1:2], f"{P[0]} / {P[1]} (oba prawdziwe, punkt odniesienia)")

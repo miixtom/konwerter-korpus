@@ -1,18 +1,26 @@
 name: Pomiar prawdziwych i sztucznych skanów
-# Jawne są tylko liczby zbiorcze; wiersze zostają na maszynie.
+# Jawne są tylko liczby zbiorcze; wiersze zostają na maszynie, podgląd 60 wierszy tylko zaszyfrowany, na gałęzi podglad-skany-<przebieg>.
 on:
   push:
     branches: [claude/eng-dane2]
-    paths: [skrypty/pomiar_skanu.py]
-permissions: { contents: read }
+    paths: [skany.conf]
+permissions: { contents: write }
 jobs:
   pomiar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
-          set -euo pipefail; pip install -q numpy pillow
-          for z in stare-en_r1 stare-en_r2 stare-pl_r1 nowe-en_r1 nowe-pl_r1; do mkdir -p x/$z; for i in 1 3 6; do gh release download dane -R $R -p "czyste_linie_${z}_$i.tar.enc" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C x/$z; done; done
-          python3 skrypty/pomiar_skanu.py x 5000
+          set -euo pipefail; . ./skany.conf; pip install -q numpy pillow requests; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; bash skrypty/oficjalne.sh ofic
+          pob() { mkdir -p $3; gh release download dane -R $R -p "czyste_linie_$1_$2.tar.enc" -O - | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ | tar xf - -C $3; }
+          # wzorce wad i skany do porównania to rozłączne części, więc też rozłączne książki
+          for z in stare-en_r1 stare-en_r2; do for i in $WZORCE; do pob $z $i w/$z-$i; done; for i in $KONTROLA; do pob $z $i x/$z; done; done
+          for i in $NOWE; do pob nowe-en_r1 $i x/nowe-en; done
+          time python3 skrypty/skan_dopasuj.py x/nowe-en w x/nowedop-en $ILE
+          python3 skrypty/pomiar_skanu.py x $ILE
+          mkdir c; ls x/nowedop-en/trening/*.jpg | shuf -n 1500 --random-source=<(yes) | while read f; do cp $f ${f%.jpg}.gt.txt c/; done; OFIC=$PWD/ofic/int8 python3 skrypty/czytelne_linie.py c
+          python3 skrypty/podglad_linii.py x/nowedop-en 60 a.png; openssl smime -encrypt -binary -aes256 -outform DER -in a.png -out skany.cms dane/czyste/diagnoza/podglad_skany.pem
+      - run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com; git checkout -q --orphan pod; git rm -rqf --cached . ; git add -f skany.cms; git commit -qm "podgląd (zaszyfrowany)"; git push -q origin pod:podglad-skany-${{ github.run_id }}
