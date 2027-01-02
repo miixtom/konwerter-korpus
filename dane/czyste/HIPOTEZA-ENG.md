@@ -244,6 +244,14 @@ Generator `skrypty/skan_dopasuj.py`, pomiar `pomiar_skanu.yml`. Wady pochodzą z
 
 Generator wolno poprawiać po pomiarze, bramek nie. Próba treningowa rusza dopiero po spełnieniu wszystkich czterech; jej progi zapiszę osobno, przed startem. Podobieństwo do skanów nie dowodzi, że trening coś da.
 
+**Wynik (2.01.2027, przebieg 53226212388, generator z 1454ce3): wszystkie cztery spełnione, druga na styk.**
+1. 62,6% (dwa zbiory prawdziwych skanów między sobą: 59,5%).
+2. Najwyżej 9,9% (udział szarości, runda 1), następne 7,9% i 6,6%.
+3. Czytelnych 97,3%.
+4. Obejrzane 60 wierszy z 60: wzorzec zgodny poza 31 i 45 (druk wersalikami, wzorzec zwykły; takie wiersze odrzuca `kapitaliki.py` w danych do treningu). Cyfry całe. Kilka wierszy (13, 21, 58) ma mocno poprzerywane litery, ale czytelne.
+
+Droga: 93% → 76% → 65% → 63% → 62,6%; po każdym pomiarze zmieniany był tylko generator. Wzorce wad i skany do porównania pochodzą z różnych książek, ale porównanie było używane pięć razy, więc te liczby są lekko zawyżone na korzyść generatora.
+
 **Odstępstwo od planu:** poziomy „lekko, średnio, mocno” wynikają z losowania prawdziwych skanów, a nie ze stałych udziałów. Papier jest odtwarzany z pomiaru (jasność wzdłuż wiersza, szum), a nie wycinany z marginesów. Augraphy i wybór wierszy (punkt 1 planu) jeszcze nieużyte.
 
 
