@@ -1,5 +1,11 @@
 # Model eng na czystych danych: wynik
 
+## Pełny trening S, drugie podejście (2.01.2027)
+
+Trening Pa i Pb trwa ([przebieg 53283476120](https://github.com/miixtom/konwerter-korpus/actions/runs/53283476120)). O wyborze między Pz i S4 decyduje pięć progów z `wybor_modelu.py`. Warunek 5c dotyczy dopiero próby rozstrzygającej.
+
+**Ograniczenie danych.** Filtr `ubylo_liczb` sprawdza ciągi cyfr. Może przepuścić utratę minusa (`−12 → 12`) i rozbicie ułamka (`12,34 → 12 34`). Nie zmieniamy filtra w tym treningu. Przed ewentualnym trzecim podejściem trzeba uwzględnić znak i separator. Liczbę powrotów do poprzedniego obrazu z powodu utraty liczby podadzą logi pierwszego etapu Pa i Pb. Te same obrazy mogą wystąpić w obu zadaniach.
+
 ## Próba sztucznych skanów S i G (2.01.2027, przebieg 53227529784)
 
 **Werdykt: S (wady prawdziwych skanów w treningu). Rusza pełny trening tego przepisu.** Progi i zasada zapisane przed startem (`HIPOTEZA-ENG.md`, wersja 2), 16 z 16 części na „dobor” i 6 z 6 na skanach XX, werdykt liczony skryptem.

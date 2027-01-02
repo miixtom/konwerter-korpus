@@ -6,21 +6,44 @@ import collections, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rozstrzygnij import GRUPY, werdykt
-N = dict(zip(GRUPY, (203, 103, 84))); M = [x + y for x in "GS" for y in "abcd"]; g0 = np.random.default_rng(11); B = int((sys.argv + ["400"])[1])
+N = dict(zip(GRUPY, (203, 103, 84))); M = [x + y for x in "GS" for y in "abcd"]; g0 = np.random.default_rng(11); sklad = np.random.default_rng(12); B = int((sys.argv + ["400"])[1])
 D = collections.defaultdict(dict)
 for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../dane/czyste/ocena/dobor_SG_dok.tsv"), encoding="utf-8"):
-    _, m, g, i, ln, ld, lg, lm, lb, b = l.rstrip("\n").split("\t"); D[m, g][i] = (int(lb), float(b))
+    _, m, g, i, ln, ld, lg, lm, lb, b = l.rstrip("\n").split("\t"); D[m, g][i] = (int(lb), float(b), int(lg), int(lm))
+
+
+def pary(m, g):
+    a = np.array([[*D["obecny", g][i], *D[m, g][i]] for i in sorted(D["obecny", g])], float)
+    return a[:, [0, 1, 4, 5, 2, 3, 6, 7]]
+
+
+def dodaj(a, ile, g):
+    """Sztuczne błędy dzielimy wg udziału rodzajów u obecnego w danej grupie.
+    Osobne ziarno zachowuje te same dokumenty i sumy co w symulacji sprzed 5c."""
+    o = np.array(list(D["obecny", g].values())).sum(axis=0)
+    p = o[2:4] / o[0]
+    a[:, 6:8] += sklad.multinomial(ile.astype(int), [*p, 1 - sum(p)])[:, :2]
+    a[:, 2] += ile
 
 
 def proba(rownaj, szkoda, slowa=0.0, skupiona={}, zaslona={}):
     """Jedno losowanie zestawu: rownaj = grupy bez prawdziwej różnicy, szkoda = {grupa: dodatkowy udział błędów}, slowa = prawdziwa strata wyrazów w tych grupach."""
     m = M[g0.integers(len(M))]; P = {}
     for g in GRUPY:
-        I = sorted(D["obecny", g]); a = np.array([[*D["obecny", g][i], *D[m, g][i]] for i in I], float); a = a[g0.integers(0, len(a), N[g])]
-        if g in rownaj: z = g0.random(len(a)) < 0.5; a[z] = a[z][:, [2, 3, 0, 1]]
-        if g in szkoda: a[:, 2] += g0.poisson(szkoda[g] * np.maximum(a[:, 0], 0.5)); a[:, 3] -= slowa
-        if skupiona.get(g): a[:, 2] += np.round(skupiona[g] * np.where(a[:, 0] >= 10, a[:, 0], 0))
-        if zaslona.get(g): t = (a[:, 0] + a[:, 2]) / 2 >= 10; a[t, 2] = np.round((1 + zaslona[g]) * a[t, 0])      # łatwe dzieła lepsze jak w próbie, wszystkie trudne gorsze
+        a = pary(m, g); a = a[g0.integers(0, len(a), N[g])]
+        if g in rownaj:
+            z = g0.random(len(a)) < 0.5
+            a[z] = a[z][:, [2, 3, 0, 1, 6, 7, 4, 5]]
+        if g in szkoda:
+            dodaj(a, g0.poisson(szkoda[g] * np.maximum(a[:, 0], 0.5)), g)
+            a[:, 3] -= slowa
+        if skupiona.get(g):
+            dodaj(a, np.round(skupiona[g] * np.where(a[:, 0] >= 10, a[:, 0], 0)), g)
+        if zaslona.get(g):
+            t = (a[:, 0] + a[:, 2]) / 2 >= 10
+            a[t, 2] = a[t, 0]
+            a[t, 6:8] = a[t, 4:6]
+            dodaj(a, np.where(t, np.round((1 + zaslona[g]) * a[:, 0]) - a[:, 0], 0), g)
         P[g] = a
     return P
 
@@ -30,7 +53,7 @@ def pokrycie(B):
     import rozstrzygnij as R
     print("warunek | grupa | pomyłek przy prawdziwej wartości dokładnie na granicy (oczekiwane 5%)")
     for g in GRUPY:
-        C = collections.Counter(); A = {m: np.array([[*D["obecny", g][i], *D[m, g][i]] for i in sorted(D["obecny", g])], float) for m in M}
+        C = collections.Counter(); A = {m: pary(m, g) for m in M}
         for _ in range(B):
             a = A[M[g0.integers(len(M))]]; x = a[g0.integers(0, len(a), N[g])]
             d = np.log((a[:, 2] + R.PLUS) / (a[:, 0] + R.PLUS)); y = np.log((x[:, 2] + R.PLUS) / (x[:, 0] + R.PLUS)) - d.mean() + np.log(R.GR); C["1"] += R.stan(y.mean(), y.std(ddof=1) / len(y) ** 0.5, np.log(R.GR)) == "✓"

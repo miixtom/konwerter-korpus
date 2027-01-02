@@ -326,9 +326,10 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
    - 2b: każda grupa osobno, granica 1,10. Zysk w jednej grupie nie zasłoni straty w drugiej. Gdy w grupie jest mniej niż 5 trudnych dzieł (średnio co najmniej 10 błędów), ✓ nie jest możliwe, bo wąski przedział wynikałby z braku danych.
 3. **Wyrazy, w każdej grupie osobno:** średnia różnica zgodności, granica −0,30 pkt.
 4. **Duże straty:** udział dzieł z co najmniej 20 błędami więcej albo 5 pkt wyrazów mniej, granica 3%, przedział dokładny (dwumianowy). Zysków nie odejmujemy.
-5. **Dwa strażniki bez przedziału, w każdej grupie.** Nie są dowodem, więc przekroczenie tylko wstrzymuje przyjęcie (stan ?).
+5. **Trzy strażniki bez przedziału, w każdej grupie.** Nie są dowodem, więc przekroczenie tylko wstrzymuje przyjęcie (stan ?).
    - 5a: stosunek zwykłych sum błędów najwyżej 1,15. Jeden katalog potrafi go zmienić o 10%.
    - 5b: średnia geometryczna w samych trudnych dziełach najwyżej 1,20. Zyski w łatwych dziełach jej nie poprawią.
+   - 5c: suma liczb zgubionych i zmienionych może wzrosnąć najwyżej o 10% lub o 10 błędów, zależnie od tego, co większe. Sprawdzamy każdą grupę oddzielnie. Przykład z 2.01 przed zamrożeniem reguł – gdy dopisane liczby spadną z 80 do 10, a zgubione i zmienione wzrosną z 20 do 80, łączny wynik poprawi się ze 100 do 90. Warunek 5c wstrzyma przyjęcie, bo limit wynosi 30.
 
 **Werdykt**
 - **Przyjęty:** same ✓. Model idzie do aplikacji po sprawdzeniu na 75 prywatnych skanach i na telefonie.
@@ -341,15 +342,17 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 
 | Prawdziwy model | przyjęty | odrzucony | nierozstrzygnięty |
 |---|---:|---:|---:|
-| jak pojedyncze modele z próby S i G | 43% | 0% | 57% |
-| równy obecnemu | 4% | 0% | 95% |
+| jak pojedyncze modele z próby S i G | 30% | 0% | 70% |
+| równy obecnemu | 4% | 0% | 96% |
 | gorszy o 5% wszędzie | 0% | 6% | 94% |
 | gorszy o 10% wszędzie | 0% | 51% | 49% |
-| lepszy, ale jedna grupa gorsza o 10% | 1–2% | 6–10% | 89–92% |
-| lepszy, ale trudne dzieła jednej grupy gorsze o 20%, łatwe równe | 0–3% | 3–29% | 71–95% |
+| lepszy, ale jedna grupa gorsza o 10% | 1% | 6–10% | 89–93% |
+| lepszy, ale trudne dzieła jednej grupy gorsze o 20%, łatwe równe | 0–1% | 3–29% | 71–96% |
 | lepszy, także w łatwych, a wszystkie trudne jednej grupy gorsze o 30% | 0% | 0–77% | 23–100% |
-| to samo, trudne gorsze o 20% | 0–75% | 0–24% | 25–75% |
+| to samo, trudne gorsze o 20% | 0–2% | 0–24% | 76–100% |
 | błędy równe, wyrazy −0,3 pkt | 0% | 15% | 85% |
+
+**Pomiar z 5c, 2.01.** Polecenie `python3 skrypty/moc_rozstrz2.py 1500`. Wyniki zaokrąglone do pełnych procentów, zakresy obejmują trzy warianty wyboru słabszej grupy. Przy zamianie modeli przenosimy wszystkie rodzaje błędów. W symulacjach szkody dodatkowe błędy losujemy w proporcjach dopisanych, zgubionych i zmienionych u obecnego modelu w danej grupie (osobne ziarno 12). Gdy wymuszamy pogorszenie wszystkich trudnych dzieł, zaczynamy od błędów obecnego modelu. Rzeczywisty rozkład szkody może być inny.
 
 **Świadoma tolerancja.** Strata do 20% na samych trudnych dziełach jednej grupy może przejść, gdy typowe dzieło jest lepsze, a średnia ważona mieści się w 1,10. Tak samo strata dotycząca mniej niż ok. 3% dzieł: przy 84 dziełach w grupie może się po prostu nie trafić. Dalszych warunków nie dokładamy, bo każdy odbiera szansę dobremu modelowi, a całej listy możliwych strat nie da się zamknąć. Resztę sprawdza 75 prywatnych skanów i telefon.
 
@@ -364,7 +367,7 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 
 **Dlaczego 2b ma granicę 1,10.** Przed dodaniem warunków 5b i „najmniej 5 trudnych” dobry model przechodził w 57% prób, a przy 1,15 przechodziłby w 79%, ale model gorszy o 20% na trudnych dziełach jednej grupy w 9–10%. Przyjęliśmy najwyżej 5% dla każdej sprawdzonej szkody.
 
-**Cena tej zasady:** model tak samo dobry prawie zawsze, a umiarkowanie lepszy w ok. połowie prób wyjdzie „nierozstrzygnięty”. Średnie wag bywały lepsze od pojedynczych modeli (N: 0,865 wobec 0,903), więc szansa kandydata może być większa; tego nie policzono.
+**Cena tej zasady:** model tak samo dobry prawie zawsze, a model podobny do S i G w 70% prób (przed 5c w 57%) wyjdzie „nierozstrzygnięty”. Średnie wag bywały lepsze od pojedynczych modeli (N: 0,865 wobec 0,903), więc szansa kandydata może być większa; tego nie policzono.
 
 **Ograniczenia**
 - Miarę z warunku 1 wybrano po obejrzeniu wyników „dobor”, z trzech porównanych, ze względu na mniejszą niepewność (0,016 wobec 0,028). Odłożonych dokumentów nikt nie widział.
