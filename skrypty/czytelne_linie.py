@@ -19,6 +19,11 @@ def powod(t, o):
     if l and sum((collections.Counter(l) & c).values()) < len(l) / 2: return "liczby nieczytelne"
 
 
+def ubylo_liczb(t, przed, po):
+    """Czy po zmianie obrazu zniknęła liczba z wzorca, którą na poprzednim obrazie było widać."""
+    L = lambda x: collections.Counter(re.findall(r"\d+", x)); w = L(t); return bool((w & L(przed)) - L(po))
+
+
 if __name__ == "__main__":
     F = sorted(glob.glob(sys.argv[1] + "/**/*.jpg", recursive=True)); R = collections.Counter()
     def jeden(f): return f, powod(norm(open(f[:-4] + ".gt.txt", encoding="utf-8").read()), odczyt(f, "eng"))

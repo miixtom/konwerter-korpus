@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """Poprawki wierszy współczesnych tuż przed treningiem: skany_w_treningu.py <katalog tr> <udział skanów 0–1>. OFIC = katalog oficjalnego modelu.
 1. Wzorzec bez odstępów między wyrazami: wiersz odpada. 2. Zadany udział wierszy dostaje wady prawdziwych skanów (skan_dopasuj.py) zamiast dotychczasowego obrazu, pod tą samą nazwą.
-Gdy wyniku nie da się odczytać (czytelne_linie.py), zostaje dotychczasowy obraz. Wybór zależy tylko od nazwy pliku, więc jest taki sam w każdym zadaniu i losowaniu. Jawne są tylko liczby."""
+Gdy wyniku nie da się odczytać albo zniknęła choć jedna liczba widoczna wcześniej (czytelne_linie.py), zostaje dotychczasowy obraz. Wybór zależy tylko od nazwy pliku, więc jest taki sam w każdym zadaniu i losowaniu. Jawne są tylko liczby."""
 import collections, glob, hashlib, io, os, random, sys, tempfile
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from czyste_linie import norm, odczyt
-from czytelne_linie import powod
+from czytelne_linie import powod, ubylo_liczb
 from skan_dopasuj import wzor, zloz
 SKLEJONY = "wzorzec bez odstępów"
 
 
 def jeden(x):
     f, W, ud = x; t = norm(open(f[:-4] + ".gt.txt", encoding="utf-8").read())
-    if powod(t, odczyt(f, "eng")) == SKLEJONY:
+    przed = odczyt(f, "eng")
+    if powod(t, przed) == SKLEJONY:
         for k in (".jpg", ".gt.txt", ".box"): os.remove(f[:-4] + k)
         return "usunięty: " + SKLEJONY
     if int(hashlib.md5(("skany3:" + os.path.basename(f)).encode()).hexdigest(), 16) % 1000 >= 1000 * ud: return "bez zmian"
@@ -24,7 +25,9 @@ def jeden(x):
     if not b: return "bez zmian: za krótki"
     with tempfile.NamedTemporaryFile(suffix=".jpg") as h:
         h.write(b); h.flush()
-        if powod(t, odczyt(h.name, "eng")): return "bez zmian: skan nieczytelny"
+        po = odczyt(h.name, "eng")
+        if powod(t, po): return "bez zmian: skan nieczytelny"
+        if ubylo_liczb(t, przed, po): return "bez zmian: zniknęła liczba"
     open(f, "wb").write(b); w, h = Image.open(io.BytesIO(b)).size; wz = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip()
     open(f[:-4] + ".box", "w", encoding="utf-8").write(f"WordStr 0 0 {w} {h} 0 #{wz}\n\t {w} 0 {w + 1} {h} 0\n"); return "skan"
 

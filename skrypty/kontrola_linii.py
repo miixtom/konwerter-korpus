@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Bramka danych OCR przed treningiem: python3 kontrola_linii.py <katalog z rozpakowanymi archiwami> <zrodla.jsonl> [stat.json]
 Błąd (kod 1), gdy: źródło pokrywa się z zestawem oceny albo listą prywatną (W6/W5), licencja nie przechodzi filtra, linia nie ma źródła
-w rejestrze, dokument lub grupa tomów leży w dwóch częściach podziału.
+w rejestrze, dzieło (choćby inny tom) jest odłożone do oceny, dokument lub grupa tomów leży w dwóch częściach podziału.
 Kontrolą W5 jest lista dozwolona (dane/czyste): plik spoza niej, z dysku albo z inną sumą to błąd. Listy prywatnej właściciel nie wysyła (decyzja 29.12)."""
 import collections, glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje, rozlacznosc
-from czyste_linie import grupa, podzial
+from czyste_linie import grupa, podzial, rozstrz, xx
 
 kat, rej = sys.argv[1:3]; R = {}; zle = []; O = rozlacznosc.ocena(); pr = rozlacznosc.prywatne()
 O = (O[0], O[1] | pr, O[2]); gr = {}
@@ -25,6 +25,7 @@ for l in open(rej, encoding="utf-8"):
     if k: zle.append("W6/W5: " + k + " " + ("—" if k == "suma pliku" else d["id"]))
     if n: zle.append(n + " " + d["id"])
     if licencje.ocen(d["licencja"])[0] is None: zle.append("licencja " + d["id"])
+    if d["podzial"] == "trening" and grupa(d) in rozstrz() | xx(): zle.append("dzieło odłożone do oceny, także inny tom " + d["id"])
     if d["podzial"] != podzial(d) or gr.setdefault(grupa(d), d["podzial"]) != d["podzial"]: zle.append("podział " + d["id"])
 st = collections.Counter(); byl = set()
 for f in glob.glob(f"{kat}/**/*", recursive=True):

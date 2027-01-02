@@ -282,6 +282,11 @@ Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (śre
 
 **Przebieg treningu (53227529784, zapisane 2.01, 6:15, przed odczytem oceny).** Osiem z ośmiu treningów pełnych, po 14 kawałków. Pary o tym samym ziarnie mają identyczne listy wierszy, więc S i G różnią się tylko obrazem. Wzorców bez odstępów usunięto ok. 1% (368–389 z 38 814). ⚠ Odstępstwo: wady prawdziwych skanów dostało 41% współczesnych wierszy, nie połowa, bo ok. 7% jest za krótkich do pomiaru, a 1,7% po zmianie było nieczytelnych.
 
+**Uwagi Codexa z przeglądu PR 30 (2.01, 10:50, przed werdyktem).**
+- Filtr czytelności przepuszczał wiersz, w którym zniknęła mniej niż połowa liczb. Modele S w tej próbie uczyły się z tą luką. Od teraz (`ubylo_liczb`) skan odpada, gdy znika choć jedna liczba widoczna na poprzednim obrazie. Jeśli wygra S, pełny trening użyje ostrzejszego filtra; to jedyna zmiana wobec przepisu z próby, w stronę G.
+- Dzieła odłożone do oceny (także inne tomy) blokuje teraz bramka danych: `rozstrz_stare.jsonl`, 417 dokumentów, 408 dzieł. W treningu S i G nie było żadnego z nich.
+- Próba rozstrzygająca wymaga nowego składu grup, mocy i jasnej zasady dla wyniku niepewnego. Do poprawy po zebraniu liczb z oceny skanów XX, przed jej uruchomieniem.
+
 **Ograniczenia.** Gdyby S i G były równe, warunek „3 z 4 par” przeszedłby przypadkiem w ok. 31% prób, więc wybór S nie jest dowodem jego przewagi; nic nie kosztuje, bo oba przepisy trenuje się tak samo długo. „Dobor” służył już do wielu wyborów, skany XX jeszcze do żadnego. Część skanów XX to maszynopisy. Jakość rozstrzygnie zestaw nieoglądany.
 
 

@@ -204,6 +204,8 @@ def main():
         tr = {C.grupa(json.loads(l)) for f in glob.glob(f"{C.CZ}/linie*/zrodla.jsonl") for l in open(f, encoding="utf-8") if json.loads(l)["podzial"] == "trening"}
         w = sorted({d["dok"] for d in R.dok.values() if d["rola"] == "rozstrz" and C.grupa(d) in tr}); dz = collections.Counter(j for j, _ in {(d["jezyk"], C.grupa(d)) for d in R.dok.values() if d["rola"] == "rozstrz"})
         print("próba rozstrzygająca, różnych dzieł:", dict(dz))
+        b = {C.grupa(d) for d in R.dok.values() if d["rola"] == "rozstrz"} - C.rozstrz()
+        if b: print(f"::warning::{len(b)} odłożonych dzieł brakuje w rozstrz_stare.jsonl; dopisz je przed następnym zbieraniem linii")
         if w: sys.exit(f"::error::dzieła z treningu w zestawie rozstrzygającym: {len(w)}")
 
 
