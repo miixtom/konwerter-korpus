@@ -1,0 +1,73 @@
+{
+ "indeksow": 43678,
+ "rok_1930_1995": 1331,
+ "po_limicie_serii": 681,
+ "licencje": [
+  [
+   "PD rozstrz",
+   333
+  ],
+  [
+   "PD dobor",
+   270
+  ],
+  [
+   "ODRZ nierozpoznana",
+   36
+  ],
+  [
+   "ODRZ użyte przy liniach",
+   31
+  ],
+  [
+   "ODRZ SA",
+   6
+  ],
+  [
+   "CC0 rozstrz",
+   2
+  ],
+  [
+   "CC0 dobor",
+   2
+  ],
+  [
+   "CC-BY dobor",
+   1
+  ]
+ ],
+ "lata": [
+  [
+   1930,
+   155
+  ],
+  [
+   1940,
+   104
+  ],
+  [
+   1950,
+   105
+  ],
+  [
+   1960,
+   92
+  ],
+  [
+   1970,
+   88
+  ],
+  [
+   1980,
+   44
+  ],
+  [
+   1990,
+   20
+  ]
+ ],
+ "kandydatow": 594,
+ "odrzucone_W6": {
+  "zestaw oceny: identyfikator": 14
+ }
+}
