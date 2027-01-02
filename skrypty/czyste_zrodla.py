@@ -224,6 +224,50 @@ def wikizrodla2(wyj, ile="3000", lg="en"):
     st["licencje"] = c.most_common(14); zapisz(wyj, "wikizrodla2", st, kand)
 
 
+# ---------------- prawdziwe skany druków z lat 1930–1995: sprawdzian, którego nie postarza nasz generator
+# cyfrowe przedruki ustaw i wyroków, dokumenty bez własnego druku i rękopisy nie są skanem książki ani raportu
+NIE_XX = re.compile(r"(?<!,) vs?\.? (?=[^\W\d])|\b(?:FCA|HCA|HCASJ|QSC|UKSC|EWCA|SCC|Cap)\b|\bCap\. ?\d|Ordinance|\bAct\b|\bBill\b|Proclamation|Executive Order|Constitution|Gazette|Resolution|Public Law|Statutes at Large|Slip Opinion|\bRules\b|handwritten|manuscript|diary|score|low resolution", re.I)
+def rok_xx(t):
+    y = [int(x) for x in re.findall(r"(?<!\d)(1[6-9]\d\d|20\d\d)(?!\d)", t)]; return max(y) if y else None
+def seria(t):
+    """Klucz serii: dwa pierwsze wyrazy tytułu bez liczb („CAB Accident”). Jedna seria trafia cała do jednej części."""
+    return " ".join(re.sub(r"[\W\d_]+", " ", t).lower().split()[:2])
+
+
+def skany_xx(wyj, na_serie="4", lg="en"):
+    """Lista skany_xx.kand.jsonl: indeksy z rokiem 1930–1995 w nazwie, spoza dzieł użytych do linii. czesc: „dobor” (wybór przepisu) albo „rozstrz” (odłożone, nie oglądać)."""
+    import czyste_linie as CL
+    api = lambda **p: get(f"https://{lg}.wikisource.org/w/api.php", params=dict(p, format="json", formatversion=2, maxlag=5))
+    def zap(**p):
+        r = api(**p)
+        if r is None or "query" not in r.json(): sys.exit("Wikiźródła: brak odpowiedzi na " + str(p.get("list") or p.get("prop") or p.get("meta")))
+        return r.json()
+    ns = zap(action="query", meta="siteinfo", siprop="namespaces")["query"]["namespaces"]; ni = next(int(k) for k, v in ns.items() if v.get("canonical") == "Index"); idx = []; co = {}
+    while True:
+        j = zap(action="query", list="allpages", apnamespace=ni, aplimit=500, apfilterredir="nonredirects", **co); idx += [p["title"] for p in j["query"]["allpages"]]
+        if "continue" not in j: break
+        co = dict(apcontinue=j["continue"]["apcontinue"]); time.sleep(0.5)
+    st = {"indeksow": len(idx)}; pr = [t for t in idx if t.endswith((".djvu", ".pdf")) and 1930 <= (rok_xx(t) or 0) <= 1995 and not NIE_XX.search(t)]; st["rok_1930_1995"] = len(pr)
+    uz = {CL.grupa(json.loads(l)) for f in ("linie/zrodla", "linie2/zrodla", "dobor_stare2") for l in open(f"{CL.CZ}/{f}.jsonl", encoding="utf-8")}; ile = C.Counter(); wyb = []
+    random.Random(202).shuffle(pr)
+    for t in pr:
+        k = seria(t.split(":", 1)[1])
+        if ile[k] < int(na_serie): ile[k] += 1; wyb.append(t)
+    st["po_limicie_serii"] = len(wyb); kand = []; c = C.Counter()
+    for i in range(0, len(wyb), 50):
+        pl = {("File:" + t.split(":", 1)[1]).replace("_", " "): t for t in wyb[i:i + 50]}; time.sleep(0.5)
+        j = zap(action="query", prop="imageinfo", iiprop="extmetadata|sha1", titles="|".join(pl)); nm = {n["to"]: n["from"] for n in j["query"].get("normalized", [])}
+        for p in j["query"]["pages"]:
+            t = pl.get(nm.get(p["title"], p["title"])); ii = (p.get("imageinfo") or [{}])[0]; em = ii.get("extmetadata", {}); v = lambda k: re.sub(r"<[^>]+>", " ", str(em.get(k, {}).get("value", "")))
+            lic = v("LicenseShortName"); kod, po = L.ocen(lic)
+            if not (kod and t and ii.get("sha1")): c["ODRZ " + str(po or "brak pliku")] += 1; continue
+            ty = t.split(":", 1)[1].rsplit(".", 1)[0]; d = dict(id="WS-" + lg + "-" + hashlib.md5(t.encode()).hexdigest()[:10], indeks=t, zrodlo="Wikiźródła", rodzaj="skan+korekta", adres=f"https://{lg}.wikisource.org/wiki/{t.replace(' ', '_')}", licencja=lic,
+                autor=re.sub(r"\s+", " ", v("Artist")).strip()[:200] or "nieznany", tytul=ty, jezyk=lg, rok=rok_xx(t), sha1=ii["sha1"])
+            if CL.grupa(d) in uz: c["ODRZ użyte przy liniach"] += 1; continue
+            d["czesc"] = "dobor" if int(hashlib.md5(("xx1:" + seria(ty)).encode()).hexdigest(), 16) % 100 < 45 else "rozstrz"; c[kod + " " + d["czesc"]] += 1; kand.append(d)
+    st["licencje"] = c.most_common(14); st["lata"] = sorted(C.Counter(d["rok"] // 10 * 10 for d in kand).items()); print(st); zapisz(wyj, "skany_xx", st, kand)
+
+
 # ---------------- sprawdzenie plików: pobrany PDF ma tekst, język i nie przeczy licencji z katalogu
 SPRZECZNE = re.compile(r"creativecommons\.org/licenses/by-(?:nc|nd|sa)|\bCC[ -]?BY[ -](?:NC|ND|SA)\b|non-?commercial|no ?deriv|share-?alike|all rights reserved|wszelkie prawa zastrzeżone|wszystkie prawa zastrzeżone|niekomercyjn|na tych samych warunkach", re.I)
 def sprawdz(wyj, plik, ile, przerwa, jezyk):
@@ -295,4 +339,4 @@ def diagnoza(wyj, plik):
 
 
 if __name__ == "__main__":
-    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "wikizrodla2": wikizrodla2, "sprawdz": sprawdz, "filtruj": filtruj, "sumy": dopisz_sumy}[sys.argv[1]](*sys.argv[2:])
+    {"diagnoza": diagnoza, "bn": bn, "oapen": oapen, "gutenberg": gutenberg, "wl": wl, "wikizrodla": wikizrodla, "wikizrodla2": wikizrodla2, "skany_xx": skany_xx, "sprawdz": sprawdz, "filtruj": filtruj, "sumy": dopisz_sumy}[sys.argv[1]](*sys.argv[2:])

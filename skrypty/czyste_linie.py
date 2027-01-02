@@ -39,8 +39,14 @@ def rozstrz():
     f = f"{CZ}/rozstrz_stare.jsonl"; return {grupa(json.loads(l)) for l in open(f, encoding="utf-8")} if os.path.exists(f) else set()
 
 
+@functools.lru_cache(None)
+def xx():
+    """Prawdziwe skany z lat 1930–1995 do sprawdzianu (skany_xx): nigdy w treningu, także inne tomy."""
+    f = f"{CZ}/skany_xx.kand.jsonl"; return {grupa(json.loads(l)) for l in open(f, encoding="utf-8")} if os.path.exists(f) else set()
+
+
 def podzial(d):
-    if grupa(d) in dobor2(): return "dobor"
+    if grupa(d) in dobor2() or grupa(d) in xx(): return "dobor"
     m = md("podzial1:" + grupa(d)) % 100
     return "test" if m < 11 else "dobor" if m < 16 else "trening"
 
@@ -185,7 +191,7 @@ def stare(lang, sh, nsh, W, O, rej):
                 if d["id"] in REJ.odrz: ODRZ["dok.: odrzucony już wcześniej"] += 1; continue
                 if f"{d['id']}_{lang}" in REJ.dok or grupa(d) in rozstrz(): ODRZ["dok.: już w magazynie"] += 1; continue
                 a = rozlacznosc.tyt(d["autor"])[:40]
-                if aut[a] >= 4: ODRZ["dok.: limit autora"] += 1; continue
+                if aut[a] >= int(os.environ.get("NA_AUTORA") or 4): ODRZ["dok.: limit autora"] += 1; continue
                 aut[a] += 1
             try: p = ksiazka(d)
             except magazyn.Przerwa: p = "serwer odmawia, zostaje na następny raz"; KONIEC.set()

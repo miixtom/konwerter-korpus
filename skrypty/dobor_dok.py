@@ -23,6 +23,8 @@ if ROZSTRZ:
     if os.environ.get("ZAPAS"):                              # odłożone w rundzie 2 na „test”: pobrane, nigdy w treningu ani przy wyborze punktu
         nowe_dziela = lambda l: [d for d in map(json.loads, open(f"{C.CZ}/linie2/zrodla.jsonl", encoding="utf-8")) if d["jezyk"] == l and d["podzial"] == "test" and not NIESTARE.search(d["tytul"] + " " + d["indeks"])]
     C.lista = lambda plik, l, sh, n: nowe_dziela(l)[CZESC[0]::CZESC[1]]
+elif os.environ.get("SKANY_XX"):                              # prawdziwe skany 1930–1995: „dobor” albo „rozstrz” z skany_xx.kand.jsonl
+    XX = [d for d in L0("skany_xx.kand.jsonl", lang, 0, 1) if d["czesc"] == os.environ["SKANY_XX"]]; os.environ.update(KRYTERIUM="xx", NA_AUTORA="20"); C.lista = lambda plik, l, sh, n: XX
 elif CZESC[1]:
     UZYTE = [json.loads(l) for l in open(f"{C.CZ}/linie/zrodla.jsonl", encoding="utf-8")]; GR = {C.grupa(d) for d in UZYTE}
     C.lista = lambda plik, l, sh, n: [d for d in L0(plik, l, 0, 1) if (C.podzial(d) == "trening" or C.grupa(d) in C.dobor2()) and C.grupa(d) not in GR][:int(os.environ.get("KANDYDATOW", "240"))][CZESC[0]::CZESC[1]]
