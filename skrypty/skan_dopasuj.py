@@ -69,13 +69,13 @@ def szukaj(f, lo, hi, cel, n=7):
 def zloz(a, z, rr):
     """a: współczesny wiersz (float), z: wady z wzor() → plik JPEG albo None. Grubość kreski i plamistość tuszu poprawiane po zmierzeniu gotowego obrazu: rozmycie i papier też ją zmieniają."""
     ziarno = rr.randrange(1 << 30); cel = z["kreska"]; cs = z["szarosc"]; z = dict(z, plamy=0.0); naj = None
-    for _ in range(4):
+    for _ in range(6):
         b = raz(a, z, random.Random(ziarno)); c = b and cechy_tab(np.asarray(Image.open(io.BytesIO(b))).astype(np.float32))
         if not c: break
         d = cel - c["kreska"]; e = cs - c["szarosc"]; blad = abs(d) / 0.25 + max(0.0, e) / 5
         if naj is None or blad < naj[0]: naj = (blad, b)
         if abs(d) < 0.25 and e < 5: break
-        z = dict(z, kreska=z["kreska"] + d, plamy=min(0.6, max(0.0, z["plamy"] + e / 100)))
+        z = dict(z, kreska=z["kreska"] + d, plamy=min(0.6, max(0.0, z["plamy"] + e / 45)))
     return naj and naj[1]
 
 
@@ -88,7 +88,7 @@ def raz(a, z, rr):
     # druk: grubość kreski przez próg na lekko rozmytym tuszu; granice progu pilnują, żeby litery się nie zlały ani nie zniknęły
     b = rozmyj(t, max(0.6, h * 0.022)); st = lambda q: np.clip((b - q) / 0.25 + 0.5, 0, 1)
     def gr(q): m = st(q) > 0.5; e = np.abs(np.diff(m.astype(np.int8), axis=1)).sum() + np.abs(np.diff(m.astype(np.int8), axis=0)).sum(); return 200 * float(m.sum()) / max(1, e) / h
-    t = st(-szukaj(lambda x: gr(-x), -0.62, -0.17, z["kreska"]))
+    t = st(-szukaj(lambda x: gr(-x), -0.57, -0.17, z["kreska"]))
     t = t * rozciagnij(z["moc"], w)[None]
     if z["plamy"] > 0.02:                                            # tusz niedobity: plamki wielkości ułamka kreski, tylko jaśniej
         n = rozmyj(g.normal(0, 1, (h, w)).astype(np.float32), max(0.7, h * 0.025)); t = t * (1 - z["plamy"] * np.clip(0.5 + 0.5 * n / max(1e-3, n.std()), 0, 1.4))
