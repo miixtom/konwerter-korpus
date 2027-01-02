@@ -67,15 +67,15 @@ def szukaj(f, lo, hi, cel, n=7):
 
 
 def zloz(a, z, rr):
-    """a: współczesny wiersz (float), z: wady z wzor() → plik JPEG albo None. Grubość kreski poprawiana po zmierzeniu gotowego obrazu: rozmycie i papier też ją zmieniają."""
-    ziarno = rr.randrange(1 << 30); cel = z["kreska"]; naj = None
-    for _ in range(3):
+    """a: współczesny wiersz (float), z: wady z wzor() → plik JPEG albo None. Grubość kreski i plamistość tuszu poprawiane po zmierzeniu gotowego obrazu: rozmycie i papier też ją zmieniają."""
+    ziarno = rr.randrange(1 << 30); cel = z["kreska"]; cs = z["szarosc"]; z = dict(z, plamy=0.0); naj = None
+    for _ in range(4):
         b = raz(a, z, random.Random(ziarno)); c = b and cechy_tab(np.asarray(Image.open(io.BytesIO(b))).astype(np.float32))
         if not c: break
-        d = cel - c["kreska"]
-        if naj is None or abs(d) < naj[0]: naj = (abs(d), b)
-        if abs(d) < 0.25: break
-        z = dict(z, kreska=z["kreska"] + d)
+        d = cel - c["kreska"]; e = cs - c["szarosc"]; blad = abs(d) / 0.25 + max(0.0, e) / 5
+        if naj is None or blad < naj[0]: naj = (blad, b)
+        if abs(d) < 0.25 and e < 5: break
+        z = dict(z, kreska=z["kreska"] + d, plamy=min(0.6, max(0.0, z["plamy"] + e / 100)))
     return naj and naj[1]
 
 
@@ -90,6 +90,8 @@ def raz(a, z, rr):
     def gr(q): m = st(q) > 0.5; e = np.abs(np.diff(m.astype(np.int8), axis=1)).sum() + np.abs(np.diff(m.astype(np.int8), axis=0)).sum(); return 200 * float(m.sum()) / max(1, e) / h
     t = st(-szukaj(lambda x: gr(-x), -0.62, -0.17, z["kreska"]))
     t = t * rozciagnij(z["moc"], w)[None]
+    if z["plamy"] > 0.02:                                            # tusz niedobity: plamki wielkości ułamka kreski, tylko jaśniej
+        n = rozmyj(g.normal(0, 1, (h, w)).astype(np.float32), max(0.7, h * 0.025)); t = t * (1 - z["plamy"] * np.clip(0.5 + 0.5 * n / max(1e-3, n.std()), 0, 1.4))
     x = np.linspace(-1, 1, w); d = np.zeros(w)
     if np.isfinite(z["pochylenie"]): d = np.tan(np.radians(min(1.2, z["pochylenie"]))) * (w / 2) * x * rr.choice((-1, 1)); d = np.clip(d, -0.45 * h, 0.45 * h)
     if np.isfinite(z["wygiecie"]): d = d + min(12.0, z["wygiecie"]) / 100 * h * (x * x - 1 / 3) * rr.choice((-1, 1))
