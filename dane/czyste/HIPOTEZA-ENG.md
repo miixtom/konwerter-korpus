@@ -353,7 +353,12 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 
 **Świadoma tolerancja.** Strata do 20% na samych trudnych dziełach jednej grupy może przejść, gdy typowe dzieło jest lepsze, a średnia ważona mieści się w 1,10. Tak samo strata dotycząca mniej niż ok. 3% dzieł: przy 88 dziełach w grupie może się po prostu nie trafić. Dalszych warunków nie dokładamy, bo każdy odbiera szansę dobremu modelowi, a całej listy możliwych strat nie da się zamknąć. Resztę sprawdza 75 prywatnych skanów i telefon.
 
-**Co pokazał strażnik 5b.** Pojedyncze modele z próby są na trudnych starych angielskich gorsze od obecnego o 10–23% (6–8 dzieł), choć w pozostałych grupach lepsze o 4–23%. Prawie cała strata to liczby dopisane w trzech książkach. Trwa sprawdzian, czy te liczby są w druku, a brakuje ich we wzorcu.
+**Co pokazał strażnik 5b.** Pojedyncze modele z próby są na trudnych starych angielskich gorsze od obecnego o 10–23% (6–8 dzieł), choć w pozostałych grupach lepsze o 4–23%. Prawie cała strata to liczby dopisane w trzech książkach. Sprawdzone na obrazach stron (przebieg 53287133586, obecny i Sd):
+- „Awful phenomena of nature”: **prawdziwy błąd modelu**, „I” czytane jako „1” 12 razy na 82 (obecny 3 razy). Druk z XVIII w., mocno zatarty.
+- „Eclogues and Georgics”: numery stron i wierszy z nagłówków stron, które są w druku, a wzorzec je pomija. Szkoda jest jednak prawdziwa: model czyta „III” jako „111”, aplikacja nie poznaje nagłówka i zostawia go w tekście.
+- „Sacred Books of the East”: głównie przypisy, które są w druku, a wzorzec ich nie ma. Dotyczy obu modeli.
+
+**Miary nie zmieniamy.** W dwóch z trzech książek czytelnik naprawdę dostaje gorszy tekst. Poprawka należy do aplikacji i pomoże obu modelom (KonwerterPDF #405).
 
 **Same przedziały sprawdzone osobno.** Gdy prawdziwa wartość leży dokładnie na granicy, warunki 1, 2b i 3 mylą się w 3,5–5,8% prób przy oczekiwanych 5%. Zwykła suma błędów z przedziałem myliła się na skanach XX w 23%, dlatego w warunku 2 jej nie ma, a w warunku 5 nie udaje dowodu.
 
