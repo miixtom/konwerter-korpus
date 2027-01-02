@@ -315,9 +315,9 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 1. Dwie z czterech grup to dokumenty postarzane naszym generatorem (uwaga Codexa, PR 30).
 2. Wynik niepewny w jednej grupie mógł zostać zaliczony (uwaga Codexa, PR 30).
 3. Suma błędów zależy od kilku dokumentów. Na skanach XX trzy z 70 dają 62% błędów, jeden katalog 31%. Dwa treningi tego samego przepisu dają na nim 801 i 1308 błędów.
-4. Sześć z 417 odłożonych dokumentów nie było czystych: cztery oceniano już w „dobor”, a dwa to inne tomy dzieł z „dobor” i z testu pierwszej rundy (ten ostatni znalazł Codex).
+4. Dwadzieścia z 417 odłożonych dokumentów nie było czystych. Cztery oceniano już w „dobor”. Pozostałe to inne tomy, numery albo wydania tego, co było w treningu lub ocenie. Dwa z nich wskazał Codex (Southern Historical Society Papers, Rambler), resztę znalazło porównanie wszystkich tytułów odporne na „The”, numery i kolejność wyrazów, przejrzane ręcznie. Wyłączone są tylko po tytule, bez znajomości wyników.
 
-**Zestaw.** Same prawdziwe skany, spoza treningu i spoza wszystkich wcześniejszych ocen, także testu pierwszej rundy: 411 dokumentów, czyli 403 dzieła (209 starych angielskich, 106 starych polskich, 88 angielskich z lat 1930–1995; `rozstrz_stare.jsonl` bez `rozstrz_wylaczone.txt`). Jednostką jest dzieło: części o wspólnym kluczu są łączone przed liczeniem. Jeden model, jeden odczyt.
+**Zestaw.** Same prawdziwe skany, spoza treningu i spoza wszystkich wcześniejszych ocen, także testu pierwszej rundy: 397 dokumentów, czyli 390 dzieł (203 stare angielskie, 103 stare polskie, 84 angielskie z lat 1930–1995; `rozstrz_stare.jsonl` bez `rozstrz_wylaczone.txt`). Jednostką jest dzieło: części o wspólnym kluczu są łączone przed liczeniem. Jeden model, jeden odczyt.
 
 **Warunki** (`rozstrzygnij.py`). Każdy ma trzy stany: ✓ cały przedział po dobrej stronie granicy, ✗ cały po złej, ? przedział przecina granicę. Granice jednostronne 95%.
 1. **Typowe dzieło, w każdej z trzech grup osobno:** średnia geometryczna stosunku (błędy nowego + 2) / (błędy obecnego + 2), granica 1,05. Każde dzieło waży tyle samo.
@@ -337,21 +337,21 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 - **Nieważny:** gdy kontrola czułości przejdzie. Wyniku kandydata wtedy nie pokazujemy. Kontrolą jest model odrzucony 30.12 (`czyste1-duzy`), oceniany w tym samym przebiegu. Najpierw sprawdzamy na „dobor”, że ta zasada go nie przyjmuje.
 - Brak wyniku ponad 5% dzieł w grupie albo wyniki identyczne z innym modelem: przebieg do naprawy. Skrypt sprawdza to dla obu modeli, zanim wypisze jakąkolwiek liczbę, a wyniki cząstkowe są zaszyfrowane (`TAJNE=1`).
 
-**Jak często zasada się myli** (`moc_rozstrz2.py`, 2000 losowań, wyniki ośmiu modeli S i G na 158 prawdziwych skanach):
+**Jak często zasada się myli** (`moc_rozstrz2.py`, 1500 losowań, wyniki ośmiu modeli S i G na 158 prawdziwych skanach):
 
 | Prawdziwy model | przyjęty | odrzucony | nierozstrzygnięty |
 |---|---:|---:|---:|
-| jak pojedyncze modele z próby S i G | 47% | 0% | 53% |
-| równy obecnemu | 4% | 1% | 95% |
-| gorszy o 5% wszędzie | 0% | 5% | 95% |
-| gorszy o 10% wszędzie | 0% | 47% | 53% |
-| lepszy, ale jedna grupa gorsza o 10% | 1–3% | 5–10% | 89–93% |
-| lepszy, ale trudne dzieła jednej grupy gorsze o 20%, łatwe równe | 0–3% | 2–29% | 71–95% |
-| lepszy, także w łatwych, a wszystkie trudne jednej grupy gorsze o 30% | 0% | 0–79% | 21–100% |
-| to samo, trudne gorsze o 20% | 0–75% | 0–24% | 25–76% |
-| błędy równe, wyrazy −0,3 pkt | 0% | 17% | 83% |
+| jak pojedyncze modele z próby S i G | 43% | 0% | 57% |
+| równy obecnemu | 4% | 0% | 95% |
+| gorszy o 5% wszędzie | 0% | 6% | 94% |
+| gorszy o 10% wszędzie | 0% | 51% | 49% |
+| lepszy, ale jedna grupa gorsza o 10% | 1–2% | 6–10% | 89–92% |
+| lepszy, ale trudne dzieła jednej grupy gorsze o 20%, łatwe równe | 0–3% | 3–29% | 71–95% |
+| lepszy, także w łatwych, a wszystkie trudne jednej grupy gorsze o 30% | 0% | 0–77% | 23–100% |
+| to samo, trudne gorsze o 20% | 0–75% | 0–24% | 25–75% |
+| błędy równe, wyrazy −0,3 pkt | 0% | 15% | 85% |
 
-**Świadoma tolerancja.** Strata do 20% na samych trudnych dziełach jednej grupy może przejść, gdy typowe dzieło jest lepsze, a średnia ważona mieści się w 1,10. Tak samo strata dotycząca mniej niż ok. 3% dzieł: przy 88 dziełach w grupie może się po prostu nie trafić. Dalszych warunków nie dokładamy, bo każdy odbiera szansę dobremu modelowi, a całej listy możliwych strat nie da się zamknąć. Resztę sprawdza 75 prywatnych skanów i telefon.
+**Świadoma tolerancja.** Strata do 20% na samych trudnych dziełach jednej grupy może przejść, gdy typowe dzieło jest lepsze, a średnia ważona mieści się w 1,10. Tak samo strata dotycząca mniej niż ok. 3% dzieł: przy 84 dziełach w grupie może się po prostu nie trafić. Dalszych warunków nie dokładamy, bo każdy odbiera szansę dobremu modelowi, a całej listy możliwych strat nie da się zamknąć. Resztę sprawdza 75 prywatnych skanów i telefon.
 
 **Co pokazał strażnik 5b.** Pojedyncze modele z próby są na trudnych starych angielskich gorsze od obecnego o 10–23% (6–8 dzieł), choć w pozostałych grupach lepsze o 4–23%. Prawie cała strata to liczby dopisane w trzech książkach. Sprawdzone na obrazach stron (przebieg 53287133586, obecny i Sd):
 - „Awful phenomena of nature”: **prawdziwy błąd modelu**, „I” czytane jako „1” 12 razy na 82 (obecny 3 razy). Druk z XVIII w., mocno zatarty.
@@ -360,7 +360,7 @@ Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i
 
 **Miary nie zmieniamy.** W dwóch z trzech książek czytelnik naprawdę dostaje gorszy tekst. Poprawka należy do aplikacji i pomoże obu modelom (KonwerterPDF #405).
 
-**Same przedziały sprawdzone osobno.** Gdy prawdziwa wartość leży dokładnie na granicy, warunki 1, 2b i 3 mylą się w 3,5–5,8% prób przy oczekiwanych 5%. Zwykła suma błędów z przedziałem myliła się na skanach XX w 23%, dlatego w warunku 2 jej nie ma, a w warunku 5 nie udaje dowodu.
+**Same przedziały sprawdzone osobno.** Gdy prawdziwa wartość leży dokładnie na granicy, warunki 1, 2b i 3 mylą się w 3,2–5,9% prób przy oczekiwanych 5%. Zwykła suma błędów z przedziałem myliła się na skanach XX w 23%, dlatego w warunku 2 jej nie ma, a w warunku 5 nie udaje dowodu.
 
 **Dlaczego 2b ma granicę 1,10.** Przed dodaniem warunków 5b i „najmniej 5 trudnych” dobry model przechodził w 57% prób, a przy 1,15 przechodziłby w 79%, ale model gorszy o 20% na trudnych dziełach jednej grupy w 9–10%. Przyjęliśmy najwyżej 5% dla każdej sprawdzonej szkody.
 

@@ -2,7 +2,7 @@
 """Bramka danych OCR: dokument z listy przechodzi; obcy plik, inna suma, inny adres i zła część podziału zatrzymują przebieg."""
 import json, os, subprocess, sys, tempfile, unittest
 SK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, SK)
-from czyste_linie import dobor2, grupa, podzial, rozstrz, xx
+from czyste_linie import dobor2, grupa, luzny, odlozone_luzne, podzial, rozstrz, xx
 D = json.loads(open(f"{SK}/../dane/czyste/lista.jsonl", encoding="utf-8").readline())
 
 
@@ -32,7 +32,8 @@ class Bramka(unittest.TestCase):
         """Inny tom dzieła odłożonego do oceny nie wchodzi do treningu (uwaga Codexa, PR 30)."""
         z = json.loads(open(f"{SK}/../dane/czyste/rozstrz_stare.jsonl", encoding="utf-8").readline()); self.assertIn(grupa(dict(z, tytul=z["tytul"] + ", tom 2")), (rozstrz() | xx()))
         U = [json.loads(l) for k in ("linie", "linie2") for l in open(f"{SK}/../dane/czyste/{k}/zrodla.jsonl", encoding="utf-8")]
-        self.assertFalse({grupa(d) for d in U if d["podzial"] == "trening"} & (rozstrz() | xx()))
+        self.assertFalse({grupa(d) for d in U if d["podzial"] == "trening"} & (rozstrz() | xx())); self.assertFalse({luzny(d) for d in U if d["podzial"] == "trening"} & odlozone_luzne())
+        self.assertEqual(luzny(dict(tytul="Johnson - Rambler 3")), luzny(dict(tytul="Johnson - The Rambler 1")))
         k, o = self.uruchom(dict(tytul=z["tytul"] + ", tom 2", zrodlo="Wikiźródła", podzial="trening"), czesc="trening")
         self.assertEqual(k, 1); self.assertIn("odłożone do oceny", o)
     def test_prywatna(self):

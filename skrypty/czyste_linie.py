@@ -45,6 +45,18 @@ def xx():
     f = f"{CZ}/skany_xx.kand.jsonl"; return {grupa(json.loads(l)) for l in open(f, encoding="utf-8")} if os.path.exists(f) else set()
 
 
+POSPOLITE = set("the a an of and in to on for by w i z na do o vol volume part tom t cz część book no number series new ser".split())
+def luzny(d):
+    """Klucz dzieła odporny na „The”, numery i kolejność wyrazów: „Johnson - Rambler 3” = „Johnson - The Rambler 1”. Przekład na inny język to inny tekst. Tylko do blokady odłożonych dzieł, nie do podziału."""
+    return d.get("jezyk", "") + ": " + " ".join(sorted({w for w in re.sub(r"[\W\d_]+", " ", d["tytul"].lower()).split() if w not in POSPOLITE and not re.fullmatch("[ivxlc]+", w)}) or [d["id"]])
+
+
+@functools.lru_cache(None)
+def odlozone_luzne():
+    """Luźne klucze dzieł do próby rozstrzygającej, bez wyłączonych z niej."""
+    bez = set(open(f"{CZ}/rozstrz_wylaczone.txt", encoding="utf-8").read().split()); return {luzny(d) for d in map(json.loads, open(f"{CZ}/rozstrz_stare.jsonl", encoding="utf-8")) if d["dok"] not in bez}
+
+
 def podzial(d):
     if grupa(d) in dobor2() or grupa(d) in xx(): return "dobor"
     m = md("podzial1:" + grupa(d)) % 100

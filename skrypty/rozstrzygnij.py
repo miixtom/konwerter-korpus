@@ -6,7 +6,7 @@ import collections, functools, json, math, os, sys
 import numpy as np
 GRUPY = ["stare ang.", "stare pol.", "XX"]; Z = 1.645; GR = 1.05; GR_GRUPY = 1.10; GR_SUMA = 1.15; GR_TRUDNE = 1.20; WAGA = 20; TRUDNE_OD, TRUDNYCH_MIN = 10, 5; WYR = -0.30; PLUS = 2.0
 DUZA_L, DUZA_W, DUZE = 20, 5.0, 0.03                            # „duża strata” w dziele: o tyle więcej błędów w liczbach albo mniej punktów wyrazów; najwyżej taki udział dzieł
-MINIMUM = (199, 101, 84)                                        # 95% z 209, 106 i 88 dzieł
+MINIMUM = (193, 98, 80)                                         # 95% z 203, 103 i 84 dzieł
 
 
 def stan(x, se, granica, gorzej_gdy_wiecej=True):

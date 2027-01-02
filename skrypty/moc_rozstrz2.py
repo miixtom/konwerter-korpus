@@ -6,7 +6,7 @@ import collections, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rozstrzygnij import GRUPY, werdykt
-N = dict(zip(GRUPY, (209, 106, 88))); M = [x + y for x in "GS" for y in "abcd"]; g0 = np.random.default_rng(11); B = int((sys.argv + ["400"])[1])
+N = dict(zip(GRUPY, (203, 103, 84))); M = [x + y for x in "GS" for y in "abcd"]; g0 = np.random.default_rng(11); B = int((sys.argv + ["400"])[1])
 D = collections.defaultdict(dict)
 for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../dane/czyste/ocena/dobor_SG_dok.tsv"), encoding="utf-8"):
     _, m, g, i, ln, ld, lg, lm, lb, b = l.rstrip("\n").split("\t"); D[m, g][i] = (int(lb), float(b))
