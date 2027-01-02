@@ -2,10 +2,12 @@ name: Ocena doświadczenia eng w całej aplikacji
 # Zasady odczytu: dane/czyste/HIPOTEZA-ENG.md, „Trzecie doświadczenie”. Jawne są tylko liczby i identyfikatory publicznych dokumentów.
 on:
   push:
-    branches: [claude/ocr-krok, claude/krok-sf10]
+    branches: [claude/ocr-krok, claude/krok-sf10, claude/eng-dane2]
     paths: [ocena_krok.conf]
+  workflow_call:                                         # duzy_eng.yml: ocena zaraz po treningu, z własnym plikiem ustawień
+    inputs: { konf: { type: string, required: true } }
 permissions: { contents: write, actions: read }
-env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: ocena_krok.conf }
+env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", KONF: "${{ inputs.konf || 'ocena_krok.conf' }}", PRE: "${{ contains(inputs.konf, 'xx') && 'xxliczby' || 'liczby' }}" }      # PRE: dwie oceny w jednym przebiegu nie nadpisują swoich wyników
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -13,24 +15,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: . ./ocena_krok.conf; { echo "n=$CZESCI"; echo "s=$(python3 -c "print(list(range($CZESCI)))")"; } >> $GITHUB_OUTPUT
+        run: |
+          . ./$KONF
+          # ZUPY="nazwa=modelA+modelB ...": średnia wag dwóch losowań (float z paczki modelu) → int8, nowa paczka w wydaniu
+          if [ -n "${ZUPY:-}" ]; then sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q numpy; for z in $ZUPY; do bash skrypty/zupa.sh ${z%%=*} $(tr + ' ' <<<"${z#*=}"); done; fi
+          { echo "n=$CZESCI"; echo "s=$(python3 -c "import sys; print([int(x) for x in sys.argv[1].split()] or list(range($CZESCI)))" "${PARTIE:-}")"; } >> $GITHUB_OUTPUT
   ocena:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    strategy: { fail-fast: false, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    # Przy dwóch równoległych ocenach (stare i XX) dzielimy 16 miejsc po połowie.
+    strategy: { fail-fast: false, max-parallel: "${{ inputs.konf && 8 || 10 }}", matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
     env: { TRYBY: app, POLSAM: "0", ZRZUTY: "0" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - run: |
-          . ./ocena_krok.conf; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done; ls p/*
+          . ./$KONF; k=0; for r in $DOK_RUN; do k=$((k + 1)); gh run download $r -R $R -p "dok-*" -D p0; mkdir -p p/$k; mv p0/*/* p/$k/; rm -rf p0; done
+          # DOK_WYDANIE: archiwa z magazynu (wydanie „strony”) o nazwie pasującej do wzorca; BEZ: plik z dokumentami do pominięcia
+          [ -z "${DOK_WYDANIE:-}" ] || for a in $(gh release view strony -R $R --json assets --jq ".assets[].name|select(test(\"^$DOK_WYDANIE\") and endswith(\".tar.enc\"))"); do k=$((k + 1)); mkdir -p p/$k; gh release download strony -R $R -p "$a" -O p/$k/dok_stare-m$k.tar.enc; done; ls p/*
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q poppler-utils tesseract-ocr libcommons-logging-java libbcprov-java >/dev/null
           pip install -q pdfplumber pypdf numpy pillow onnxruntime opencv-python-headless rapidfuzz; bash skrypty/ocena_paczka.sh $PACZKA
-      - run: bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
+      - run: |
+          bash skrypty/diag_przebieg.sh ${{ matrix.s }} ${{ needs.plan.outputs.n }}
+          # TAJNE=1 (próba rozstrzygająca): wyniki tylko zaszyfrowane, otwiera je dopiero rozstrzygniecie.yml po sprawdzeniu kompletności i kontroli
+          . ./$KONF; [ -z "${TAJNE:-}" ] || { tar cf - j | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out /tmp/j.enc; rm -rf j; mkdir j; mv /tmp/j.enc j/wynik_${{ matrix.s }}.enc; }
       - uses: actions/upload-artifact@v4
-        with: { name: "liczby-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
+        with: { name: "${{ contains(inputs.konf, 'xx') && 'xxliczby' || 'liczby' }}-${{ matrix.s }}", path: j/, retention-days: 30, overwrite: true }
   razem:
     needs: [plan, ocena]
     runs-on: ubuntu-latest
@@ -38,8 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D j; . ./ocena_krok.conf; [ "$(ls j/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części"; exit 1; }
+          gh run download ${{ github.run_id }} -R $R -p "$PRE-*" -D j; . ./$KONF; [ -z "${TAJNE:-}" ] || { echo "wyniki zaszyfrowane, części $(ls j/*/wynik_*.enc | wc -l) z $CZESCI"; [ "$(ls j/*/wynik_*.enc | wc -l)" = "$CZESCI" ]; exit; }; [ "$(ls j/*/wynik_*.json | wc -l)" = "$([ -n "${PARTIE:-}" ] && wc -w <<<"$PARTIE" || echo $CZESCI)" ] || { echo "::error::brak części"; exit 1; }
           # CZEKA: warianty liczone w osobnym przebiegu, wtedy bez wniosku; LACZ: przebiegi, których wyniki dołączyć do tego
           [ -z "${CZEKA:-}" ] || { echo "bez wniosku, brakuje: $CZEKA"; exit 0; }
           for r in ${LACZ:-}; do gh run download $r -R $R -p "liczby-*" -D j/dod/$r; [ "$(ls j/dod/$r/*/wynik_*.json | wc -l)" = "$CZESCI" ] || { echo "::error::brak części z $r"; exit 1; }; done
-          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; python3 skrypty/podsumuj_krok.py j; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }
+          # XX="G,S": skany z lat 1930–1995; GLOWNA: przebieg z oceną na „dobor”, wtedy pełny werdykt, bez niej sam próg 5
+          # PARTIE="3 9": tylko te części; DOLOZ: przebieg, z którego brać resztę części skanów XX
+          [ -z "${DOLOZ:-}" ] || gh run download $DOLOZ -R $R -p "xxliczby-*" -D j
+          if [ -n "${XX:-}" ]; then g=-; [ -z "${GLOWNA:-}" ] || { g=glowna; gh run download $GLOWNA -R $R -p "liczby-*" -D $g; }; python3 skrypty/wybor_przepisu.py $g j $XX; exit; fi
+          python3 skrypty/podsumuj_diag.py j; echo "=== DOŚWIADCZENIE"; [ -n "${DUZY:-}" ] || python3 skrypty/podsumuj_krok.py j; [ -z "${DUZY:-}" ] || python3 skrypty/podsumuj_duzy.py j j/dod; [ -z "${TRUDNE_SKANY:-}" ] || { echo "=== TRUDNE SKANY"; python3 skrypty/podsumuj_trudne.py j j/dod; }; [ -z "${SF10:-}" ] || { echo "=== SF10"; python3 skrypty/podsumuj_sf10.py j j/dod; }

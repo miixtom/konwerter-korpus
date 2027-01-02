@@ -7,29 +7,41 @@
 # SMIECI_GRUPY=stare: śmieci tylko przy starych liniach. MIGAWKI=1 zapisuje wszystkie punkty int8 (zaszyfrowane) i wyłącza wczesne zatrzymanie. Bez nich przepis jest taki jak w pierwszym podejściu.
 # Krok uczenia: do 30.12.2026 nie działał, bo brakowało --reset_learning_rate i zostawał krok z oficjalnego modelu (0,001, część warstw 0,0005). STARY_KROK=1 odtwarza tamte przebiegi.
 # SLABE=udział linii z kopią o słabym tekście (slaby_tekst.py); ZIARNO=numer losowania składu i kolejności; PRZYKLADY=ile linii ma zobaczyć trener (MIN jest wtedy tylko granicą czasu); PUNKT_CO=co ile linii punkt; WATKI=wątki trenera.
+# ETAPY="0.001:8 0.0003:3 ...": krok:kawałków po KAWALEK przykładów; trening prowadzi etapy.sh (malejący krok, stan do wznowienia), bez wyboru punktu. SMIECI_ZNAK, SMIECI_SAME: smieci_linii.py. TRUDNE=liczba sztucznych linii trudnych (sztuczne_trudne.py).
 # Punkt modelu wybiera część „dobor”; część „test” służy wyłącznie do końcowego pomiaru.
 set -euo pipefail
 LG=$1; MIN=$2; LR=$3; ZES=$4; TRYB=$5; ZN=$6; W=$PWD/tr; O=$PWD/wyniki; P=$(nproc); mkdir -p $W/tr $W/do $W/te $O $W/out/int8; T0=$(date +%s); min() { echo $(( ($(date +%s) - T0) / 60 )); }
 SW=$([ $LG = eng ] && echo en || echo pl); OB=$([ $LG = eng ] && echo pl || echo en)
-bash skrypty/starter.sh $PWD/ofic/float/$LG.traineddata $LG dane/czyste/znaki.txt $W/st; ST=$W/st/$LG/$LG.traineddata
+cp dane/czyste/znaki.txt $W/znaki.txt; [ -z "${SMIECI_ZNAK:-}" ] || echo "$SMIECI_ZNAK" >> $W/znaki.txt
+bash skrypty/starter.sh $PWD/ofic/float/$LG.traineddata $LG $W/znaki.txt $W/st; ST=$W/st/$LG/$LG.traineddata
 python3 - $W $SW $OB $ST $ZES $TRYB <<'PY'
 # Skład treningu: cały własny język (stare i nowe), 12% linii drugiego języka (nazwiska, tytuły, cytaty), strony sztuczne.
 import glob, os, random, shutil, sys, collections
 from PIL import Image
 W, sw, ob, st, zes, tryb = sys.argv[1:]; ZI = os.environ.get("ZIARNO") or ""; rr = random.Random("sklad" + ZI if ZI else 7); al = set("".join(l.split(" ")[0] for l in open(os.path.dirname(st) + "/" + os.path.basename(st)[:3] + ".unicharset", encoding="utf-8").read().split("\n")[1:] if l and not l.startswith("NULL")) + " ")
 def grupa(f): b = os.path.basename(f); return "sz" if b.startswith("SZ-") else ("s" if b.startswith("WS-") else "n") + "-" + b.rsplit("_", 2)[0].rstrip("abc")[-2:]
-poza = collections.Counter(); zp = collections.Counter()
+poza = collections.Counter(); zp = collections.Counter(); znak = os.environ.get("SMIECI_ZNAK") or ""
+def spacje(t):
+    """Wikiźródła: kursywa i kapitaliki zostawiają odstęp przed znakiem („Rees . Wedded”) i samotny znak na początku wiersza („. Besides”). Wielokropek „. . .” zostaje."""
+    import re
+    t = re.sub(r"(?<=[\w”’)\]]) ([.,;:!?])(?=\s|$)(?!\s[.])", r"\1", t); return re.sub(r"^[.,;:)] (?=\S{2})", "", t) or t
+def tekst(f):
+    """Wzorzec linii; przy prawdziwym śmieciu z brzegu (trudne_brzegi.py: …tl, …tp, …tb) ten sam znak co przy sztucznym."""
+    t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); k = os.path.basename(f)[:-4].rsplit("_", 1)[-1][-2:]
+    if os.path.basename(f).startswith("WS-"): t = spacje(t)
+    # wzorzec zaczęty lub zakończony przestankowaniem: OCR widział najpewniej ten sam znak z odstępem, a nie śmieć
+    return (znak + " ") * (k in ("tl", "tb") and t[0].isalnum()) + t + (" " + znak) * (k in ("tp", "tb") and t[-1].isalnum()) if znak else t
 def bierz(cz):
     G = collections.defaultdict(list)
     for f in sorted(glob.glob(f"x/**/{cz}/*.jpg", recursive=True)):
-        t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip()
+        t = tekst(f)
         if set(t) <= al: G[grupa(f)].append(f)
         else: poza[cz] += 1; zp.update(set(t) - al)
     r = rr if cz == "trening" else random.Random("stale-" + cz)          # „dobor” i test takie same w każdym wariancie
     [r.shuffle(v) for v in G.values()]; return G
 def kopiuj(L, d, box):
     for f in L:
-        b = f"{W}/{d}/{os.path.basename(f)[:-4]}"; shutil.copy(f, b + ".jpg"); t = open(f[:-4] + ".gt.txt", encoding="utf-8").read().strip(); open(b + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
+        b = f"{W}/{d}/{os.path.basename(f)[:-4]}"; shutil.copy(f, b + ".jpg"); t = tekst(f); open(b + ".gt.txt", "w", encoding="utf-8").write(t + "\n")
         if box: w, h = Image.open(f).size; open(b + ".box", "w", encoding="utf-8").write(f"WordStr 0 0 {w} {h} 0 #{t}\n\t {w} 0 {w + 1} {h} 0\n")
 G = bierz("trening"); wszystkie = {k: len(v) for k, v in G.items()}
 cy = float(os.environ.get("CYFRY") or 1)
@@ -42,12 +54,16 @@ if br < 1:                                                          # wiersz zac
     lcz = lambda w: bool(re.fullmatch(r"[^\w\s]*\d+(?:[^\w\s]+\d+)*[^\w\s]*", w))
     def brzeg(f): w = open(f[:-4] + ".gt.txt", encoding="utf-8").read().split(); return lcz(w[0]) or lcz(w[-1])
     for k in list(G): C = [f for f in G[k] if brzeg(f)]; cs = set(C); B = [f for f in G[k] if f not in cs]; n = int(br / (1 - br) * len(B)); print(k, "liczba na brzegu", len(C), "→", min(n, len(C)), "reszta", len(B)); G[k] = C[:n] + B; rr.shuffle(G[k])
+ms = int(os.environ.get("MAKS_STARE") or 0)
+if ms: G["s-" + sw] = [f for f in G["s-" + sw] if os.path.basename(f)[:-4].rsplit("_", 1)[-1][2:3] == "t"] + [f for f in G["s-" + sw] if os.path.basename(f)[:-4].rsplit("_", 1)[-1][2:3] != "t"][:ms]; print("stare po ograniczeniu", len(G["s-" + sw]))      # wiersze trudne zostają wszystkie
 if zes == "maly": G = {k: v[:12500] if k in ("s-" + sw, "n-" + sw) else v for k, v in G.items()}; G = collections.defaultdict(list, G)
 wl = len(G["s-" + sw]) + len(G["n-" + sw]); k = int(0.06 * wl); wyb = G["s-" + sw] + G["n-" + sw] + G["s-" + ob][:k] + G["n-" + ob][:k] + G["sz"]
 kopiuj(wyb, "tr", True); D = bierz("dobor"); kopiuj(D["s-" + sw][:1600] + D["n-" + sw][:1600], "do", True)
 T = bierz("test"); tryb == "pelny" and kopiuj([f for v in T.values() for f in v], "te", False)
 print("trening:", wszystkie, "wybrane", len(wyb), "| dobór", {k: len(v) for k, v in D.items()}, "| test", {k: len(v) for k, v in T.items()}, "| poza alfabetem", dict(poza), "znaki (linii):", " ".join(f"{c}×{n}" for c, n in zp.most_common(30)))
 PY
+# SKANY=udział współczesnych linii z wadami prawdziwych skanów; 0 = samo usunięcie wzorców bez odstępów
+[ -z "${SKANY:-}" ] || OFIC=$PWD/ofic/int8 python3 skrypty/skany_w_treningu.py $W/tr $SKANY
 [ -z "${SLABE:-}" ] || python3 skrypty/slaby_tekst.py $W/tr $SLABE $O/podglad_slabe.png
 [ -z "${SMIECI:-}" ] || python3 skrypty/smieci_linii.py $W/tr $SMIECI $O/podglad.png
 mk() { OMP_THREAD_LIMIT=1 tesseract $1 ${1%.jpg} --psm 13 --tessdata-dir $PWD/ofic/float -l $LG /usr/share/tesseract-ocr/5/tessdata/configs/lstm.train >/dev/null 2>&1 || true; }; export -f mk; export LG
@@ -63,7 +79,7 @@ hy = lambda f: open(f[:-6] + ".gt.txt", encoding="utf-8").read().rstrip().endswi
 while H and sum(map(hy, out)) < 0.12 * len(out): out += rr.sample(H, min(len(H), max(1, int((0.12 * len(out) - sum(map(hy, out))) / 0.88) + 1)))
 rr.shuffle(out); open(W + "/tr.lst", "w").write("\n".join(out) + "\n"); open(W + "/do.lst", "w").write("\n".join(sorted(f for f in glob.glob(W + "/do/*.lstmf") if os.path.getsize(f))) + "\n")
 import hashlib, collections
-rodz = lambda f: "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
+rodz = lambda f: "prawdziwe trudne" if b(f).startswith("WS-") and b(f)[:-6].rsplit("_", 1)[-1][2:3] == "t" else "śmieci" if b(f)[:-6].endswith("zs") else "słabe" if b(f)[:-6].endswith("zw") else "same śmieci" if b(f)[:-6].endswith("zj") else "trudne" if b(f).startswith("SZ-t") else "zwykłe"; ile = int(os.environ.get("PRZYKLADY") or 0) or len(out)
 suma = hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16]; cel = os.environ.get("SUMA_LISTY") or suma
 if suma != cel: sys.exit(f"lista {suma} inna niż w porównywanym treningu {cel}")
 print("suma listy:", hashlib.sha256("\n".join(map(b, out)).encode()).hexdigest()[:16], f"| pierwsze {min(ile, len(out))}:", dict(collections.Counter(b(f)[:2] + " " + rodz(f) for f in out[:ile]).most_common()))
@@ -71,6 +87,7 @@ print(f"lista: {len(out)}, unikatowych {len(L)} (stare {len(S)}, nowe {len(N)}, 
 if min(len(S), len(N)) < int(os.environ.get("MIN_LINII", "2000")): sys.exit("za mało linii")
 PY
 combine_tessdata -e ofic/float/$LG.traineddata $W/$LG.lstm >/dev/null 2>&1; echo "przygotowanie: $(min) min; trening $MIN min, krok $LR"
+if [ -n "${ETAPY:-}" ]; then bash skrypty/etapy.sh $LG $MIN $ZN $ST $T0; exit; fi
 RL="--reset_learning_rate"; [ -z "${STARY_KROK:-}" ] || RL=
 OMP_THREAD_LIMIT=${WATKI:-$P} timeout $((MIN * 60)) lstmtraining --model_output $W/m --continue_from $W/$LG.lstm --old_traineddata ofic/float/$LG.traineddata --traineddata $ST --learning_rate $LR $RL \
   --train_listfile $W/tr.lst --eval_listfile $W/do.lst --max_iterations ${PRZYKLADY:-10000000} --target_error_rate 0.0001 > $W/trening.log 2>&1 & TP=$!

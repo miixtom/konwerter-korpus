@@ -1,5 +1,160 @@
 # Model eng na czystych danych: wynik
 
+## Pełny trening S, drugie podejście (2.01.2027)
+
+Trening Pa i Pb trwa ([przebieg 53283476120](https://github.com/miixtom/konwerter-korpus/actions/runs/53283476120)). O wyborze między Pz i S4 decyduje pięć progów z `wybor_modelu.py`. Warunek 5c dotyczy dopiero próby rozstrzygającej.
+
+**Ograniczenie danych.** Filtr `ubylo_liczb` sprawdza ciągi cyfr. Może przepuścić utratę minusa (`−12 → 12`) i rozbicie ułamka (`12,34 → 12 34`). Nie zmieniamy filtra w tym treningu. Przed ewentualnym trzecim podejściem trzeba uwzględnić znak i separator. Liczbę powrotów do poprzedniego obrazu z powodu utraty liczby podadzą logi pierwszego etapu Pa i Pb. Te same obrazy mogą wystąpić w obu zadaniach.
+
+### Kontrola czułości przed zamrożeniem zasad (2.01.2027)
+
+**K z 30.12 odrzucony.** Model kontrolny to `model_eng_czyste1-duzy-0.0001.tar.enc`. Na znanym zbiorze ma o 1216 błędów w liczbach więcej (4913 wobec 3697). Dopisuje o 1325 liczb więcej, choć gubi lub zmienia o 109 mniej. Sam warunek 5c przechodzi we wszystkich trzech grupach. Test wykrywa stratę w warunkach 1, 2 i 4. To sprawdzian czułości przed wyborem kandydata. Końcowej kontroli na odłożonym zestawie nie zastępuje.
+
+- [Stare druki](https://github.com/miixtom/konwerter-korpus/actions/runs/53285728498) – komplet 16 części, do porównania tylko 44 angielskie i 44 polskie dokumenty.
+- [XX](https://github.com/miixtom/konwerter-korpus/actions/runs/53288894044) – komplet 18 części, 70 dokumentów, 67 dzieł.
+- Osobne katalogi z artefaktami `liczby-*`. Polecenie `python3 skrypty/kontrola_czulosci.py katalog_stare katalog_xx` wywołuje `tablice()` i `werdykt()` z wersji 7b716b8. We wszystkich 158 dokumentach identyfikatory i cztery liczniki błędów modelu obecnego są zgodne z `ocena/dobor_SG_dok.tsv`.
+
+| Warunek | Stan | Wynik K |
+|---|:---:|---|
+| 1. typowe dzieło, XX | ✗ | 1.474 (1.322 do 1.643) |
+| 1. typowe dzieło, stare ang. | ✗ | 1.395 (1.247 do 1.561) |
+| 1. typowe dzieło, stare pol. | ✗ | 1.491 (1.299 do 1.711) |
+| 2a. dzieła ważone błędami, średnia grup | ✗ | 1.661 (1.465 do 1.884) |
+| 2b. dzieła ważone błędami, XX | ✗ | 1.450 (1.250 do 1.683), trudnych 21 |
+| 2b. dzieła ważone błędami, stare ang. | ✗ | 1.692 (1.392 do 2.056), trudnych 11 |
+| 2b. dzieła ważone błędami, stare pol. | ✗ | 1.869 (1.402 do 2.491), trudnych 7 |
+| 3. wyrazy, XX | ✓ | +0.06 (-0.05 do +0.18) |
+| 3. wyrazy, stare ang. | ? | -0.29 (-0.51 do -0.06) |
+| 3. wyrazy, stare pol. | ✓ | +0.03 (-0.06 do +0.13) |
+| 4. dzieła z dużą stratą | ✗ | 10 z 155, czyli 3.5% do 10.7%; dla porównania dużo lepszych 2 |
+| 5a. zwykła suma błędów, XX | ? | 1.261 (3953 przy 3135); sama liczba, bez przedziału |
+| 5a. zwykła suma błędów, stare ang. | ? | 1.742 (432 przy 248); sama liczba, bez przedziału |
+| 5a. zwykła suma błędów, stare pol. | ? | 1.682 (528 przy 314); sama liczba, bez przedziału |
+| 5b. same trudne dzieła, XX | ? | 1.441 na 21 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5b. same trudne dzieła, stare ang. | ? | 1.864 na 11 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5b. same trudne dzieła, stare pol. | ? | 2.348 na 7 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5c. zgubione i zmienione liczby, XX | ✓ | 1930 (775 + 1155) przy 2017 (995 + 1022), limit 2218, bez przedziału |
+| 5c. zgubione i zmienione liczby, stare ang. | ✓ | 61 (33 + 28) przy 62 (31 + 31), limit 72, bez przedziału |
+| 5c. zgubione i zmienione liczby, stare pol. | ✓ | 139 (59 + 80) przy 160 (77 + 83), limit 176, bez przedziału |
+
+## Próba sztucznych skanów S i G (2.01.2027, przebieg 53227529784)
+
+**Werdykt: S (wady prawdziwych skanów w treningu). Rusza pełny trening tego przepisu.** Progi i zasada zapisane przed startem (`HIPOTEZA-ENG.md`, wersja 2), 16 z 16 części na „dobor” i 6 z 6 na skanach XX, werdykt liczony skryptem.
+
+| Średnia czterech losowań, błędy w liczbach | obecny | G | S |
+|---|---:|---:|---:|
+| stare angielskie | 248 | 244 | 238 |
+| stare polskie | 314 | 267 | 253 |
+| współczesne BN | 1096 | 981 | 971 |
+| współczesne spoza BN | 2197 | 2202 | 2147 |
+| skany XX (1930–1995) | 3135 | 2969 | 2936 |
+
+- **Progi:** G i S spełniają wszystkie pięć. Wyrazy na XX: G +0,28, S +0,37 pkt.
+- **S wobec G na prawdziwych skanach:** średnia 0,970 (stare ang. 0,973, stare pol. 0,947, XX 0,989), pary 0,975, 0,967, 0,980, 0,956, czyli 4 z 4.
+- **Przewaga S jest mała (ok. 3%), a na skanach XX tylko 1%.** Losowania na XX różnią się od 2690 do 3216, więc na tej grupie S od G odróżnić nie można.
+- **Wobec obecnego modelu na XX** tylko jedno z ośmiu losowań (Sd) ma przedział w całości poniżej zera. Spadek o 5–6% jest wiarygodny jako kierunek, nie jako liczba.
+- **Trudne stare skany (46):** G 210, S 215, obecny 268. Sztuczne skany nie pomogły tam, gdzie miały pomóc najbardziej.
+- ⚠ Na skanach XX błędów jest 45 na dokument, kilka razy więcej niż w starych drukach. Przyczyny nie sprawdzono; możliwe są gęste strony gazet i tabel.
+
+## Ocena gotowych K i N po poprawce aplikacji (2.01.2027, przebieg 53202754283)
+
+**Wniosek: oba przepisy spełniają wszystkie cztery progi. Wybrany N, bo ma niższy średni stosunek.** Progi zapisane przed startem (`HIPOTEZA-ENG.md`), 16 z 16 części, paczka `znak-2c1b875`, obecny model mierzony w tym samym przebiegu.
+
+| Próg | K | N |
+|---|---|---|
+| 1. stosunek błędów w liczbach ≤ 1,05 w każdym losowaniu | ✓ 0,952 i 0,920 | ✓ 0,927 i 0,878 |
+| 2. wyrazy, najgorsza grupa ≥ −0,30 w każdym | ✓ +0,14 i −0,10 | ✓ +0,22 i +0,19 |
+| 3. średnia: błędy w grupie ≤ +5% | ✓ najgorzej stare ang. 260 przy 248 (+4,6%) | ✓ żadna grupa nie jest gorsza |
+| 4. średnia: zgubione i zmienione ≤ +5% | ✓ wsp. spoza BN 1224 przy 1215 | ✓ wsp. spoza BN 1260 przy 1215 (+3,7%) |
+
+Średnia stosunku: N 0,903, K 0,936. Średnia wag dwóch losowań Nz (dodatkowo, bez wpływu na decyzję): 0,865, wyrazy od +0,39 do +0,62 pkt w każdej grupie, więc pełny trening ma kończyć się taką średnią.
+
+| Nz wobec obecnego | Błędy w liczbach | 95% różnicy | Wyrazy |
+|---|---:|---:|---:|
+| stare angielskie | 225 przy 248 | −67 do +21 | +0,39 |
+| stare polskie | 248 przy 314 | −102 do −34 | +0,62 |
+| współczesne BN | 942 przy 1096 | −284 do −55 | +0,51 |
+| współczesne spoza BN | 1987 przy 2197 | −549 do +10 | +0,50 |
+
+**Czego to nie dowodzi.** ⚠ „Dobor” służył do wielu wyborów, a przyczynę poprawki znaleziono na trzech jego dokumentach. W starych angielskich i we współczesnych spoza BN przedział obejmuje zero. Każdy model ma te same 12 dokumentów bez wyniku. Jakość rozstrzygnie zestaw nieoglądany.
+
+**Dalej:** próba sztucznych skanów (`PLAN-SKANY.md`), potem pełny trening przepisu N, który zużywa drugie z trzech podejść.
+
+## Sprawdzian poprawki aplikacji (1.01.2027, przebieg 53197960133)
+
+**Zgubione fragmenty w większości wróciły.** Dziewięć dokumentów z największą stratą, 24 części, paczka `znak-2c1b875` (KonwerterPDF #403). To sprawdzian poprawki, nie ocena modelu.
+
+| Część | Nz przed | Nz po | Kz przed | Kz po |
+|---|---:|---:|---:|---:|
+| `PLOS-journal.pcbi.1011753_enp1` | −95,4 | +0,5 | | +0,5 |
+| `DOI-10-58830-ozgur-pub709_enp1` | −15,3 | +0,7 | −15,3 | **−15,3** |
+| `NASA-20110008429_enp1` | −9,4 | +0,5 | −10,3 | −0,2 |
+| `NASA-20080018466_enp0` | −9,5 | −0,2 | −9,3 | −0,2 |
+| `BN-35125599_enp1` | −5,9 | +2,4 | −6,2 | +1,5 |
+| `BN-184505_enp3` | | +0,9 | −27,7 | +0,7 |
+| `NASA-20040010797_enp0` | −3,4 | −3,4 | −4,6 | −4,6 |
+
+Liczby: różnica zgodności wyrazów wobec obecnego, pkt; puste = nie było wśród najgorszych. Zostaje strata Kz w `ozgur`: gdy z tabeli w ramce nie wyjdzie siatka, ramka trafia do ilustracji, a 44 dobrze odczytane wiersze z jej obszaru znikają. To ogólny błąd aplikacji, nie znaku.
+
+## Próba K, N, M na danych z rundy 2 (1.01.2027)
+
+**Wniosek: żaden przepis nie spełnia wszystkich progów, więc pełnego treningu nie ma.** Przebieg 53129906913, 16 z 16 części, progi z `HIPOTEZA-ENG.md` bez zmian.
+
+| Próg | K | N | M (bez znaku) |
+|---|---|---|---|
+| 1. stosunek ≤ 1,05 w każdym losowaniu | ✓ 0,979 i 0,942 | ✓ 0,967 i 0,916 | ✓ 1,018 i 1,014 |
+| 2. wyrazy, najgorsza grupa ≥ −0,30 w każdym | ✗ −0,09 i **−1,55** | ✗ −0,08 i **−0,86** | ✓ +0,06 i +0,10 |
+| 3. średnia: błędy w grupie ≤ +5% | ✓ | ✓ | ✗ stare ang. **296** przy granicy 261 |
+| 4. średnia: zgubione i zmienione ≤ +5% | ✗ wsp. spoza BN **1384** przy 1276 | ✗ wsp. spoza BN **1325** przy 1276 | ✓ |
+
+Średnie wag (Kz 0,943, Nz 0,923, Mz 1,025) zgodnie z zapisem nie ratują przepisu.
+
+**K i N przegrywają przez kilka stron, na których znika cały fragment.** `PLOS-journal.pcbi.1011753_enp1`: −95 pkt wyrazów i +126 zgubionych liczb w Kb, Nb i Nz, a w Ka i Na nic. `DOI-10-58830-ozgur-pub709_enp1`: dokładnie −15 pkt i +60 w ośmiu różnych modelach. Skok „wszystko albo nic” wygląda na decyzję o całym fragmencie strony, a nie na gorsze czytanie liter ❓. M, bez znaku, nie ma ani jednej takiej strony.
+Po fakcie, bez 16 dokumentów ze skokiem wyrazów ponad 6 pkt w którymkolwiek modelu (policzone tylko do diagnozy, nie zmienia wyniku): Nz ma stosunki 0,94, 0,83, 0,87 i 0,97, wyrazy w każdej grupie od +0,21 pkt.
+**Przyczyna znaleziona (podgląd 53183879716, modele obecny, Mz, Nz, tryb `eng`): fragment ginie w decyzji aplikacji, nie w czytaniu liter.** Nz na wycinku czytanym bokiem albo na grafice daje same „¤”. Po usunięciu znaku zostaje kilka pewnych słów i średnia pewność rośnie, więc aplikacja uznaje odczyt za dobry:
+- `PLOS-journal.pcbi.1011753_enp1`: „obrót 90° (pewność 69 → 86)”, wyrazy 95,4 → 0. Obecny i Mz obrót odrzuciły.
+- `NASA-20110008429_enp1`, strona 2: „obrót 90° (pewność 0 → 60)”.
+- `DOI-10-58830-ozgur-pub709_enp1`: obszar uznany za ilustrację („pewność 91”), usunięte 45 wierszy; u obecnego w tym miejscu jest odrzucona tabela i tekst zostaje.
+
+Poprawka ogólna: usunięty znak liczyć jako słowo o pewności 0 w średniej (`OcrRes.conf`), a obrót i ilustrację przyjmować tylko, gdy po znaku zostaje dość słów. ❓ Pozostałych 13 stron nie sprawdzono. Po poprawce nowa ocena gotowych modeli K i N z progami zapisanymi przed startem; to nowa próba, nie zaliczenie tej.
+
+**Więcej starych książek bez znaku „¤” nie usuwa dopisanych liczb:** M ma ich na starych angielskich 234 przy 187 obecnego.
+
+## Piąte doświadczenie: malejący krok, znak śmieci, linie sztuczne (1.01.2027)
+
+**Wniosek: znak na śmieci skanu to pierwszy przepis z mniejszą liczbą błędów w liczbach niż obecny model (stosunek 0,957), ale gubi wyrazy we współczesnych publikacjach.** To dobór przepisu bez progów, na oglądanych dokumentach. Trening i ocena: przebieg 53083086901.
+
+| Przepis (średnia dwóch losowań) | Stosunek błędów | Błędów razem | Najgorsza grupa, wyrazy |
+|---|---:|---:|---:|
+| **J** malejący krok + znak „¤” | **0,957** | 3718 | **−0,67** (wsp. BN) |
+| T = J + 8 tys. sztucznych linii trudnych | 0,967 | 3808 | −0,48 (wsp. BN) |
+| obecny | 1,000 | 3904 | 0 |
+| D malejący krok | 1,046 | 3900 | −0,05 |
+| SF10 stały krok | 1,084 | 3980 | −0,12 |
+
+- **Malejący krok pomaga:** 1,084 → 1,046 przy tym samym składzie danych. ⚠ D widział też więcej przykładów (70 zamiast 40 tys.), więc to łączny efekt obu zmian.
+- **Znak śmieci usuwa dopisane liczby:** na starych angielskich 196 zamiast 252 w D, na polskich 131 zamiast 183, obecny model ma 187 i 156.
+- **Koszt:** we współczesnych z BN zgubionych i zmienionych liczb jest 614 przy 560, wyrazów −0,45 i −0,89 pkt. ⚠ W tej ocenie aplikacja dostawała odczyt razem ze znakiem „¤”. Ile straty zostaje po jego usunięciu, mierzy osobny przebieg.
+- **Sztuczne linie trudne nie pomagają** wobec J, rezygnujemy z nich.
+
+### Po usunięciu znaku śmieci i średnia dwóch losowań
+
+Przebieg 53122633265, te same modele. Znak „¤” znika, zanim odczyt zobaczy aplikacja; w środku słowa zostaje odstęp. „z” to średnia wag obu losowań (`zupa.sh`), nie średnia wyników.
+
+| Model | Stosunek błędów | Błędów razem | Najgorsza grupa, wyrazy |
+|---|---:|---:|---:|
+| **Jcz** średnia wag Ja i Jb, znak usunięty | **0,934** | **3694** | −0,16 |
+| Jc, znak usunięty (średnia wyników a, b) | 0,953 | 3784 | −0,11 |
+| J, znak zostaje | 0,957 | 3718 | −0,67 |
+| obecny | 1,000 | 3904 | 0 |
+| Dz średnia wag Da i Db | 1,022 | 3804 | +0,19 |
+
+- **Strata wyrazów brała się z samego pomiaru:** we współczesnych z BN −0,67 → +0,09 pkt. Aplikacja musi usuwać znak przed układaniem strony.
+- **Średnia wag pomaga w obu przepisach** (J 0,953 → 0,934, D 1,046 → 1,022), więc pełny trening powinien się nią kończyć.
+- **Jcz w żadnej grupie nie ma więcej błędów w liczbach niż obecny:** 248, 313, 940 i 2193 wobec 249, 351, 1106 i 2198.
+- Po fakcie policzone: Jc spełniłby wszystkie cztery progi SF10. ⚠ Progów dla J nie zapisano przed startem, a dokumenty były oglądane, więc to nie jest zaliczenie.
+- **Zostaje strata na pojedynczych stronach współczesnych**, mediana jest dodatnia: `DOI-10-58830-ozgur-pub709_enp1` (−15 pkt, +58 błędów), `BN-31232978_enp2`, `NASA-20110008429_enp1`, `NASA-20080018466_enp0`. To wygląda na zgubiony fragment strony ❓, do obejrzenia.
+
 ## Czwarte doświadczenie: SF10, dodatki z SF1 przy kroku 0,001 (31.12.2026)
 
 **Wniosek: progi niespełnione, kończymy strojenie kroku na tych danych.** W aplikacji zostaje obecny model. Próba nie zużyła podejścia do pełnego treningu, zostają 2 z 3.

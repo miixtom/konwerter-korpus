@@ -1,0 +1,51 @@
+name: Prawdziwe skany druków 1930–1995
+# Sprawdzian niezależny od naszego generatora skanów. Dokumenty tylko zaszyfrowane; jawna jest lista źródeł z licencjami. Część „rozstrz” jest odłożona i nieoglądana, dlatego artefakt nie zaczyna się od „dok-”.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [zestaw_xx.conf]
+permissions: { contents: write, actions: read }
+env: { KLUCZ: "${{ secrets.KLUCZ }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - env: { PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
+        run: |
+          pip install -q requests; f=dane/czyste/skany_xx.kand.jsonl; if [ -s $f ]; then echo "lista gotowa"; else mkdir -p l; python3 skrypty/czyste_zrodla.py skany_xx l; cp l/skany_xx.* dane/czyste/; fi; wc -l $f
+      - uses: actions/upload-artifact@v4
+        with: { name: lista-xx, path: dane/czyste/skany_xx.*, retention-days: 30 }
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"; git add dane/czyste/skany_xx.*; git diff --cached --quiet && exit 0
+          git commit -qm "Lista prawdziwych skanów 1930–1995 [skip ci]"; git fetch -q --depth 20 origin claude/eng-dane2; git rebase -q FETCH_HEAD; git push -q origin HEAD:refs/heads/claude/eng-dane2
+  dokumenty:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy: { fail-fast: false, max-parallel: 2, matrix: { x: [{ c: dobor, p: dok }, { c: rozstrz, p: zam }] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: lista-xx, path: dane/czyste }
+      - env: { C: "${{ matrix.x.c }}", PRYWATNE_SHA256: "${{ secrets.PRYWATNE_SHA256 }}" }
+        run: |
+          . ./zestaw_xx.conf; K="ILE_$C"; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q djvulibre-bin poppler-utils tesseract-ocr >/dev/null
+          pip install -q requests beautifulsoup4 pillow pymupdf numpy img2pdf rapidfuzz pypdf; bash skrypty/oficjalne.sh ofic; mkdir -p rej a; gh release download strony -R $R -p 'indeks_*' -p 'werdykty_*' -D rej || echo "rejestr pusty"
+          OFIC=$PWD/ofic/int8 CZAS=150 KSIAZEK=${!K} CZESC=0/1 SKANY_XX=$C MAGAZYN=$PWD/rej python3 -W ignore skrypty/dobor_dok.py stare en w
+          [ ! -s w/werdykty.jsonl ] || cp w/werdykty.jsonl a/werdykty_xx-$C.jsonl
+          tar cf - -C w docs | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out a/dok_stare-xx-$C.tar.enc; cp w/zrodla.jsonl a/stare-xx-$C.zrodla.jsonl; ls -la a; ls w/docs | wc -l
+          # podgląd pierwszych stron tylko części „dobor”, zaszyfrowany: czy to naprawdę skany druku
+          [ $C != dobor ] || { python3 -W ignore skrypty/podglad_dok.py w/docs pod.jpg; openssl smime -encrypt -binary -aes256 -outform DER -in pod.jpg -out pod.cms dane/czyste/diagnoza/podglad_skany.pem; }
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.x.p }}-stare-xx-${{ matrix.x.c }}", path: a/, retention-days: 90 }
+      - if: matrix.x.c == 'dobor'
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com; git checkout -q --orphan pod; git rm -rqf --cached . ; git add -f pod.cms; git commit -qm "podgląd (zaszyfrowany)"; git push -q origin pod:podglad-xx-${{ github.run_id }}
+  magazyn:
+    needs: dokumenty
+    if: always() && needs.dokumenty.result != 'skipped'
+    uses: ./.github/workflows/magazyn.yml
+    with: { zrodla: "${{ github.run_id }}:doborxx_${{ github.run_id }}:dok-stare-* ${{ github.run_id }}:rozstrzxx_${{ github.run_id }}:zam-stare-*" }
+    secrets: inherit

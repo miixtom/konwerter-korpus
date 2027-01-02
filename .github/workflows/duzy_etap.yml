@@ -1,0 +1,32 @@
+name: Etap treningu eng (wołany przez duzy_eng.yml)
+on:
+  workflow_call:
+    inputs: { w: { type: string, required: true }, cz: { type: number, required: true } }
+permissions: { contents: write, actions: read }
+jobs:
+  etap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}", WARIANT: "${{ fromJson(inputs.w).n }}", CZ: "${{ inputs.cz }}", SMIECI: "0.15", SMIECI_GRUPY: stare, SLABE: "0.12", SLABE_LICZBY: "2",
+      ZIARNO: "${{ fromJson(inputs.w).z }}", SMIECI_ZNAK: "${{ fromJson(inputs.w).znak }}", SMIECI_SAME: "${{ fromJson(inputs.w).znak && (fromJson(inputs.w).same || '0.15') || '' }}", BEZ_POLOWEK: "${{ fromJson(inputs.w).bezpol }}", MAKS_STARE: "${{ fromJson(inputs.w).stare }}", TRUDNE: "${{ fromJson(inputs.w).trudne }}", SKANY: "${{ fromJson(inputs.w).skany }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./duzy_eng.conf; export KAWALEK ETAPY; ZN=$ZNACZNIK-$WARIANT; odsz() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $1; }; mkdir -p stan wy wyniki
+          if [ $CZ -gt 1 ]; then gh run download ${{ github.run_id }} -R $R -n "stan-$WARIANT-$((CZ - 1))" -D sp; cp sp/* wy/
+            [ ! -e sp/gotowe ] || { echo "trening zakończony w poprzednim zadaniu"; exit 0; }; odsz sp/stan.enc | tar xf -; rm -rf sp wy/*; fi
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr poppler-utils >/dev/null; tesseract --version | head -1; pip install -q pillow rapidfuzz numpy pymupdf img2pdf requests beautifulsoup4; bash skrypty/oficjalne.sh ofic
+          gh run download ${RAZEM_RUN/ten/${{ github.run_id }}} -R $R -n razem -D d; odsz d/razem.tar.enc | tar xf -; rm -rf d
+          gh release download modele -R $R -p model_k8-obecny.tar.enc; mkdir -p t obecny; odsz model_k8-obecny.tar.enc | tar xf - -C t; cp t/out/int8/eng.traineddata obecny/; rm -rf model_k8-obecny.tar.enc t
+          if [ -n "${TRUDNE:-}" ]; then for i in 0 1 2 3; do CZESC=$i/4 python3 -W ignore skrypty/sztuczne_trudne.py x $((TRUDNE / 4)) szt$i & P[$i]=$!; done; for p in ${P[@]}; do wait $p; done
+            mkdir -p x/szt/linie/trening; for i in 0 1 2 3; do mv szt$i/linie/trening/* x/szt/linie/trening/; done; fi
+          bash skrypty/trenuj_czyste.sh eng 300 0.001 duzy proba $ZN
+          if [ -e stan/gotowe ]; then for i in 1 2 3 4 5; do gh release upload modele model_eng_$ZN.tar.enc -R $R --clobber && break; [ $i -lt 5 ] || exit 1; sleep $((i * 30)); done; touch wy/gotowe
+            for p in podglad podglad_slabe; do openssl cms -encrypt -binary -aes256 -outform DER -in wyniki/$p.png -out ${p}_$ZN.cms dane/czyste/diagnoza/podglad.pem; gh release upload k8-wyniki ${p}_$ZN.cms -R $R --clobber; done
+          elif [ $CZ = 3 ]; then echo "::error::trening nie zmieścił się w trzech zadaniach"; exit 1
+          else rm -f stan/float/*.lstm; tar cf - stan | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:KLUCZ -out wy/stan.enc; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "stan-${{ fromJson(inputs.w).n }}-${{ inputs.cz }}", path: wy/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "linie-${{ fromJson(inputs.w).n }}-${{ inputs.cz }}", path: wyniki/do_*.txt, if-no-files-found: ignore, retention-days: 30 }

@@ -1,0 +1,70 @@
+name: Trening eng etapami i ocena w aplikacji
+# Linie z artefaktu „razem” (po bramce W5, W6, licencji). Trzy kolejne zadania na wariant: gdy jednemu skończy się czas, następne wznawia ze stanu. Stan i modele tylko zaszyfrowane.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [duzy_eng.conf]
+permissions: { contents: write, actions: read }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { w: "${{ steps.p.outputs.w }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: . ./duzy_eng.conf; echo "w=$WARIANTY" >> $GITHUB_OUTPUT
+  dane:                                                   # ZBUDUJ="<przebieg z razem> <przebieg czyste_linie.yml>": nowe „razem” z obu; puste = używamy gotowego (RAZEM_RUN)
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./duzy_eng.conf; [ -n "${ZBUDUJ:-}" ] || { echo "gotowe dane: $RAZEM_RUN"; exit 0; }; bash skrypty/razem2.sh $ZBUDUJ
+      - uses: actions/upload-artifact@v4
+        with: { name: razem, path: razem.tar.enc, retention-days: 30, compression-level: 0, if-no-files-found: ignore }
+  t1:
+    needs: [plan, dane]
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 1 }
+    secrets: inherit
+  t2:
+    needs: [plan, t1]
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 2 }
+    secrets: inherit
+  t3:
+    needs: [plan, t2]
+    strategy: { fail-fast: false, matrix: { w: "${{ fromJson(needs.plan.outputs.w) }}" } }
+    uses: ./.github/workflows/duzy_etap.yml
+    with: { w: "${{ toJson(matrix.w) }}", cz: 3 }
+    secrets: inherit
+  zupy:                                                   # średnie wag gotowe, zanim ruszą obie oceny
+    needs: t3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: . ./duzy_eng.conf; sudo apt-get update -q >/dev/null; sudo apt-get install -y -q tesseract-ocr >/dev/null; pip install -q numpy; for z in ${SREDNIE:-}; do bash skrypty/zupa.sh ${z%%=*} $(tr + ' ' <<<"${z#*=}"); done
+  ocena:
+    needs: zupy
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_duzy.conf }
+    secrets: inherit
+  ocena_xx:                                               # te same modele na prawdziwych skanach 1930–1995
+    needs: zupy
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_xx.conf }
+    secrets: inherit
+  werdykt:
+    needs: [ocena, ocena_xx]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x; . ./duzy_eng.conf; python3 skrypty/test_wybor_modelu.py; python3 skrypty/wybor_modelu.py g x $KANDYDACI

@@ -1,0 +1,8 @@
+     33  stare-en dobor dokumentów
+   6149  stare-en dobor linii
+     68  stare-en test dokumentów
+  11588  stare-en test linii
+    609  stare-en trening dokumentów
+ 105942  stare-en trening linii
+kontrola: źródeł 710, użytych 710, błędów 0
+W5: sprawdzono listę dozwoloną (adres i suma każdego dokumentu); listy prywatnej właściciel nie wysyła

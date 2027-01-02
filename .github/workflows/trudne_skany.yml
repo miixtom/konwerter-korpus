@@ -1,0 +1,17 @@
+name: Wybór grupy „trudne skany”
+# Jawne są tylko identyfikatory publicznych dokumentów i liczby; obrazy zostają na maszynie.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [skrypty/trudne_skany.py]
+permissions: { contents: read, actions: read }
+jobs:
+  wybor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail; . ./ocena_krok.conf; pip install -q numpy pymupdf; mkdir x; for r in $DOK_RUN; do gh run download $r -R $R -p "dok-*" -D p/$r; done; rm -f p/*/*/dok_nowe-pl.tar.enc
+          for f in p/*/*/dok_*.tar.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C x; done; python3 skrypty/trudne_skany.py x/docs

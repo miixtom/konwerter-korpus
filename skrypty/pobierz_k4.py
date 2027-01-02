@@ -10,13 +10,14 @@ Tylko strony skorygowane albo uwierzytelnione; okładki i strony bez tekstu pomi
 
 Zmienne: N_PL, N_EN (książek-próbek), C_PL, C_EN (książek-ciągów), CIAG (stron w ciągu), CZAS (minuty).
 """
-import os, re, sys, json, time, random, html
+import functools, os, re, sys, json, time, random, html
 import requests
 from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import licencje, rozlacznosc
 
-UA = {"User-Agent": "open-access-corpus/1.0"}
+# Podpis z kontaktem, jak wymagają zasady Wikimediów; zgoda właściciela 1.01.2027, tylko dla serwisów Wikimediów
+UA = {"User-Agent": f"konwerter-korpus/1.0 (https://github.com/miixtom/konwerter-korpus) python-requests/{requests.__version__}"}
 S = requests.Session(); S.headers.update(UA)
 OUT = os.environ.get("OUT", "k4")
 T_END = time.time() + 60 * float(os.environ.get("CZAS", "95"))
@@ -142,26 +143,32 @@ def thumb(lang, file_title, n, w0=None):
     return ii.get("thumburl"), ii.get("width", 0)
 
 
-def original(lang, file_title):
-    j = api(lang, action="query", prop="imageinfo", titles=file_title, iiprop="url|size|mime")
+POBIERACZ = None                                             # magazyn.Pobieracz: tylko potrzebne strony, w tempie serwera; brak = cały plik jak dawniej
+
+
+def original(lang, file_title, sha1=None):
+    j = api(lang, action="query", prop="imageinfo", titles=file_title, iiprop="url|size|mime|sha1")
     try: ii = j["query"]["pages"][0]["imageinfo"][0]
     except Exception: return None, 0
+    if sha1 and ii.get("sha1") != sha1: raise ValueError("suma skanu inna niż na liście")
     return ii.get("url"), ii.get("size", 0)
 
 
-def render_pages(lang, file, ns_list):
+def render_pages(lang, file, ns_list, sha1=None):
     """Oryginał DjVu/PDF z Commons (plik z CDN, bez limitów miniatur) → strony JPEG (szer. ≤ 2600 px)."""
     import subprocess, tempfile
     from PIL import Image
-    url, size = original(lang, "File:" + file)
+    url, size = original(lang, "File:" + file, sha1)
     if not url or size > 250_000_000: DIAG.append(f"brak oryginału {file} {size}"); return None
-    data = get(url)
-    if not data: return None
+    data = None if POBIERACZ else get(url)
+    if not data and not POBIERACZ: return None
     out = []
     with tempfile.TemporaryDirectory() as t:
         src = f"{t}/src" + (".djvu" if file.lower().endswith(".djvu") else ".pdf")
-        open(src, "wb").write(data)
-        for n in ns_list:
+        if POBIERACZ:
+            import magazyn; nr = magazyn.pobierz_strony(POBIERACZ, url, size, ns_list, src)
+        else: open(src, "wb").write(data); nr = {n: n for n in ns_list}
+        for n in (nr[x] for x in ns_list):
             if src.endswith(".djvu"):
                 r = subprocess.run(["ddjvu", "-format=tiff", f"-page={n}", src, f"{t}/p.tif"], capture_output=True, timeout=300)
                 f = f"{t}/p.tif"
@@ -173,7 +180,10 @@ def render_pages(lang, file, ns_list):
             im = Image.open(f); im.load()
             if im.mode not in ("L", "RGB"): im = im.convert("RGB")
             if im.width > 2600: im = im.resize((2600, int(im.height * 2600 / im.width)), Image.LANCZOS)
-            if im.width < 1000: DIAG.append(f"wąski {im.width}"); return None
+            if im.width < 1000:
+                DIAG.append(f"wąski {im.width}")
+                if POBIERACZ: raise ValueError("wąski skan")
+                return None
             import io; b = io.BytesIO(); im.save(b, "JPEG", quality=90); out.append((b.getvalue(), im.width))
             os.remove(f)
     return out
@@ -203,12 +213,17 @@ def get(url):
     return None
 
 
-def book(lang, idx_title, kind, n_need, page_ns_prefix):
+@functools.lru_cache(64)
+def stan_korekty(lang, idx_title):
+    """Strony ze środka książki i jakość ich korekty; zapamiętane, bo ten sam tytuł bywa pytany o kilka układów stron z rzędu."""
     pages = index_pages(lang, idx_title)
-    if len(pages) < 12: return None
-    lo, hi = int(len(pages) * 0.12), int(len(pages) * 0.92)
-    mid = pages[lo:hi]
-    q = qualities(lang, mid)
+    if len(pages) < 12: return [], {}
+    mid = pages[int(len(pages) * 0.12):int(len(pages) * 0.92)]; return mid, qualities(lang, mid)
+
+
+def book(lang, idx_title, kind, n_need, page_ns_prefix):
+    mid, q = stan_korekty(lang, idx_title)
+    if not mid: return None
     good = [t for t in mid if q.get(t, 0) >= 3]
     if len(good) < n_need + 2: return None
     gs = set(good)
@@ -222,6 +237,14 @@ def book(lang, idx_title, kind, n_need, page_ns_prefix):
         if not later: return None
         b = rr.choice(later)
         sel = [a[0], a[1], b[0], b[1]]
+    elif kind == "pary":
+        # n_need stron: pary kolejnych stron, po jednej z każdego równego odcinka książki; losowanie z nazwy, więc powtarzalne
+        import hashlib
+        rr = random.Random(hashlib.md5(idx_title.encode()).hexdigest()); k = n_need // 2; sel = []
+        for j in range(k):
+            od = mid[len(mid) * j // k:len(mid) * (j + 1) // k]; P = [(od[i], od[i + 1]) for i in range(len(od) - 1) if od[i] in gs and od[i + 1] in gs]
+            if P: sel += rr.choice(P)
+        if len(sel) < 4: return None
     else:
         runs = []; cur = []
         for t in mid:
@@ -237,14 +260,18 @@ def book(lang, idx_title, kind, n_need, page_ns_prefix):
     out = []
     for t in sel:
         body = NOINC.sub("", cont.get(t, "")).strip()
-        if len(re.sub(r"\W", "", body)) < 300: return None   # pusta / ilustracja
+        if len(re.sub(r"\W", "", body)) < 300:               # pusta / ilustracja
+            if kind == "pary": continue                     # przy wielu stronach odpada sama strona, nie książka
+            return None
         paras, fns, tabs, heads = to_gt(render(lang, t, body))
-        if sum(len(p) for p in paras) < 300: return None
+        if sum(len(p) for p in paras) < 300:
+            if kind == "pary": continue
+            return None
         m = re.match(r".*?:(.*)/(\d+)$", t)
         if not m: return None
         out.append(dict(title=t, file=m.group(1), n=int(m.group(2)), quality=q.get(t), paras=paras, fns=fns, tabs=tabs, heads=heads,
                         wiki=body[:20000]))
-    return out
+    return out if len(out) >= min(4, n_need) else None
 
 
 def main():

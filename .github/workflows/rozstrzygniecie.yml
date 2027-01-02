@@ -1,0 +1,37 @@
+name: Próba rozstrzygająca
+# JEDEN odczyt na odłożonych dokumentach. Rusza dopiero, gdy rozstrzygnij.conf wskazuje model, a zasady w HIPOTEZA-ENG.md są zamrożone.
+on:
+  push:
+    branches: [claude/eng-dane2]
+    paths: [rozstrzygnij.conf]
+permissions: { contents: write, actions: read }
+jobs:
+  zgoda:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep -q '^# Próba rozstrzygająca, wersja 2: ZAMROŻONA' dane/czyste/HIPOTEZA-ENG.md || { echo "::error::zasady niezamrożone"; exit 1; }
+          . ./rozstrzygnij.conf; for f in ocena_rozstrz.conf ocena_rozstrz_xx.conf; do grep -q " $NOWY=" $f && grep -q " $KONTROLA=" $f || { echo "::error::$f nie zawiera $NOWY i $KONTROLA"; exit 1; }; done
+          pip install -q numpy; cd skrypty; python3 test_rozstrzygnij.py
+  stare:
+    needs: zgoda
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_rozstrz.conf }
+    secrets: inherit
+  skany_xx:
+    needs: zgoda
+    uses: ./.github/workflows/ocena_krok.yml
+    with: { konf: ocena_rozstrz_xx.conf }
+    secrets: inherit
+  werdykt:
+    needs: [stare, skany_xx]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}", KLUCZ: "${{ secrets.KLUCZ }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./rozstrzygnij.conf; pip install -q numpy; gh run download ${{ github.run_id }} -R $R -p "liczby-*" -D g; gh run download ${{ github.run_id }} -R $R -p "xxliczby-*" -D x
+          for f in g/*/*.enc x/*/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KLUCZ -in $f | tar xf - -C $(dirname $f); done
+          python3 skrypty/rozstrzygnij.py g x $NOWY $KONTROLA
