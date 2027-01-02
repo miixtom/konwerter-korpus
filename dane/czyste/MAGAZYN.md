@@ -20,10 +20,10 @@ Nic nie jest nadpisywane ani usuwane. Całych plików książek nie trzymamy: s�
 - Jedno żądanie naraz. Po odmowie czekamy tyle, ile każe serwer, i zwalniamy. Po 25 minutach samych odmów część kończy się, a kandydaci zostają na następny raz.
 - Dowód zgodności: `proba_magazynu.py` porównuje sumę stron z rejestrem rundy 2, pobranym dawną metodą. Testy: `test_magazyn.py`.
 
-## Stan 1.01.2027, 23:35: pobieranie z Wikimediów działa
+## Stan 2.01.2027, 1:25: pobieranie z Wikimediów działa, stare druki w komplecie
 - **Podpis rozwiązał odmowy.** Program podpisuje się w serwisach Wikimediów adresem tego repo (`pobierz_k4.UA`, `czyste_zrodla.PODPIS`), nigdzie indziej. Zgoda właściciela: 1.01, 21:34. Wcześniej serwer odpowiadał 429 już na pierwsze żądanie; [zasady Wikimediów](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) wymagają kontaktu.
 - **Próba na 12 prawdziwych książkach** (przebieg 53207956677): 12 z 12 zgodnych z rejestrem, 48 żądań, 20 MB, bez odmów.
-- **Próba rozstrzygająca, stare druki:** 210 angielskich (cel 200, komplet) i 66 polskich (cel 100, pobieranie w toku). Współczesnych jeszcze nie ma.
+- **Próba rozstrzygająca, stare druki:** 210 angielskich (cel 200) i 109 polskich (cel 100), komplet. Ostatnie 44 polskie: przebieg 53209961102, 269 żądań. Współczesnych (50 z Biblioteki Nauki, 100 spoza) jeszcze nie ma.
 - **Zasady zostają:** najwyżej 2 zadania naraz, żadnego podszywania się pod przeglądarkę ani zmieniania maszyn po to, żeby ominąć limit. Gdy odmowy wrócą, przerwać.
 
 ## Zanim ruszy trening po próbie
