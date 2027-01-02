@@ -280,6 +280,8 @@ Cztery losowania, bo dwa losowania tego samego przepisu różnią się o 0,03–
 
 Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (średnie wag) i trudne skany z samych starych druków podajemy dodatkowo, bez wpływu na wybór. Werdykt liczy `wybor_przepisu.py`.
 
+**Przebieg treningu (53227529784, zapisane 2.01, 6:15, przed odczytem oceny).** Osiem z ośmiu treningów pełnych, po 14 kawałków. Pary o tym samym ziarnie mają identyczne listy wierszy, więc S i G różnią się tylko obrazem. Wzorców bez odstępów usunięto ok. 1% (368–389 z 38 814). ⚠ Odstępstwo: wady prawdziwych skanów dostało 41% współczesnych wierszy, nie połowa, bo ok. 7% jest za krótkich do pomiaru, a 1,7% po zmianie było nieczytelnych.
+
 **Ograniczenia.** Gdyby S i G były równe, warunek „3 z 4 par” przeszedłby przypadkiem w ok. 31% prób, więc wybór S nie jest dowodem jego przewagi; nic nie kosztuje, bo oba przepisy trenuje się tak samo długo. „Dobor” służył już do wielu wyborów, skany XX jeszcze do żadnego. Część skanów XX to maszynopisy. Jakość rozstrzygnie zestaw nieoglądany.
 
 
