@@ -305,7 +305,9 @@ Grupy z dawnego generatora nie biorą udziału w porównaniu S z G. Gz, Sz (śre
 **Ograniczenie.** Wybór z dwóch kandydatów na oglądanych dokumentach zawyża wynik zwycięzcy. To nie jest dowód jakości.
 
 
-# Próba rozstrzygająca, wersja 2: PROPOZYCJA (2.01.2027; nie obowiązuje, dopóki nagłówek nie mówi „ZAMROŻONA”)
+# Próba rozstrzygająca, wersja 2: ZAMROŻONA (2.01.2027)
+
+**Kontrola przed zamrożeniem (2.01, 13:11 czasu warszawskiego).** K z 30.12 (`czyste1-duzy`) został odrzucony na znanych skanach. Próbę sprawdzono na 44 + 44 + 70 dokumentach, po połączeniu części na 44 + 44 + 67 dziełach. Osiem warunków dało ✗, w tym warunek 4 (10 dużych strat na 155 dzieł). Szczegóły w `WYNIK-ENG.md`. Zasady wraz z 5c zamrożono przed wyborem kandydata i przed pierwszym odczytem odłożonego zestawu.
 
 Zastępuje propozycję z 1.01 (commit 79edafb). Powstała przed wyborem modelu i przed jakimkolwiek odczytem na odłożonych dokumentach. `rozstrzygniecie.yml` nie ruszy bez słowa „ZAMROŻONA” w tym nagłówku.
 

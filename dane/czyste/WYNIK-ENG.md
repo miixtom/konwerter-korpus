@@ -6,6 +6,37 @@ Trening Pa i Pb trwa ([przebieg 53283476120](https://github.com/miixtom/konwerte
 
 **Ograniczenie danych.** Filtr `ubylo_liczb` sprawdza ciągi cyfr. Może przepuścić utratę minusa (`−12 → 12`) i rozbicie ułamka (`12,34 → 12 34`). Nie zmieniamy filtra w tym treningu. Przed ewentualnym trzecim podejściem trzeba uwzględnić znak i separator. Liczbę powrotów do poprzedniego obrazu z powodu utraty liczby podadzą logi pierwszego etapu Pa i Pb. Te same obrazy mogą wystąpić w obu zadaniach.
 
+### Kontrola czułości przed zamrożeniem zasad (2.01.2027)
+
+**K z 30.12 odrzucony.** Model kontrolny to `model_eng_czyste1-duzy-0.0001.tar.enc`. Na znanym zbiorze ma o 1216 błędów w liczbach więcej (4913 wobec 3697). Dopisuje o 1325 liczb więcej, choć gubi lub zmienia o 109 mniej. Sam warunek 5c przechodzi we wszystkich trzech grupach. Test wykrywa stratę w warunkach 1, 2 i 4. To sprawdzian czułości przed wyborem kandydata. Końcowej kontroli na odłożonym zestawie nie zastępuje.
+
+- [Stare druki](https://github.com/miixtom/konwerter-korpus/actions/runs/53285728498) – komplet 16 części, do porównania tylko 44 angielskie i 44 polskie dokumenty.
+- [XX](https://github.com/miixtom/konwerter-korpus/actions/runs/53288894044) – komplet 18 części, 70 dokumentów, 67 dzieł.
+- Osobne katalogi z artefaktami `liczby-*`. Polecenie `python3 skrypty/kontrola_czulosci.py katalog_stare katalog_xx` wywołuje `tablice()` i `werdykt()` z wersji 7b716b8. We wszystkich 158 dokumentach identyfikatory i cztery liczniki błędów modelu obecnego są zgodne z `ocena/dobor_SG_dok.tsv`.
+
+| Warunek | Stan | Wynik K |
+|---|:---:|---|
+| 1. typowe dzieło, XX | ✗ | 1.474 (1.322 do 1.643) |
+| 1. typowe dzieło, stare ang. | ✗ | 1.395 (1.247 do 1.561) |
+| 1. typowe dzieło, stare pol. | ✗ | 1.491 (1.299 do 1.711) |
+| 2a. dzieła ważone błędami, średnia grup | ✗ | 1.661 (1.465 do 1.884) |
+| 2b. dzieła ważone błędami, XX | ✗ | 1.450 (1.250 do 1.683), trudnych 21 |
+| 2b. dzieła ważone błędami, stare ang. | ✗ | 1.692 (1.392 do 2.056), trudnych 11 |
+| 2b. dzieła ważone błędami, stare pol. | ✗ | 1.869 (1.402 do 2.491), trudnych 7 |
+| 3. wyrazy, XX | ✓ | +0.06 (-0.05 do +0.18) |
+| 3. wyrazy, stare ang. | ? | -0.29 (-0.51 do -0.06) |
+| 3. wyrazy, stare pol. | ✓ | +0.03 (-0.06 do +0.13) |
+| 4. dzieła z dużą stratą | ✗ | 10 z 155, czyli 3.5% do 10.7%; dla porównania dużo lepszych 2 |
+| 5a. zwykła suma błędów, XX | ? | 1.261 (3953 przy 3135); sama liczba, bez przedziału |
+| 5a. zwykła suma błędów, stare ang. | ? | 1.742 (432 przy 248); sama liczba, bez przedziału |
+| 5a. zwykła suma błędów, stare pol. | ? | 1.682 (528 przy 314); sama liczba, bez przedziału |
+| 5b. same trudne dzieła, XX | ? | 1.441 na 21 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5b. same trudne dzieła, stare ang. | ? | 1.864 na 11 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5b. same trudne dzieła, stare pol. | ? | 2.348 na 7 dziełach z co najmniej 10 błędami; sama liczba, bez przedziału |
+| 5c. zgubione i zmienione liczby, XX | ✓ | 1930 (775 + 1155) przy 2017 (995 + 1022), limit 2218, bez przedziału |
+| 5c. zgubione i zmienione liczby, stare ang. | ✓ | 61 (33 + 28) przy 62 (31 + 31), limit 72, bez przedziału |
+| 5c. zgubione i zmienione liczby, stare pol. | ✓ | 139 (59 + 80) przy 160 (77 + 83), limit 176, bez przedziału |
+
 ## Próba sztucznych skanów S i G (2.01.2027, przebieg 53227529784)
 
 **Werdykt: S (wady prawdziwych skanów w treningu). Rusza pełny trening tego przepisu.** Progi i zasada zapisane przed startem (`HIPOTEZA-ENG.md`, wersja 2), 16 z 16 części na „dobor” i 6 z 6 na skanach XX, werdykt liczony skryptem.
