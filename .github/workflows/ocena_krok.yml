@@ -24,7 +24,8 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    strategy: { fail-fast: false, max-parallel: 10, matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
+    # Przy dwóch równoległych ocenach (stare i XX) dzielimy 16 miejsc po połowie.
+    strategy: { fail-fast: false, max-parallel: "${{ inputs.konf && 8 || 10 }}", matrix: { s: "${{ fromJson(needs.plan.outputs.s) }}" } }
     env: { TRYBY: app, POLSAM: "0", ZRZUTY: "0" }
     steps:
       - uses: actions/checkout@v4
