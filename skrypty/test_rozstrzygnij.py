@@ -6,7 +6,8 @@ from rozstrzygnij import GRUPY, ogon, udzial, werdykt
 g = np.random.default_rng(3); N = (203, 103, 84)
 def tab(f, w=0.1, zm=None):
     P = {}
-    for k, n in zip(GRUPY, N): o = g.poisson(g.gamma(0.6, 8, n)).astype(float); P[k] = np.c_[o, np.full(n, 97.0), g.poisson(o * f.get(k, 1.0)), 97 + w + g.normal(0, 0.5, n)]
+    # oba modele losują błędy wokół tej samej trudności dzieła; losowanie wokół wyniku obecnego modelu dawałoby nowemu niezasłużoną przewagę w średniej logarytmów
+    for k, n in zip(GRUPY, N): t = g.gamma(0.6, 8, n); P[k] = np.c_[g.poisson(t).astype(float), np.full(n, 97.0), g.poisson(t * f.get(k, 1.0)), 97 + w + g.normal(0, 0.5, n)]
     if zm: zm(P)
     return P
 L = {k: 0.8 for k in GRUPY}; s = lambda W, p: {x[0]: x[1] for x in W if x[0].startswith(p)}
